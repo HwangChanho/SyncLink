@@ -94,3 +94,13 @@ verify_jwt = false
 # 🔴 예전엔 cron mode 에 검증이 **아예 없었다** — verify_jwt=true 를 방어선으로
 #    믿었지만 그 게이트는 anon 키를 통과시킨다. 끄기 전에 가드를 먼저 넣었다.
 verify_jwt = false
+
+[functions.ai-credit-check]
+# 2026-11-29 — `ai-credit-check-daily` cron 이 **매일 401** 이었다(본문
+# `UNAUTHORIZED_NO_AUTH_HEADER`, 함수 로그 11-26~29 전부). 060 마이그레이션이
+# `current_setting('app.settings.service_role_key', true)` 를 읽는데 그 값이 NULL 이라
+# Authorization 헤더가 통째로 빠졌다 — smart-reminder·reactivation-push 가 09-09 에
+# 당한 것과 같은 모양이다. 080 에서 Vault `ai_credit_check_secret` 방식으로 통일했다.
+# 고정 시크릿은 JWT 가 아니므로 게이트웨이 검증을 꺼야 핸들러까지 닿는다.
+# 핸들러는 requireSharedSecret(req, 'AI_CREDIT_CHECK_SECRET') 로 막는다(fail-closed).
+verify_jwt = false

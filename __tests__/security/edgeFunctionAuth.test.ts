@@ -191,6 +191,7 @@ describe('Edge Function 호출자 인증', () => {
     // [함수, 환경변수, 가드보다 뒤에 와야 하는 부작용 코드 조각들]
     ['dispatch-notifications', 'DISPATCH_SECRET',      ['createClient(', "from('notifications_queue')"]],
     ['weekly-review-batch',    'WEEKLY_REVIEW_SECRET', ['createClient(', "Deno.env.get('ANTHROPIC_API_KEY')"]],
+    ['ai-credit-check',        'AI_CREDIT_CHECK_SECRET', ['createClient(', "Deno.env.get('ANTHROPIC_API_KEY')"]],
   ] as const)('B-5. %s', (name, envName, sideEffects) => {
     const src = source(name);
     const guardCall = `requireSharedSecret(req, '${envName}')`;

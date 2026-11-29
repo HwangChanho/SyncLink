@@ -5,17 +5,23 @@
  * 소진(결제 문제) 감지 시 LEAD 에게 이메일 알림(24h dedup). 사용자가 AI 기능을
  * 쓰기 "전에" 미리 알 수 있게 한다.
  *
- * 보안: cron 이 service_role JWT 로 호출(reactivation-push 와 동일 패턴). 외부에서
- *       임의 호출돼도 부작용은 "ping 1회 + (소진 시) 이메일 1통(dedup)" 뿐이라 무해.
+ * 보안: cron 이 Vault 의 `ai_credit_check_secret` 을 Bearer 로 보내고, 핸들러가
+ *       AI_CREDIT_CHECK_SECRET 환경변수와 대조한다(requireSharedSecret · fail-closed).
+ *       고정 시크릿은 JWT 가 아니므로 config.toml 에 verify_jwt = false 가 함께 있어야 한다.
+ *       🔴 2026-11-29 이전: cron 이 `current_setting('app.settings.service_role_key', true)`
+ *       (NULL)를 읽어 Authorization 헤더 없이 나갔고, 게이트웨이가 매일
+ *       401 UNAUTHORIZED_NO_AUTH_HEADER 로 막았다 — 선제 점검이 한 번도 돌지 않았다.
  *
  * Env: ANTHROPIC_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
- *      RESEND_API_KEY, ADMIN_NOTIFY_EMAIL
+ *      RESEND_API_KEY, ADMIN_NOTIFY_EMAIL, AI_CREDIT_CHECK_SECRET
  */
 
 import Anthropic from 'npm:@anthropic-ai/sdk';
 import { createClient } from 'npm:@supabase/supabase-js';
 // @ts-expect-error: Deno import map — deploy 시 해석.
 import { isCreditError, alertCreditExhausted } from '../_shared/aiHealth.ts';
+// @ts-ignore — Deno 는 배포 시점에 상대 경로를 해석한다(reactivation-push 와 같은 표기).
+import { requireSharedSecret } from '../_shared/serviceAuth.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -32,6 +38,11 @@ function json(body: unknown, status = 200): Response {
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+
+  // 호출자 검증 — cron 만 부를 수 있다. DB·Anthropic 호출보다 먼저 와야 한다.
+  // 🔴 반환값을 반드시 조기 반환할 것(버리면 검증이 없는 것과 같다).
+  const denied = requireSharedSecret(req, 'AI_CREDIT_CHECK_SECRET');
+  if (denied) return denied;
 
   const adminClient = createClient(
     Deno.env.get('SUPABASE_URL') ?? '',
