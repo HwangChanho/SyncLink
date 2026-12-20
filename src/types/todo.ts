@@ -76,6 +76,11 @@ export interface TodoFilter {
   dueBefore?: Date;
   /** Include only todos due after this date (inclusive). */
   dueAfter?: Date;
+  /**
+   * 2.0 둘의 할 일 — 내 할 일에 더해 이 공간에 공유된 할 일(상대가 넣은 것 포함)도 읽는다.
+   * 읽기 권한은 DB 정책 todos_select_shared 가 준다(공간 구성원만).
+   */
+  withSpaceId?: string;
 }
 
 /** Filter criteria for getNotes(). */

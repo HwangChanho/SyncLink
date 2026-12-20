@@ -26,6 +26,7 @@ import {
   updateTodo as updateTodoService,
   deleteTodo as deleteTodoService,
   toggleTodoComplete,
+  setCoupleTodoCompleted,
   getNotes,
   updateNote,
   deleteNote,
@@ -34,6 +35,13 @@ import type { CreateNoteInput, UpdateNoteInput } from '@/types';
 import { useAuthStore } from '@/stores/authStore';
 import { recordPositiveMoment } from '@/services/storeReviewService';
 import { buildGuestDemoTodos } from '@/lib/guestDemoData';
+
+/**
+ * 완료 토글이 서버 응답을 기다리는 중인 할 일 id.
+ * fetchTodos 가 이 할 일만 store 값을 지킨다 — 그 밖의 것은 서버 값으로 바꿔야
+ * 상대가 체크한 결과(2.0 둘의 할 일)가 다시 읽을 때 보인다.
+ */
+const togglesInFlight = new Set<string>();
 
 // ─── Store interface ──────────────────────────────────────────────────────────
 
@@ -187,10 +195,9 @@ export const useTodoStore = create<TodoState>((set, get) => ({
         const localById = new Map(state.todos.map(t => [t.id, t]));
         const merged = serverTodos.map(serverItem => {
           const local = localById.get(serverItem.id);
-          // If the item is already in the store (possibly with an optimistic
-          // toggle applied), keep the local version; the toggleTodo callback
-          // will sync with the confirmed server value once the PATCH completes.
-          return local ?? serverItem;
+          // 토글 응답을 기다리는 할 일만 store 값(미리 바꾼 완료 상태)을 지킨다 — toggleTodo 가 응답 뒤 맞춘다.
+          // 2.0: 예전엔 store 에 있으면 늘 store 값을 지켜, 상대가 체크한 결과가 다시 읽어도 안 바뀌었다.
+          return local && togglesInFlight.has(serverItem.id) ? local : serverItem;
         });
         return { todos: merged, isLoading: false };
       });
@@ -377,9 +384,16 @@ export const useTodoStore = create<TodoState>((set, get) => ({
       ),
     });
 
+    togglesInFlight.add(id);
     try {
-      const updated = await toggleTodoComplete(id, newCompleted);
-      set({ todos: get().todos.map(t => t.id === id ? updated : t) });
+      // 2.0 둘의 할 일: 상대가 넣은 할 일은 완료 칸만 바꾸는 서버 함수로(다시 읽기 없이 미리 바꾼 값 유지)
+      const me = useAuthStore.getState().user?.id ?? null;
+      if (me && todo.userId && todo.userId !== me) {
+        await setCoupleTodoCompleted(id, newCompleted);
+      } else {
+        const updated = await toggleTodoComplete(id, newCompleted);
+        set({ todos: get().todos.map(t => t.id === id ? updated : t) });
+      }
 
       // 할 일에 체크가 들어가는 순간이 앱에서 성취를 느끼는 지점이라, 인앱 리뷰 노출
       // 판단의 "긍정 순간"으로 센다. 체크 해제는 세지 않는다(성취가 아니다).
@@ -392,6 +406,8 @@ export const useTodoStore = create<TodoState>((set, get) => ({
         todos: prevTodos,
         error: err instanceof Error ? err.message : '상태 변경에 실패했습니다.',
       });
+    } finally {
+      togglesInFlight.delete(id);
     }
   },
 

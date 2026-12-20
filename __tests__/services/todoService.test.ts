@@ -26,7 +26,7 @@
 // ─── Mock 선언 ────────────────────────────────────────────────────────────────
 
 jest.mock('@/lib/supabase', () => ({
-  supabase: { from: jest.fn() },
+  supabase: { from: jest.fn(), rpc: jest.fn() },
   getCurrentUserId: jest.fn(),
 }));
 
@@ -38,6 +38,7 @@ import {
   createTodo,
   deleteTodo,
   toggleTodoComplete,
+  setCoupleTodoCompleted,
   getNotes,
   createNote,
   reorderTodos,
@@ -67,6 +68,7 @@ function makeChain(resolvedValue: { data: unknown; error: unknown }) {
     in:     jest.fn().mockReturnThis(),
     lte:    jest.fn().mockReturnThis(),
     gte:    jest.fn().mockReturnThis(),
+    or:     jest.fn().mockReturnThis(),
     order:  jest.fn().mockReturnThis(),
     limit:  jest.fn().mockReturnThis(),
     // .single() → Promise<resolvedValue>
@@ -184,6 +186,37 @@ describe('todoService', () => {
       expect(result).toEqual([]);
     });
 
+    it('withSpaceId → 내 것 + 그 공간에 공유된 것(or), user_id 단독 조건 없음', async () => {
+      const chain = makeChain({ data: [], error: null });
+      (supabase.from as jest.Mock).mockReturnValue(chain);
+
+      await getTodos({ withSpaceId: 'space-1' });
+
+      expect(chain.or).toHaveBeenCalledWith('user_id.eq.user-123,space_id.eq.space-1');
+      expect(chain.eq).not.toHaveBeenCalledWith('user_id', 'user-123');
+    });
+
+    // 🔴 12-21 재현: 마감일은 기기 지역 날짜. toISOString 은 UTC 라 한국(UTC+9) 자정이 전날로 바뀌었다
+    it('dueAfter·dueBefore 는 기기 지역 날짜로 거른다', async () => {
+      const chain = makeChain({ data: [], error: null });
+      (supabase.from as jest.Mock).mockReturnValue(chain);
+
+      await getTodos({ dueAfter: new Date(2026, 11, 1), dueBefore: new Date(2026, 11, 31, 23, 59, 59, 999) });
+
+      expect(chain.gte).toHaveBeenCalledWith('due_date', '2026-12-01');
+      expect(chain.lte).toHaveBeenCalledWith('due_date', '2026-12-31');
+    });
+
+    it('due_date 문자열은 그날 기기 지역 자정으로 읽는다', async () => {
+      const chain = makeChain({ data: [{ ...mockTodoRow, due_date: '2026-12-24' }], error: null });
+      (supabase.from as jest.Mock).mockReturnValue(chain);
+
+      const [todo] = await getTodos();
+
+      const d = todo!.dueDate!;
+      expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()]).toEqual([2026, 11, 24, 0]);
+    });
+
     it('미인증 상태 → 에러 throw', async () => {
       (getCurrentUserId as jest.Mock).mockResolvedValue(null);
 
@@ -252,12 +285,37 @@ describe('todoService', () => {
       );
     });
 
+    it('dueDate(기기 지역 자정) → 그날 그대로 due_date', async () => {
+      const chain = makeChain({ data: mockTodoRow, error: null });
+      (supabase.from as jest.Mock).mockReturnValue(chain);
+
+      await createTodo({ title: '케이크 예약', contentType: 'todo', dueDate: new Date(2026, 11, 24) });
+
+      expect(chain.insert).toHaveBeenCalledWith(expect.objectContaining({ due_date: '2026-12-24' }));
+    });
+
     it('미인증 상태 → 에러 throw', async () => {
       (getCurrentUserId as jest.Mock).mockResolvedValue(null);
 
       await expect(
         createTodo({ title: '새 할일', contentType: 'todo' })
       ).rejects.toThrow('로그인이 필요합니다.');
+    });
+  });
+
+  describe('setCoupleTodoCompleted', () => {
+    it('서버 함수 set_couple_todo_completed 를 부른다', async () => {
+      (supabase.rpc as jest.Mock).mockResolvedValue({ error: null });
+
+      await setCoupleTodoCompleted('todo-9', true);
+
+      expect(supabase.rpc).toHaveBeenCalledWith('set_couple_todo_completed', { p_todo: 'todo-9', p_completed: true });
+    });
+
+    it('서버가 거절하면 던진다', async () => {
+      (supabase.rpc as jest.Mock).mockResolvedValue({ error: new Error('forbidden') });
+
+      await expect(setCoupleTodoCompleted('todo-9', false)).rejects.toThrow('forbidden');
     });
   });
 

@@ -18,6 +18,10 @@
 
 import { supabase, getCurrentUserId } from '@/lib/supabase';
 import { logError, serializePgError } from '@/lib/errorLogger';
+// 🔴 마감일(due_date)은 «기기 지역 달력 날짜» — toISOString 은 UTC 라 한국 자정이 전날로 저장됐다(12-21 캘린더 실측).
+//    읽을 때도 'YYYY-MM-DD' 를 new Date() 로 읽으면 UTC 자정이 되어 서쪽 시간대에서 하루 밀린다 → 지역 날짜로 읽는다.
+import { toDateKey } from '@/lib/calendarRange';
+import { parseLocalDate } from '@/lib/coupleDays';
 import type {
   Todo, TodoSummary, CreateTodoInput, UpdateTodoInput,
   TodoFilter, NoteFilter, ContentType,
@@ -43,7 +47,7 @@ function toTodo(row: TodoRow): Todo {
     title:        row.title,
     content:      row.description,
     contentType:  (row.content_type ?? 'todo') as ContentType,
-    dueDate:      row.due_date    ? new Date(row.due_date)    : null,
+    dueDate:      row.due_date    ? parseLocalDate(row.due_date) : null,
     dueAt:        row.due_at       ? new Date(row.due_at)       : null,
     priority:     row.priority,
     isCompleted:  row.is_completed,
@@ -64,7 +68,7 @@ function toTodoSummary(row: TodoRow): TodoSummary {
     id:          row.id,
     userId:      row.user_id,
     title:       row.title,
-    dueDate:     row.due_date ? new Date(row.due_date) : null,
+    dueDate:     row.due_date ? parseLocalDate(row.due_date) : null,
     dueAt:       row.due_at   ? new Date(row.due_at)   : null,
     priority:    row.priority,
     isCompleted: row.is_completed,
@@ -104,10 +108,13 @@ export async function getTodos(filter?: TodoFilter): Promise<TodoSummary[]> {
 
   let query = supa
     .from('todos')
-    .select('*')
-    .eq('user_id', userId)
-    // Default to 'todo' unless caller overrides content_type filter
-    .eq('content_type', filter?.contentType ?? 'todo');
+    .select('*');
+  // 내 것만 — 또는 2.0 둘의 할 일이면 «내 것 + 커플 공간에 공유된 것»(상대 것 포함)
+  query = filter?.withSpaceId
+    ? query.or(`user_id.eq.${userId},space_id.eq.${filter.withSpaceId}`)
+    : query.eq('user_id', userId);
+  // Default to 'todo' unless caller overrides content_type filter
+  query = query.eq('content_type', filter?.contentType ?? 'todo');
 
   // Optional filters
   if (filter?.categoryId !== undefined) {
@@ -117,10 +124,10 @@ export async function getTodos(filter?: TodoFilter): Promise<TodoSummary[]> {
     query = query.eq('is_completed', filter.isCompleted);
   }
   if (filter?.dueBefore !== undefined) {
-    query = query.lte('due_date', filter.dueBefore.toISOString().split('T')[0]);
+    query = query.lte('due_date', toDateKey(filter.dueBefore));
   }
   if (filter?.dueAfter !== undefined) {
-    query = query.gte('due_date', filter.dueAfter.toISOString().split('T')[0]);
+    query = query.gte('due_date', toDateKey(filter.dueAfter));
   }
   if (filter?.spaceId !== undefined) {
     query = query.eq('space_id', filter.spaceId);
@@ -178,7 +185,7 @@ export async function createTodo(input: CreateTodoInput): Promise<Todo> {
     title:        input.title,
     description:  input.content ?? null,
     content_type: input.contentType ?? 'todo',
-    due_date:     (input.dueAt ?? input.dueDate)?.toISOString().split('T')[0] ?? null,
+    due_date:     (() => { const d = input.dueAt ?? input.dueDate; return d ? toDateKey(d) : null; })(),
     priority:     input.priority ?? 'medium',
     space_id:     input.spaceId ?? null,
     category_id:  input.categoryId ?? null,
@@ -226,14 +233,14 @@ export async function updateTodo(todoId: string, updates: UpdateTodoInput): Prom
   const patch: Record<string, unknown> = {};
   if (updates.title       !== undefined) patch.title        = updates.title;
   if (updates.content     !== undefined) patch.description  = updates.content ?? null;
-  if (updates.dueDate     !== undefined) patch.due_date     = updates.dueDate?.toISOString().split('T')[0] ?? null;
+  if (updates.dueDate     !== undefined) patch.due_date     = updates.dueDate ? toDateKey(updates.dueDate) : null;
   // Build-65 — dueAt explicit 변경 시만 set. 컬럼 없는 환경 호환을 위해
   // null 일 때만 명시적으로 null 보내고, undefined 면 키 자체 미포함.
   if (updates.dueAt !== undefined) {
     patch.due_at = updates.dueAt?.toISOString() ?? null;
     // dueAt set/clear 시 due_date 도 동기화 (날짜 기반 쿼리 호환).
     if (updates.dueAt) {
-      patch.due_date = updates.dueAt.toISOString().split('T')[0];
+      patch.due_date = toDateKey(updates.dueAt);
     }
   }
   if (updates.priority    !== undefined) patch.priority     = updates.priority;
@@ -295,6 +302,32 @@ export async function deleteTodo(todoId: string): Promise<void> {
  * @param isCompleted - Target completion state
  * @returns Updated Todo
  */
+/**
+ * 상대가 넣은(커플 공간에 공유된) 할 일의 완료/되돌리기 — 2.0 · LEAD 12-21 «둘 다 체크 가능».
+ *
+ * 표의 UPDATE 정책은 만든 사람만이라, 완료 칸만 바꾸는 서버 함수(086 set_couple_todo_completed)를 부른다.
+ * 서버가 «연결 중 커플 구성원 + 공유된 할 일»인지 확인한다. 상대 할 일은 단건 다시 읽기(getTodoById)가
+ * 내 것만 읽어서 돌려주지 않는다 — 부른 쪽(store)이 미리 바꿔 둔 값을 그대로 쓴다.
+ *
+ * @param todoId      - 할 일 id
+ * @param isCompleted - 완료로 바꾸면 true, 되돌리면 false
+ * @throws 서버가 거절하거나(권한 없음·없는 할 일) 네트워크 오류
+ */
+export async function setCoupleTodoCompleted(todoId: string, isCompleted: boolean): Promise<void> {
+  const userId = await getCurrentUserId();
+  if (!userId) throw new Error('로그인이 필요합니다.');
+  const { error } = await supa.rpc('set_couple_todo_completed', { p_todo: todoId, p_completed: isCompleted }) as { error: Error | null };
+  if (error) {
+    void logError({
+      context: 'todo.coupleComplete',
+      error,
+      userId,
+      details: { todoId, isCompleted, supabaseError: serializePgError(error) },
+    });
+    throw error;
+  }
+}
+
 export async function toggleTodoComplete(todoId: string, isCompleted: boolean): Promise<Todo> {
   const userId = await getCurrentUserId();
   if (!userId) throw new Error('로그인이 필요합니다.');

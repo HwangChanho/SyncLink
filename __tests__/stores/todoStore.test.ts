@@ -31,6 +31,7 @@ jest.mock('@/services/todoService', () => ({
   updateTodo:        jest.fn(),
   deleteTodo:        jest.fn(),
   toggleTodoComplete:jest.fn(),
+  setCoupleTodoCompleted: jest.fn(),
   getNotes:          jest.fn(),
   createNote:        jest.fn(),
   updateNote:        jest.fn(),
@@ -45,6 +46,7 @@ import {
   createTodo,
   deleteTodo,
   toggleTodoComplete,
+  setCoupleTodoCompleted,
   getNotes,
 } from '@/services/todoService';
 import { useTodoStore } from '@/stores/todoStore';
@@ -122,6 +124,30 @@ describe('useTodoStore', () => {
   // ══════════════════════════════════════════════════════════════════════════
 
   describe('fetchTodos', () => {
+    // 2.0: 상대가 체크한 결과가 다시 읽을 때 보여야 한다 — 토글 응답 대기 중이 아니면 서버 값이 이긴다
+    it('store 에 있던 할 일도 토글 대기 중이 아니면 서버 값으로 바뀐다', async () => {
+      useTodoStore.setState({ todos: [{ ...mockTodo, isCompleted: false }] });
+      (getTodos as jest.Mock).mockResolvedValue([{ ...mockSummary, isCompleted: true }]);
+
+      await useTodoStore.getState().fetchTodos();
+
+      expect(useTodoStore.getState().todos[0].isCompleted).toBe(true);
+    });
+
+    it('토글 응답 대기 중인 할 일은 다시 읽어도 미리 바꾼 값을 지킨다', async () => {
+      useTodoStore.setState({ todos: [{ ...mockTodo, isCompleted: false }] });
+      let resolveToggle!: (value: Todo) => void;
+      (toggleTodoComplete as jest.Mock).mockReturnValue(new Promise<Todo>((res) => { resolveToggle = res; }));
+      (getTodos as jest.Mock).mockResolvedValue([{ ...mockSummary, isCompleted: false }]);
+
+      const pending = useTodoStore.getState().toggleTodo('todo-1');
+      await useTodoStore.getState().fetchTodos();
+      expect(useTodoStore.getState().todos[0].isCompleted).toBe(true);
+
+      resolveToggle({ ...mockTodo, isCompleted: true, completedAt: NOW });
+      await pending;
+    });
+
     it('서비스 호출 후 todos 배열에 저장', async () => {
       (getTodos as jest.Mock).mockResolvedValue([mockSummary]);
 
@@ -287,6 +313,29 @@ describe('useTodoStore', () => {
       await useTodoStore.getState().toggleTodo('nonexistent-id');
 
       expect(toggleTodoComplete).not.toHaveBeenCalled();
+    });
+
+    // 2.0 둘의 할 일(LEAD 12-21 «둘 다 체크 가능»): 상대 할 일은 완료 칸만 바꾸는 서버 함수로
+    it('상대가 넣은 할 일 → setCoupleTodoCompleted(다시 읽기 없음) · 미리 바꾼 값 유지', async () => {
+      useAuthStore.setState({ user: { id: 'user-123' } as never });
+      useTodoStore.setState({ todos: [{ ...mockTodo, userId: 'partner-9' }] });
+      (setCoupleTodoCompleted as jest.Mock).mockResolvedValue(undefined);
+
+      await useTodoStore.getState().toggleTodo('todo-1');
+
+      expect(setCoupleTodoCompleted).toHaveBeenCalledWith('todo-1', true);
+      expect(toggleTodoComplete).not.toHaveBeenCalled();
+      expect(useTodoStore.getState().todos[0].isCompleted).toBe(true);
+    });
+
+    it('상대 할 일 완료가 서버에서 거절되면 되돌린다', async () => {
+      useAuthStore.setState({ user: { id: 'user-123' } as never });
+      useTodoStore.setState({ todos: [{ ...mockTodo, userId: 'partner-9' }] });
+      (setCoupleTodoCompleted as jest.Mock).mockRejectedValue(new Error('forbidden'));
+
+      await useTodoStore.getState().toggleTodo('todo-1');
+
+      expect(useTodoStore.getState().todos[0].isCompleted).toBe(false);
     });
 
     it('toggleTodoComplete 호출 시 현재 완료 상태의 반전값을 전달', async () => {

@@ -50,12 +50,13 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
 
   /** 오늘 + 캘린더 첫 화면(주·월) 범위를 미리 읽는다 — 옛 홈과 같은 이유(캘린더 첫 진입이 늦던 문제) */
   const loadToday = useCallback(() => {
+    // 할 일은 내 것 + 커플 공간에 공유된 상대 것(둘의 할 일 — LEAD 12-21)
     const now = new Date();
     void fetchEvents(getViewRange(now, 'week'));
     void fetchEvents(getViewRange(now, 'month'));
     const { start, end } = todayRange();
-    void fetchTodos({ contentType: 'todo', dueAfter: start, dueBefore: end });
-  }, [fetchEvents, fetchTodos]);
+    void fetchTodos({ contentType: 'todo', dueAfter: start, dueBefore: end, withSpaceId: couple.spaceId });
+  }, [fetchEvents, fetchTodos, couple.spaceId]);
 
   useEffect(() => {
     loadToday();
