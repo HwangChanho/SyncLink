@@ -102,6 +102,8 @@ const zh = {
     analytics: '分析',
     spaces: '空间',
     my: '我的',
+    question: '问题',
+    photos: '照片',
   },
 
   auth: {
@@ -927,6 +929,19 @@ const zh = {
     err_already_coupled: '你已经和别人连接了',
     err_self: '这是你发出的邀请',
     err_unknown: '请稍后再试',
+    q_title: '今日问题',
+    q_placeholder: '写下你的想法',
+    q_send: '发送',
+    q_lock_hint: '两人都回答后打开',
+    q_partner_answered: '{{name}} 已回答',
+    q_nudge: '戳一戳',
+    q_nudged: '已戳',
+    q_nudge_limit: '今天已经戳过了',
+    q_nudge_soon: '稍后再试',
+    q_tomorrow: '明天有新问题',
+    q_none: '问题准备中',
+    q_edit: '修改',
+    q_partner_default: '对方',
   },
 } as const;
 

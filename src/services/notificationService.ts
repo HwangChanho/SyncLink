@@ -152,6 +152,22 @@ export async function scheduleEventReminder(
 }
 
 /**
+ * 서버 푸시 문구 언어를 저장한다(2.0 · 085 users.locale) — 콕 찌르기 같은 서버 알림을 받는 사람 언어로 보내기 위해.
+ *
+ * @param language - i18n 언어 값('ko'·'en-US' 등 — 앞 두 글자만 본다)
+ * 주의: 지원 언어(ko·en·ja·zh)가 아니면 아무것도 쓰지 않는다(DB check 와 같은 목록). 로그인 전이면 쓰지 않는다.
+ */
+export async function savePushLocale(language: string): Promise<void> {
+  const code = language.slice(0, 2).toLowerCase();
+  if (code !== 'ko' && code !== 'en' && code !== 'ja' && code !== 'zh') return;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- users.locale 은 손으로 관리하는 Database 타입에 아직 없다
+  const { error } = await (supabase as any).from('users').update({ locale: code }).eq('id', user.id);
+  if (error) throw error;
+}
+
+/**
  * Cancel a previously scheduled local notification.
  *
  * @param notificationId - ID returned from scheduleEventReminder

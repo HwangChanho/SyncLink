@@ -102,6 +102,8 @@ const ja = {
     analytics: '分析',
     spaces: 'スペース',
     my: 'マイページ',
+    question: '質問',
+    photos: '写真',
   },
 
   auth: {
@@ -924,6 +926,19 @@ const ja = {
     err_already_coupled: 'すでに別の人とつながっています',
     err_self: '自分が送った招待です',
     err_unknown: '少し待ってからもう一度お試しください',
+    q_title: '今日の質問',
+    q_placeholder: '気持ちを書いてね',
+    q_send: '送る',
+    q_lock_hint: 'ふたりとも答えたら開くよ',
+    q_partner_answered: '{{name}}さんは答えたよ',
+    q_nudge: 'つんつん',
+    q_nudged: 'つんつんしたよ',
+    q_nudge_limit: '今日はもうつんつんしたよ',
+    q_nudge_soon: '少し待ってね',
+    q_tomorrow: '明日 新しい質問',
+    q_none: '質問を準備中',
+    q_edit: '直す',
+    q_partner_default: '相手',
   },
 } as const;
 

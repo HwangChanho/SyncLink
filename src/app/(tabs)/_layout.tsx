@@ -1,7 +1,8 @@
 /**
  * Tab bar layout — defines the 5 main app tabs.
  *
- * 탭 순서: 캘린더 → 플래너 → 홈 → 스페이스 → 내정보
+ * 탭 순서(2.0 커플 앱, 12-20 LEAD): 홈 → 캘린더 → 질문 → 사진 → 마이 · 플래너·스페이스는 숨김
+ * (이전: 캘린더 → 플래너 → 홈 → 스페이스 → 내정보)
  * (AI 전용 탭은 없다 — AI 는 홈과 캘린더 안에 들어가 있다)
  *
  * 2026-09-20 LEAD 지시로 **홈을 가운데로** 옮겼다(기존에는 홈이 맨 왼쪽이었다).
@@ -173,30 +174,6 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen
-        name="calendar"
-        options={{
-          title: t('tabs.calendar'),
-          tabBarButtonTestID: 'tab-button-calendar',
-          tabBarIcon: ({ color, focused }) => (
-            <PopOnActivate active={focused} activationKey="tab:calendar">
-              <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={22} color={color} />
-            </PopOnActivate>
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="planner"
-        options={{
-          title: t('tabs.planner'),
-          tabBarButtonTestID: 'tab-button-planner',
-          tabBarIcon: ({ color, focused }) => (
-            <PopOnActivate active={focused} activationKey="tab:planner">
-              <Ionicons name={focused ? 'list' : 'list-outline'} size={22} color={color} />
-            </PopOnActivate>
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="index"
         options={{
           title: t('tabs.home'),
@@ -212,13 +189,27 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="spaces"
+        name="calendar"
         options={{
-          title: t('tabs.spaces', { defaultValue: 'Space' }),
-          tabBarButtonTestID: 'tab-button-spaces',
+          title: t('tabs.calendar'),
+          tabBarButtonTestID: 'tab-button-calendar',
           tabBarIcon: ({ color, focused }) => (
-            <PopOnActivate active={focused} activationKey="tab:spaces">
-              <Ionicons name={focused ? 'people' : 'people-outline'} size={22} color={color} />
+            <PopOnActivate active={focused} activationKey="tab:calendar">
+              <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={22} color={color} />
+            </PopOnActivate>
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="question"
+        options={{
+          title: t('tabs.question'),
+          // 자체 제목(손글씨)을 그리므로 탭 헤더는 숨긴다
+          headerShown: false,
+          tabBarButtonTestID: 'tab-button-question',
+          tabBarIcon: ({ color, focused }) => (
+            <PopOnActivate active={focused} activationKey="tab:question">
+              <Ionicons name={focused ? 'mail' : 'mail-outline'} size={22} color={color} />
             </PopOnActivate>
           ),
         }}
@@ -231,6 +222,34 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <PopOnActivate active={focused} activationKey="tab:my">
               <Ionicons name={focused ? 'person-circle' : 'person-circle-outline'} size={24} color={color} />
+            </PopOnActivate>
+          ),
+        }}
+      />
+      {/* 2.0 커플 앱(12-20 LEAD «탭 5개: 홈·캘린더·질문·사진·마이»): 플래너(할 일)는 캘린더 날짜 카드 안으로,
+          스페이스(그룹)는 빠진다. 라우트 파일은 옛 화면 정리(단계 D «빼는 기능 진입점 제거») 전까지 숨김으로 남긴다. */}
+      <Tabs.Screen
+        name="planner"
+        options={{
+          href: null,
+          title: t('tabs.planner'),
+          tabBarButtonTestID: 'tab-button-planner',
+          tabBarIcon: ({ color, focused }) => (
+            <PopOnActivate active={focused} activationKey="tab:planner">
+              <Ionicons name={focused ? 'list' : 'list-outline'} size={22} color={color} />
+            </PopOnActivate>
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="spaces"
+        options={{
+          href: null,
+          title: t('tabs.spaces', { defaultValue: 'Space' }),
+          tabBarButtonTestID: 'tab-button-spaces',
+          tabBarIcon: ({ color, focused }) => (
+            <PopOnActivate active={focused} activationKey="tab:spaces">
+              <Ionicons name={focused ? 'people' : 'people-outline'} size={22} color={color} />
             </PopOnActivate>
           ),
         }}

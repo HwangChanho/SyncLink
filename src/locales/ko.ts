@@ -107,6 +107,8 @@ const ko = {
     analytics: '분석',
     spaces: '스페이스',
     my: '내 정보',
+    question: '질문',
+    photos: '사진',
   },
 
   auth: {
@@ -947,6 +949,19 @@ const ko = {
     err_already_coupled: '이미 다른 사람과 연결돼 있어요',
     err_self: '내가 보낸 초대예요',
     err_unknown: '잠시 뒤 다시 해 주세요',
+    q_title: '오늘의 질문',
+    q_placeholder: '내 마음을 적어요',
+    q_send: '보내기',
+    q_lock_hint: '둘 다 답하면 열려요',
+    q_partner_answered: '{{name}}님은 답했어요',
+    q_nudge: '콕 찌르기',
+    q_nudged: '콕! 보냈어요',
+    q_nudge_limit: '오늘은 이미 찔렀어요',
+    q_nudge_soon: '잠시 뒤에 다시',
+    q_tomorrow: '내일 새 질문',
+    q_none: '질문을 준비하고 있어요',
+    q_edit: '고치기',
+    q_partner_default: '상대',
   },
 } as const;
 

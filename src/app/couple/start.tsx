@@ -12,7 +12,7 @@
  * 화면 원칙: 제목 한 줄 · 큰 그림(두 자리) · 주 버튼 하나.
  */
 import { useCallback, useState } from 'react';
-import { Modal, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -24,35 +24,10 @@ import { SeatPair } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { daysTogether, formatLocalDate, parseLocalDate } from '@/lib/coupleDays';
 import { buildCoupleInviteUrl, normalizeInviteCode } from '@/lib/coupleInvite';
+import { openShareSheet } from '@/lib/shareSheet';
 import * as coupleService from '@/services/coupleService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
-
-/**
- * 공유 창을 연다 — 앱은 OS 공유 창, 웹은 Web Share(되면) 아니면 클립보드.
- * 기존 Space 초대 공유(space/[id].tsx handleShareInviteCode)와 같은 방식이다.
- * @param title   - 공유 제목
- * @param message - 보낼 글(링크 포함)
- */
-async function openShareSheet(title: string, message: string): Promise<void> {
-  if (Platform.OS === 'web') {
-    const nav = (globalThis as typeof globalThis & {
-      navigator?: { share?: (d: { title: string; text: string }) => Promise<void>; clipboard?: { writeText: (s: string) => Promise<void> } };
-    }).navigator;
-    try {
-      if (nav?.share) await nav.share({ title, text: message });
-      else if (nav?.clipboard?.writeText) await nav.clipboard.writeText(message);
-    } catch {
-      // 사용자가 공유를 닫음 — 무시
-    }
-    return;
-  }
-  try {
-    await Share.share({ message, title });
-  } catch {
-    // 사용자가 공유를 닫음 — 무시
-  }
-}
 
 /** '2026. 2. 11.' 형식(시안 표기 — 숫자만이라 언어와 무관) */
 function formatDots(value: string): string {

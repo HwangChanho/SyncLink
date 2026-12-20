@@ -43,6 +43,8 @@ import { useIdleLogout } from '@/hooks/useIdleLogout';
 import { useRouteBreadcrumb } from '@/hooks/useRouteBreadcrumb';
 import { useWebPush } from '@/hooks/useWebPush';
 import { useWidgetSync } from '@/hooks/useWidgetSync';
+// 2.0: 서버 알림(콕 찌르기) 언어 = 앱 언어
+import { usePushLocaleSync } from '@/hooks/usePushLocaleSync';
 import { PinPad } from '@/components/common/PinPad';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { OtaAutoUpdater } from '@/components/common/OtaAutoUpdater';
@@ -509,6 +511,9 @@ export default function RootLayout() {
   // (Android) on every change. No-op on web.
   useWidgetSync();
 
+  // 2.0: 로그인한 동안 앱 언어를 서버에 맞춰 둔다(콕 찌르기 알림을 받는 사람 언어로).
+  usePushLocaleSync();
+
   // Midnight rollover for daily / monthly quotas. canUseAI() already
   // resets when the date changes, but the UI counter (e.g. "AI 5/5") is
   // only refreshed on next render. Touching the store with the latest
@@ -754,6 +759,9 @@ export default function RootLayout() {
           } else {
             router.push('/(tabs)/calendar');
           }
+        } else if (data['type'] === 'couple_nudge') {
+          // 2.0 콕 찌르기(085 → dispatch-notifications) — 오늘의 질문으로
+          router.push('/(tabs)/question');
         }
       },
     );

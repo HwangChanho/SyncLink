@@ -102,6 +102,8 @@ const en = {
     analytics: 'Insights',
     spaces: 'Spaces',
     my: 'My',
+    question: 'Question',
+    photos: 'Photos',
   },
 
   auth: {
@@ -928,6 +930,19 @@ const en = {
     err_already_coupled: 'You\'re already connected with someone',
     err_self: 'This is your own invite',
     err_unknown: 'Please try again in a moment',
+    q_title: 'Today\'s question',
+    q_placeholder: 'Write what you feel',
+    q_send: 'Send',
+    q_lock_hint: 'Opens when you both answer',
+    q_partner_answered: '{{name}} answered',
+    q_nudge: 'Nudge',
+    q_nudged: 'Nudged!',
+    q_nudge_limit: 'Already nudged today',
+    q_nudge_soon: 'Try again in a moment',
+    q_tomorrow: 'New question tomorrow',
+    q_none: 'Questions are on the way',
+    q_edit: 'Edit',
+    q_partner_default: 'Partner',
   },
 } as const;
 
