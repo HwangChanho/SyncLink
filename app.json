@@ -10,7 +10,7 @@
     "splash": {
       "image": "./images/SplashScreen.png",
       "resizeMode": "contain",
-      "backgroundColor": "#C4EEDD"
+      "backgroundColor": "#FBF4E8"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -47,7 +47,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./images/UriharuLogo_adaptive.png",
-        "backgroundColor": "#C4EEDD"
+        "backgroundColor": "#FBF4E8"
       },
       "package": "io.synclink.app",
       "playStoreUrl": "https://play.google.com/store/apps/details?id=io.synclink.app",
@@ -89,6 +89,7 @@
     "web": {
       "bundler": "metro",
       "output": "single",
+      "name": "우리하루",
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
