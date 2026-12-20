@@ -119,7 +119,14 @@ function useAuthGuard(): { routingReady: boolean } {
   // 가 `done` 을 **동기적으로** true 로 바꾼 뒤 navigate 하므로, 가드가 stale false
   // 로 /onboarding 으로 되돌리는 레이스(온보딩 두 번 + 로그인 화면 깜빡)가 사라진다.
   // null = 아직 hydrate 안 됨, true/false = 결과.
-  const onboardingDone = useOnboardingStore((s) => s.done);
+  //
+  // 🔴 2.0(LEAD 12-20 «첫 소개 화면 없앰»): 소개 3장(/onboarding)을 더는 거치지 않는다.
+  //    저장소 읽기(hydrate) 대기만 남기고 읽은 뒤에는 늘 «완료»로 본다 → 로그인하면 바로 탭
+  //    → 커플 이동 규칙(useCoupleGate)이 «우리 언제부터?» 화면으로 보낸다.
+  //    /onboarding 에 들어오면 아래 가드가 로그인 = 탭 · 비로그인 = 로그인 화면으로 돌려보낸다.
+  //    ⚠️ 퍼널의 onboarding_view·onboarding_done 은 2.0 부터 찍히지 않는다(funnelService).
+  const onboardingStored = useOnboardingStore((s) => s.done);
+  const onboardingDone = onboardingStored === null ? null : true;
 
   /**
    * 마지막으로 가드가 "교정을 시도/확인한" route(segments) 시그니처.
