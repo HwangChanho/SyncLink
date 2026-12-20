@@ -43,7 +43,10 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received';
+type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge';
+
+/** 받는 사람 앱 언어(users.locale, 085) — null 이면 한국어 */
+type PushLocale = 'ko' | 'en' | 'ja' | 'zh';
 
 interface QueueRow {
   id: string;
@@ -89,6 +92,28 @@ interface ExpoPushResponse {
 // ─── Message builders ────────────────────────────────────────────────────────
 
 /**
+ * 커플 2.0 콕 찌르기 알림 문구(085 nudge_couple_partner 가 큐에 넣는다).
+ * 앱 문구(src/locales 의 couple.nudge_push_*)와 같은 뜻으로 맞춘다 — 서버는 앱 번역 파일을 읽지 못해 여기 따로 둔다.
+ *
+ * @param actor  - 보낸 사람 별명(비면 언어별 기본 호칭)
+ * @param locale - 받는 사람 앱 언어
+ * @returns 알림 제목·본문
+ */
+function buildCoupleNudge(actor: string | undefined, locale: PushLocale): { title: string; body: string } {
+  const name = actor?.trim();
+  switch (locale) {
+    case 'en':
+      return { title: `${name || 'Your partner'} nudged you 💌`, body: "Today's question is waiting for your answer" };
+    case 'ja':
+      return { title: `${name ? name + 'さん' : '相手'}がつんつんしました 💌`, body: '今日の質問があなたの答えを待っています' };
+    case 'zh':
+      return { title: `${name || '对方'} 戳了戳你 💌`, body: '今天的问题在等你的回答' };
+    default:
+      return { title: `${name ? name + '님' : '상대'}이 콕 찔렀어요 💌`, body: '오늘의 질문이 답을 기다려요' };
+  }
+}
+
+/**
  * Build a localized push title + body for one queue row.
  *
  * NOTE: Server-side i18n is hard-coded to Korean here because the user's
@@ -97,7 +122,7 @@ interface ExpoPushResponse {
  * matches the app's primary market and the existing string in
  * src/locales/ko.ts (`notification.space_activity`).
  */
-function buildMessage(row: QueueRow): { title: string; body: string } {
+function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body: string } {
   const actor = row.payload.actor_nickname?.trim() || '멤버';
   const eventTitle = row.payload.title?.trim();
   // v1.2.0 메신저용 payload 키.
@@ -131,6 +156,9 @@ function buildMessage(row: QueueRow): { title: string; body: string } {
         title: spaceName ? `${spaceName} · ${actor}` : actor,
         body:  preview && preview.length > 0 ? preview : '새 메시지',
       };
+    case 'couple_nudge':
+      // 기본 호칭(«멤버»)은 그룹 공간용이라 쓰지 않고 별명 원문을 넘긴다
+      return buildCoupleNudge(row.payload.actor_nickname, locale);
   }
 }
 
@@ -216,7 +244,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const recipientIds = [...new Set(queueRows.map((r) => r.recipient_user_id))];
     const { data: userRows, error: userError } = await supabase
       .from('users')
-      .select('id, push_token, push_enabled, notification_preferences')
+      .select('id, push_token, push_enabled, notification_preferences, locale')
       .in('id', recipientIds);
 
     if (userError) throw userError;
@@ -226,6 +254,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       push_token: string | null;
       push_enabled: boolean | null;
       notification_preferences: Record<string, unknown> | null;
+      locale: PushLocale | null;
     };
 
     const userMap = new Map<string, UserRow>(
@@ -241,18 +270,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const user = userMap.get(row.recipient_user_id);
 
       // Recipient gone, push disabled, no token, or per-category toggle off → drop
+      // 커플 콕 찌르기는 «Space 활동» 분류가 아니므로 그 토글을 보지 않는다(전체 푸시 끄기만 따른다).
+      const isCouple = row.type === 'couple_nudge';
       if (
         !user ||
         !user.push_token ||
         user.push_enabled === false ||
-        (user.notification_preferences &&
+        (!isCouple &&
+          user.notification_preferences &&
           user.notification_preferences['space_activity'] === false)
       ) {
         skipRowIds.push(row.id);
         continue;
       }
 
-      const { title, body } = buildMessage(row);
+      const { title, body } = buildMessage(row, user.locale ?? 'ko');
       messages.push({
         to: user.push_token,
         title,
