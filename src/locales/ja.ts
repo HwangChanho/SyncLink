@@ -958,6 +958,14 @@ const ja = {
     h_today: '今日',
     h_today_empty: '+ 予定を追加',
     h_all_day: '終日',
+    demo_me: 'ゆい',
+    demo_partner: 'はると',
+    demo_start: 'はじめる',
+    demo_prompt: 'ログインするとふたりだけの場所を作れます',
+    demo_q: '初めて手をつないだ日、何を考えてた?',
+    demo_my_answer: 'ドキドキがバレないように、ずっとしゃべってた',
+    demo_answer_cta: 'ログインして答える',
+    demo_photos_cta: 'ログインして追加',
   },
 } as const;
 

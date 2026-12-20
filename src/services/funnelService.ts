@@ -42,7 +42,13 @@ export type LoginPromptSource =
   /** 할 일(플래너) 생성 */
   | 'planner'
   /** 홈 날짜 제안 카드 */
-  | 'suggestion';
+  | 'suggestion'
+  /** 2.0 둘러보기 예시 — 둘의 홈 카드·버튼 */
+  | 'couple_home'
+  /** 2.0 둘러보기 예시 — 오늘의 질문 답하기 */
+  | 'couple_question'
+  /** 2.0 둘러보기 예시 — 사진 올리기 */
+  | 'couple_photos';
 
 /**
  * 등록 폼의 종류. `event_form_view:<kind>` 의 접미사가 된다.

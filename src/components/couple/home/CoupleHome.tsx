@@ -1,20 +1,13 @@
 /**
- * CoupleHome — 둘의 홈(2.0 단계 D · 시안 mock-crayon «둘의 홈»).
+ * CoupleHome — 둘의 홈 «데이터 연결»(2.0 단계 D). 그리기는 CoupleHomeView 가 한다.
  *
- *  ┌ HomeHero      이름 ♥ 이름 · 큰 «312일째» · «2026. 2. 11.부터»(혼자면 «부르기», 날짜 없으면 «사귄 날 정하기»)
- *  ├ MilestoneCard 다음 기념일 D-N + 막대(100일 단위·주년·직접 넣은 것 중 가장 가까운 것 — LEAD 12-21)
- *  ├ QuestionCard  오늘의 질문 상태 + 콕 찌르기
- *  ├ TodayCard     오늘 일정·할 일(누가)
- *  └ PhotoPair     최근 사진 두 장
- * 옛 홈의 제안·날씨·AI 카드·자연어 입력창은 여기 없다(입력창은 캘린더에 그대로 있다 — 계획서 단계 D).
- * 폭 480 기둥(다른 커플 화면과 같다) · 종이 바탕 고정(다크 모드는 아직 정하지 않음).
+ * 서버 카드 데이터(다음 기념일·질문·사진)는 useCoupleHome, 오늘 일정·할 일은 기존 eventStore·todoStore(캘린더와 같은 값).
+ * 카드를 누르면 각 탭(질문·캘린더·사진)으로 간다. 옛 홈의 제안·날씨·AI 카드·자연어 입력창은 없다
+ * (입력창은 캘린더에 그대로 있다 — 계획서 단계 D).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Text } from '@/components/common/AppText';
-import { CRAYON } from '@/constants/coupleTheme';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useCoupleHome } from '@/hooks/useCoupleHome';
 import { getViewRange } from '@/lib/calendarRange';
@@ -26,15 +19,8 @@ import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useEventStore } from '@/stores/eventStore';
 import { useTodoStore } from '@/stores/todoStore';
-import { HomeHero } from './HomeHero';
-import { MilestoneCard } from './MilestoneCard';
-import { PhotoPair } from './PhotoPair';
-import { QuestionCard } from './QuestionCard';
-import { TodayCard, type TodayItem } from './TodayCard';
-
-/** 기둥 폭·좌우 여백 */
-const COLUMN_MAX = 480;
-const SIDE = 20;
+import { CoupleHomeView } from './CoupleHomeView';
+import type { TodayItem } from './TodayCard';
 
 /** 오늘 0시 ~ 23:59:59 */
 function todayRange(): { start: Date; end: Date } {
@@ -129,45 +115,28 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
   }, [loadToday, home, refreshCouple]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <ScrollView
-        contentContainerStyle={styles.column}
-        showsVerticalScrollIndicator={false}
-        refreshControl={Platform.OS !== 'web'
-          ? <RefreshControl refreshing={refreshing} onRefresh={() => { void handleRefresh(); }} tintColor={CRAYON.coral} />
-          : undefined}
-        testID="couple-home"
-      >
-        <HomeHero
-          myName={myName}
-          partnerName={partnerName}
-          startedOn={couple.startedOn}
-          savingDate={savingDate}
-          onPickDate={(v) => { void handlePickDate(v); }}
-          onCall={() => { void call(); }}
-        />
-        {notice && <Text style={styles.notice}>{notice}</Text>}
-        {home.milestone && <MilestoneCard milestone={home.milestone} />}
-        <QuestionCard
-          view={home.questionView}
-          state={home.questionState}
-          partnerName={partnerName ?? t('couple.q_partner_default')}
-          hasPartner={partnerName != null}
-          nudging={home.nudging}
-          nudgeNotice={home.nudgeNotice}
-          onNudge={() => { void home.nudge(); }}
-        />
-        <TodayCard items={todayItems} onCompleteTodo={(id) => { void toggleTodo(id); }} />
-        <PhotoPair photos={home.photos} />
-        <View style={styles.bottom} />
-      </ScrollView>
-    </SafeAreaView>
+    <CoupleHomeView
+      myName={myName}
+      partnerName={partnerName}
+      startedOn={couple.startedOn}
+      milestone={home.milestone}
+      questionView={home.questionView}
+      questionState={home.questionState}
+      nudging={home.nudging}
+      nudgeNotice={home.nudgeNotice}
+      todayItems={todayItems}
+      photos={home.photos}
+      savingDate={savingDate}
+      notice={notice}
+      refreshing={refreshing}
+      onRefresh={() => { void handleRefresh(); }}
+      onPickDate={(v) => { void handlePickDate(v); }}
+      onCall={() => { void call(); }}
+      onNudge={() => { void home.nudge(); }}
+      onOpenQuestion={() => router.push('/(tabs)/question')}
+      onOpenToday={() => router.push('/(tabs)/calendar')}
+      onCompleteTodo={(id) => { void toggleTodo(id); }}
+      onOpenPhotos={() => router.push('/(tabs)/photos')}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: CRAYON.paper },
-  column: { width: '100%', maxWidth: COLUMN_MAX, alignSelf: 'center', paddingHorizontal: SIDE, gap: 16 },
-  notice: { fontSize: 13, color: CRAYON.danger, textAlign: 'center' },
-  bottom: { height: 24 },
-});

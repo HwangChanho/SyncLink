@@ -961,6 +961,14 @@ const zh = {
     h_today: '今天',
     h_today_empty: '+ 添加日程',
     h_all_day: '全天',
+    demo_me: '小雨',
+    demo_partner: '阿哲',
+    demo_start: '开始使用',
+    demo_prompt: '登录后即可创建你们两人的空间',
+    demo_q: '第一次牵手那天，你在想什么？',
+    demo_my_answer: '怕你听到我的心跳，一直说个不停',
+    demo_answer_cta: '登录后回答',
+    demo_photos_cta: '登录后上传',
   },
 } as const;
 

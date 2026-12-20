@@ -6,7 +6,6 @@
  * 제목·각 줄의 글 자리를 누르면 캘린더(네모는 그 옆에 따로 — 버튼 안에 버튼을 넣지 않는다). 비어 있으면 «+ 일정 넣기» 한 줄.
  */
 import { Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
@@ -33,18 +32,18 @@ export interface TodayItem {
 export interface TodayCardProps {
   items: TodayItem[];
   onCompleteTodo: (todoId: string) => void;
+  /** 제목·줄 글 자리를 눌렀을 때(실제 = 캘린더 · 예시 = 로그인 안내) */
+  onOpen: () => void;
 }
 
-export function TodayCard({ items, onCompleteTodo }: TodayCardProps) {
+export function TodayCard({ items, onCompleteTodo, onOpen }: TodayCardProps) {
   const { t } = useTranslation();
   const shown = items.slice(0, TODAY_MAX_ROWS);
   const more = items.length - shown.length;
 
-  const openCalendar = () => router.push('/(tabs)/calendar');
-
   return (
     <CrayonBox seed={23} style={styles.card} testID="couple-home-today">
-      <Pressable onPress={openCalendar} accessibilityRole="button" testID="couple-home-today-open">
+      <Pressable onPress={onOpen} accessibilityRole="button" testID="couple-home-today-open">
         <Text style={styles.title}>{t('couple.h_today')}</Text>
         {shown.length === 0 && <Text style={[styles.empty, styles.emptyGap]}>{t('couple.h_today_empty')}</Text>}
       </Pressable>
@@ -64,7 +63,7 @@ export function TodayCard({ items, onCompleteTodo }: TodayCardProps) {
           ) : (
             <Text style={styles.time}>{item.time ?? t('couple.h_all_day')}</Text>
           )}
-          <Pressable onPress={openCalendar} style={styles.rowOpen} accessibilityRole="button">
+          <Pressable onPress={onOpen} style={styles.rowOpen} accessibilityRole="button">
             <Text style={styles.itemTitle} numberOfLines={1}>{item.title}</Text>
             <View style={styles.who}>
               <View style={[styles.dot, { backgroundColor: item.mine ? CRAYON.coral : CRAYON.sky }]} />
@@ -74,7 +73,7 @@ export function TodayCard({ items, onCompleteTodo }: TodayCardProps) {
         </View>
       ))}
       {more > 0 && (
-        <Pressable onPress={openCalendar} accessibilityRole="button">
+        <Pressable onPress={onOpen} accessibilityRole="button">
           <Text style={styles.more}>{`+${more}`}</Text>
         </Pressable>
       )}

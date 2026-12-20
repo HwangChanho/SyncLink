@@ -30,6 +30,9 @@ import {
 } from '@/services/coupleQuestionService';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { CoupleRetry } from '@/components/couple/CoupleRetry';
+import { QuestionDemo } from '@/components/couple/demo/QuestionDemo';
+import { useAuthStore } from '@/stores/authStore';
 
 /** 답 글자 수 상한(DB check 와 같다) */
 const ANSWER_MAX = 2000;
@@ -47,7 +50,19 @@ function toQuestionLocale(language: string): SupportedLocale {
   return code === 'en' || code === 'ja' || code === 'zh' ? code : 'ko';
 }
 
-export default function QuestionScreen() {
+/**
+ * 탭 입구 — 둘러보기(로그인 안 함)는 예시 화면, 커플을 못 읽었으면(오프라인 등) «다시 시도», 아니면 실제 화면.
+ * (전에는 커플이 없으면 불러오기를 건너뛰어 스피너가 멈추지 않았다 — 12-21 확인)
+ */
+export default function QuestionScreenEntry() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const hasCouple = useCoupleStore((s) => s.couple != null);
+  if (!isAuthenticated) return <QuestionDemo />;
+  if (!hasCouple) return <CoupleRetry />;
+  return <QuestionScreen />;
+}
+
+function QuestionScreen() {
   const { t, i18n } = useTranslation();
   const couple = useCoupleStore((s) => s.couple);
   const spaceId = couple?.spaceId ?? null;

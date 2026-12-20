@@ -981,6 +981,14 @@ const ko = {
     h_today: '오늘',
     h_today_empty: '+ 일정 넣기',
     h_all_day: '종일',
+    demo_me: '지우',
+    demo_partner: '도윤',
+    demo_start: '시작하기',
+    demo_prompt: '로그인하면 둘만의 공간을 만들 수 있어요',
+    demo_q: '처음 손 잡았던 날, 무슨 생각 했어?',
+    demo_my_answer: '심장 소리 들릴까 봐 말을 엄청 많이 했어 ㅋㅋ',
+    demo_answer_cta: '로그인하고 답하기',
+    demo_photos_cta: '로그인하고 올리기',
   },
 } as const;
 

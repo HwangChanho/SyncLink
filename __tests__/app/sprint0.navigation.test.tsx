@@ -90,11 +90,11 @@ describe('TASK-004: Tab screens render without crashing', () => {
     expect(true).toBeTruthy();
   });
 
-  it('HomeScreen shows today todo section header', () => {
-    const { getByText } = render(<HomeScreen />);
-    // TodayTodoList 컴포넌트가 항상 렌더링하는 섹션 헤더
-    // i18n 적용 후: 이모지 제거, t('todo.today_list_title') = '오늘 할일'
-    expect(getByText('오늘 할일')).toBeTruthy();
+  it('HomeScreen(로그인 안 함) shows the couple demo home', () => {
+    const { getByTestId } = render(<HomeScreen />);
+    // 2.0(12-21): 옛 홈의 «오늘 할일» 머리글은 빠졌다 — 로그인 안 한 사람에게는 예시 둘의 홈(«예시» 표)
+    expect(getByTestId('couple-home')).toBeTruthy();
+    expect(getByTestId('couple-demo-badge')).toBeTruthy();
   });
 
   it('CalendarScreen renders', () => {

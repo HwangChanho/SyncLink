@@ -962,6 +962,14 @@ const en = {
     h_today: 'Today',
     h_today_empty: '+ Add a plan',
     h_all_day: 'All day',
+    demo_me: 'Jamie',
+    demo_partner: 'Alex',
+    demo_start: 'Get started',
+    demo_prompt: 'Sign in to start your space for two',
+    demo_q: 'What were you thinking the first time we held hands?',
+    demo_my_answer: 'I talked nonstop so you wouldn\'t hear my heartbeat',
+    demo_answer_cta: 'Sign in to answer',
+    demo_photos_cta: 'Sign in to add photos',
   },
 } as const;
 

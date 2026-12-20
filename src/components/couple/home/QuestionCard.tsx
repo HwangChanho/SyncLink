@@ -7,7 +7,6 @@
  * 콕 찌르기는 «상대 차례이고 서버가 막지 않을 때»만 보인다(막힌 이유는 콕을 누른 뒤 한 줄로 알린다).
  */
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
 import { CrayonBox } from '@/components/couple/CrayonBox';
@@ -25,9 +24,11 @@ export interface QuestionCardProps {
   nudging: boolean;
   nudgeNotice: string | null;
   onNudge: () => void;
+  /** 봉투·글 자리를 눌렀을 때(실제 = 질문 탭 · 예시 = 로그인 안내) */
+  onOpen: () => void;
 }
 
-export function QuestionCard({ view, state, partnerName, hasPartner, nudging, nudgeNotice, onNudge }: QuestionCardProps) {
+export function QuestionCard({ view, state, partnerName, hasPartner, nudging, nudgeNotice, onNudge, onOpen }: QuestionCardProps) {
   const { t } = useTranslation();
 
   // 상태 한 줄 — 상태를 아직 못 읽었으면(읽는 중·실패) 비운다(«준비 중»이 잠깐 보이던 문제 — 웹 실기)
@@ -40,7 +41,7 @@ export function QuestionCard({ view, state, partnerName, hasPartner, nudging, nu
 
   return (
     <CrayonBox seed={22} style={styles.card} testID="couple-home-question">
-      <Pressable onPress={() => router.push('/(tabs)/question')} accessibilityRole="button" style={styles.open} testID="couple-home-question-open">
+      <Pressable onPress={onOpen} accessibilityRole="button" style={styles.open} testID="couple-home-question-open">
         <Envelope
           width={64}
           locked={view.kind === 'waiting'}

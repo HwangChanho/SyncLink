@@ -25,6 +25,8 @@ import { firstOfDayIndexes, groupByMonth } from '@/lib/couplePhotoDates';
 import { deletePhoto, listPhotos, uploadPhoto, type CouplePhoto } from '@/services/couplePhotoService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { CoupleRetry } from '@/components/couple/CoupleRetry';
+import { PhotosDemo } from '@/components/couple/demo/PhotosDemo';
 
 /** 기둥 폭(연결·질문 화면과 같다) · 좌우 여백 · 칸 사이 */
 const COLUMN_MAX = 480;
@@ -50,7 +52,19 @@ function monthLabel(year: number, month: number, locale: string): string {
   return new Intl.DateTimeFormat(locale, opts).format(new Date(year, month - 1, 1));
 }
 
-export default function PhotosScreen() {
+/**
+ * 탭 입구 — 둘러보기(로그인 안 함)는 예시 화면, 커플을 못 읽었으면(오프라인 등) «다시 시도», 아니면 실제 화면.
+ * (전에는 커플이 없으면 불러오기를 건너뛰어 스피너가 멈추지 않았다 — 12-21 확인)
+ */
+export default function PhotosScreenEntry() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const hasCouple = useCoupleStore((s) => s.couple != null);
+  if (!isAuthenticated) return <PhotosDemo />;
+  if (!hasCouple) return <CoupleRetry />;
+  return <PhotosScreen />;
+}
+
+function PhotosScreen() {
   const { t, i18n } = useTranslation();
   const spaceId = useCoupleStore((s) => s.couple?.spaceId ?? null);
   const myId = useAuthStore((s) => s.user?.id ?? null);
