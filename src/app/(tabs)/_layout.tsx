@@ -34,7 +34,8 @@
  * LanguageButton is accessible from anywhere in the app.
  */
 
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -53,6 +54,10 @@ import {
   HEADER_TITLE_COLOR_HEX,
 } from '@/stores/appearanceStore';
 import { contrastingTextColor } from '@/lib/colorContrast';
+// 2.0 커플 연결(단계 C): 커플이 없으면 시작 화면 · 받은 초대가 있으면 수락 화면 · 연결 순간 축하 장면
+import { useCoupleGate } from '@/hooks/useCoupleGate';
+import { ConnectedCelebration } from '@/components/couple/ConnectedCelebration';
+import { CRAYON } from '@/constants/coupleTheme';
 
 /**
  * 앱을 열었을 때 처음 보이는 탭을 **홈(index)** 으로 고정한다.
@@ -82,6 +87,8 @@ export default function TabLayout() {
   const brandFontsReady = useBrandFontsReady();
   // 웹 데스크탑(>=1024): 하단 탭바 → 좌측 사이드 네비 + 콘텐츠 우측 패딩. (2026-06-08 S1)
   const { isDesktop } = useResponsive();
+  // 2.0 커플 연결 이동 규칙 — 판단 전에는 종이 바탕만(탭이 번쩍 보였다 넘어가는 것 방지)
+  const coupleGate = useCoupleGate();
 
   // The colour the user picked in /settings/appearance is now applied as
   // the **header background** (the strip surrounding the title). When the
@@ -94,7 +101,11 @@ export default function TabLayout() {
     ? contrastingTextColor(accentHex)
     : colors.textPrimary;
 
+  if (coupleGate.redirect) return <Redirect href={coupleGate.redirect} />;
+  if (coupleGate.waiting) return <View style={{ flex: 1, backgroundColor: CRAYON.paper }} />;
+
   return (
+    <>
     <Tabs
       tabBar={(props) => <ResponsiveTabBar {...props} />}
       // 1.5.0: 탭을 누르는 순간 "방금 켜짐" 표시 → 이미 떠 있는 선택 아이콘이 통 튄다.
@@ -244,5 +255,8 @@ export default function TabLayout() {
         }}
       />
     </Tabs>
+    {/* 연결되는 순간 홈 위에 2초 — 커플마다 한 번 */}
+    <ConnectedCelebration />
+    </>
   );
 }

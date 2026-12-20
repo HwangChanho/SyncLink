@@ -73,7 +73,7 @@ export default function SpaceDetailScreen() {
   // "Space를 찾을 수 없습니다". Send anything that isn't a uuid to the join
   // preview, which resolves codes via find_space_by_invite_code instead.
   if (id && !SPACE_ID_RE.test(id)) {
-    return <Redirect href={`/space/join/${encodeURIComponent(id)}`} />;
+    return <Redirect href={`/couple/accept/${encodeURIComponent(id)}`} />;
   }
 
   // 스페이스 상세가 (0-멤버 유령 스페이스 / orphan 데이터 등으로) 렌더 크래시해도

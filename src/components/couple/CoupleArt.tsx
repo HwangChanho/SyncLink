@@ -1,0 +1,107 @@
+/**
+ * CoupleArt — 2.0 커플 화면의 작은 그림 부품(글 대신 그림 — LEAD 12-20 화면 원칙).
+ *   - HeartMark : 코랄 하트
+ *   - Seat      : 사람 자리 동그라미(실선 = 들어옴 · 점선 = 아직 비어 있음)
+ *   - Envelope  : 오늘의 질문 봉투(숫자 배지 · 자물쇠 선택)
+ * 얼굴·캐릭터는 그리지 않는다(LEAD 기각 이력 — 메모리 project_cute_diary_mascot).
+ */
+import { StyleSheet, View } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { Text } from '@/components/common/AppText';
+import { CRAYON } from '@/constants/coupleTheme';
+
+/** 코랄 하트 */
+export function HeartMark({ size = 18, color = CRAYON.coral }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size * (22 / 24)} viewBox="0 0 24 22" accessibilityElementsHidden importantForAccessibility="no">
+      <Path d="M12 20S3 14 3 8a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 6-9 12-9 12z" fill={color} />
+    </Svg>
+  );
+}
+
+export interface SeatProps {
+  /** 동그라미 안 글자(이름·«나»·«?») */
+  label: string;
+  /** 채움색(실선 자리) */
+  color?: string;
+  /** true = 비어 있는 자리(코랄 점선) */
+  empty?: boolean;
+  size?: number;
+}
+
+/** 사람 자리 — 이름 글자는 크기의 1/5(최소 13) */
+export function Seat({ label, color = CRAYON.butter, empty = false, size = 96 }: SeatProps) {
+  const fontSize = Math.max(13, Math.round(size / 5));
+  const stroke = 3;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={label}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        {empty ? (
+          <Circle cx={size / 2} cy={size / 2} r={size / 2 - stroke} stroke={CRAYON.coral} strokeWidth={stroke} strokeDasharray="7 7" fill="none" />
+        ) : (
+          <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={color} />
+        )}
+      </Svg>
+      <Text style={{ fontSize, fontWeight: '700', color: empty ? CRAYON.coral : CRAYON.ink }} numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+/** 두 자리 + 가운데 하트 */
+export function SeatPair({ left, right, size = 96 }: { left: SeatProps; right: SeatProps; size?: number }) {
+  return (
+    <View style={pairStyles.row}>
+      <Seat {...left} size={size} />
+      <HeartMark size={Math.round(size / 5)} />
+      <Seat {...right} size={size} />
+    </View>
+  );
+}
+
+const pairStyles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
+});
+
+export interface EnvelopeProps {
+  /** 폭(높이는 폭의 0.69) */
+  width?: number;
+  /** 0 보다 크면 오른쪽 위 코랄 숫자 배지 */
+  badge?: number;
+  /** true = 잠긴 봉투(상대가 아직 답하지 않음) */
+  locked?: boolean;
+}
+
+/** 오늘의 질문 봉투 — 64×44 격자로 그려 width 에 맞춰 늘린다 */
+export function Envelope({ width = 64, badge = 0, locked = false }: EnvelopeProps) {
+  const height = width * (44 / 64);
+  const badgeSize = Math.max(18, Math.round(width * 0.3));
+  return (
+    <View style={{ width, height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width={width} height={height} viewBox="0 0 64 44">
+        <Rect x={1} y={1} width={62} height={42} rx={6} fill={CRAYON.envelope} stroke={CRAYON.ink} strokeWidth={2} />
+        <Path d="M2 2 H62 L32 26 Z" fill={CRAYON.envelopeFlap} stroke={CRAYON.ink} strokeWidth={2} strokeLinejoin="round" />
+        {locked ? (
+          <>
+            <Circle cx={32} cy={26} r={10} fill={CRAYON.card} />
+            <Rect x={26.5} y={24} width={11} height={8} rx={2} fill="none" stroke={CRAYON.ink} strokeWidth={1.8} />
+            <Path d="M28.8 24 V21.5 a3.2 3.2 0 0 1 6.4 0 V24" fill="none" stroke={CRAYON.ink} strokeWidth={1.8} />
+          </>
+        ) : (
+          <Circle cx={32} cy={25} r={8} fill={CRAYON.coral} />
+        )}
+      </Svg>
+      {badge > 0 && (
+        <View style={[envStyles.badge, { width: badgeSize, height: badgeSize, borderRadius: badgeSize / 2, right: -badgeSize / 3, top: -badgeSize / 3 }]}>
+          <Text style={[envStyles.badgeText, { fontSize: Math.round(badgeSize * 0.55) }]}>{badge > 9 ? '9+' : String(badge)}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const envStyles = StyleSheet.create({
+  badge: { position: 'absolute', backgroundColor: CRAYON.coral, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: CRAYON.onCoral, fontWeight: '700' },
+});

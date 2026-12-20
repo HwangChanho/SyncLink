@@ -69,9 +69,19 @@ export type SpaceRow = {
   invite_code_max_uses: number | null;
   /** Number of successful redemptions of the current invite code. */
   invite_code_uses_count: number;
+  // 083_couple_core (2.0 커플 앱)
+  /** 커플: 사귄 날(YYYY-MM-DD, 함께한 날 계산 기준). 그룹 공간·미입력은 null. */
+  couple_started_on: string | null;
+  /** 커플: 연결이 끊긴 시각. null = 연결 중. 서버 함수만 바꾼다(084 트리거). */
+  couple_ended_at: string | null;
+  /** 커플: 연결을 끊은 사람. */
+  couple_ended_by: string | null;
 };
 
-export type SpaceInsert = Omit<SpaceRow, 'id' | 'created_at' | 'updated_at'>;
+/** 커플 칸은 DB 기본값(null)이 있어 넣을 때 생략할 수 있다. */
+type SpaceCoupleColumns = 'couple_started_on' | 'couple_ended_at' | 'couple_ended_by';
+export type SpaceInsert = Omit<SpaceRow, 'id' | 'created_at' | 'updated_at' | SpaceCoupleColumns>
+  & Partial<Pick<SpaceRow, SpaceCoupleColumns>>;
 export type SpaceUpdate = Partial<Omit<SpaceRow, 'id' | 'created_at' | 'created_by'>>;
 
 // ─── SPACE_MEMBERS ────────────────────────────────────────────────────────────

@@ -1,0 +1,54 @@
+/**
+ * useCoupleGate — 탭(메인 화면)에 들어오기 전 «커플 연결» 이동 규칙(2.0, 단계 C).
+ *
+ *   1. 로그인 안 함(둘러보기)      → 그대로 탭
+ *   2. 로그인 전에 받은 초대가 있음 → 수락 화면
+ *   3. 커플이 없음                 → 시작 화면(사귄 날 + 부르기)
+ *   4. 커플 있음(혼자 기다림 포함)   → 그대로 탭
+ * 서버를 못 읽으면(오프라인) 막지 않고 탭을 보여 준다 — 다음 앞으로 오기(foreground) 때 다시 읽는다.
+ *
+ * 앱이 다시 앞으로 올 때마다 커플을 다시 읽는다 — 초대한 쪽이 «상대가 들어왔음»을 알게 되는 길(축하 장면).
+ *
+ * @returns { redirect: 보낼 경로 또는 null, waiting: 아직 판단 전(빈 바탕을 보여 깜박임을 막는다) }
+ */
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+import type { Href } from 'expo-router';
+import { useAuthStore } from '@/stores/authStore';
+import { useCoupleStore } from '@/stores/coupleStore';
+
+export function useCoupleGate(): { redirect: Href | null; waiting: boolean } {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const couple = useCoupleStore((s) => s.couple);
+  const state = useCoupleStore((s) => s.state);
+  const pendingInvite = useCoupleStore((s) => s.pendingInvite);
+  const refresh = useCoupleStore((s) => s.refresh);
+  const loadPendingInvite = useCoupleStore((s) => s.loadPendingInvite);
+  const reset = useCoupleStore((s) => s.reset);
+
+  // 로그인 상태가 바뀔 때: 들어오면 읽고, 나가면 비운다
+  useEffect(() => {
+    if (!isAuthenticated) {
+      reset();
+      return;
+    }
+    void loadPendingInvite();
+    void refresh();
+  }, [isAuthenticated, loadPendingInvite, refresh, reset]);
+
+  // 앱이 다시 앞으로 오면 다시 읽는다(상대가 수락했는지)
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void refresh();
+    });
+    return () => sub.remove();
+  }, [isAuthenticated, refresh]);
+
+  if (!isAuthenticated) return { redirect: null, waiting: false };
+  if (pendingInvite === undefined) return { redirect: null, waiting: true };
+  if (pendingInvite) return { redirect: `/couple/accept/${pendingInvite}`, waiting: false };
+  if (state === 'idle' || state === 'loading') return { redirect: null, waiting: true };
+  if (state === 'ready' && !couple) return { redirect: '/couple/start', waiting: false };
+  return { redirect: null, waiting: false };
+}

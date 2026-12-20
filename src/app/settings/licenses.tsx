@@ -52,6 +52,9 @@ const LICENSES: LicenseEntry[] = [
   // 1.5.0 브랜드 글꼴 — OFL 은 번들 배포 시 저작권·라이선스 고지를 요구한다
   { name: 'Jua (주아) — © 2018 The Jua Project Authors',  license: 'SIL OFL 1.1', url: 'https://fonts.google.com/specimen/Jua/license' },
   { name: '나눔스퀘어라운드 — © 2017 NAVER Corporation', license: 'SIL OFL 1.1', url: 'https://hangeul.naver.com/font' },
+  // 2.0 커플 화면 — 제목·숫자 손글씨 글꼴과 크레용 외곽선
+  { name: 'Gaegu (개구) — © 2018 The Gaegu Project Authors', license: 'SIL OFL 1.1', url: 'https://fonts.google.com/specimen/Gaegu/license' },
+  { name: 'roughjs',                                license: 'MIT', url: 'https://github.com/rough-stuff/rough/blob/master/LICENSE' },
   { name: 'react-native-markdown-display',          license: 'MIT' },
   { name: '@react-native-community/datetimepicker', license: 'MIT' },
   // ── i18n ─────────────────────────────────────────────────────────────

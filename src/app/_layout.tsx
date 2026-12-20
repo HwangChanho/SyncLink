@@ -163,6 +163,8 @@ function useAuthGuard(): { routingReady: boolean } {
     // Cast as the routedCorrectly block does: expo-router's tuple type omits
     // the empty-segments ("/" first paint) case that occurs at runtime.
     const inTabs         = segments[0] === '(tabs)' || (segments as readonly string[]).length === 0;
+    // 2.0 커플 초대 수락(/couple/accept/<코드>)은 로그인 전에도 연다 — 화면이 코드를 보관하고 로그인을 권한다.
+    const inCoupleAccept = segments[0] === 'couple' && (segments as readonly string[])[1] === 'accept';
 
     // Compute the target path without immediately calling replace()
     let target: string | null = null;
@@ -175,7 +177,7 @@ function useAuthGuard(): { routingReady: boolean } {
       // Only login-required STACK routes (event/create, space/*, settings, …)
       // bounce to /auth/login. Onboarding stays post-login (avoids re-running
       // it after account deletion).
-      if (!inAuthGroup && !inAdmin && !inTabs) target = '/auth/login';
+      if (!inAuthGroup && !inAdmin && !inTabs && !inCoupleAccept) target = '/auth/login';
     }
 
     // 같은 route 에서의 단순 재렌더는 중복 replace 를 막되(replace → segments
@@ -224,7 +226,7 @@ function useAuthGuard(): { routingReady: boolean } {
       // Guest: correct when on an allowed route — auth screens OR the main
       // tabs (2026-06-04 guest entry). Login-required stack routes stay
       // "wrong" so the effect above bounces them to /auth/login.
-      routedCorrectly = inAuthGroup || inTabs;
+      routedCorrectly = inAuthGroup || inTabs || (segs[0] === 'couple' && segs[1] === 'accept');
     }
     // Empty segments (= "/") first-paint: correct for a guest (→ tabs home)
     // and for an onboarded authenticated user; wrong for a not-yet-onboarded
@@ -761,7 +763,7 @@ export default function RootLayout() {
     //  - synclink://join/<code>                   (legacy custom scheme)
     //  - https://synclink.app/space/join/<code>  (old universal link — kept for compatibility)
     //
-    // All patterns navigate to /space/join/<code> for the preview screen.
+    // All patterns navigate to /couple/accept/<code> (2.0) — 그룹 공간 초대면 그 화면이 /space/join/<code> 로 넘긴다.
     const handleDeepLink = (event: { url: string }) => {
       const { url } = event;
       try {
@@ -777,7 +779,7 @@ export default function RootLayout() {
           // Strip leading /space/ to get the raw invite code
           const code = parsed.path.replace(/^\/space\//, '').split('/')[0];
           if (code) {
-            router.push(`/space/join/${encodeURIComponent(code)}`);
+            router.push(`/couple/accept/${encodeURIComponent(code)}`);
             return;
           }
         }
@@ -787,7 +789,7 @@ export default function RootLayout() {
         if (parsed.hostname === 'space' && parsed.path?.startsWith('/join/')) {
           const code = parsed.path.replace(/^\/join\//, '');
           if (code) {
-            router.push(`/space/join/${encodeURIComponent(code)}`);
+            router.push(`/couple/accept/${encodeURIComponent(code)}`);
             return;
           }
         }
@@ -797,7 +799,7 @@ export default function RootLayout() {
         if (parsed.hostname === 'join' && parsed.path) {
           const code = parsed.path.replace(/^\//, '');
           if (code) {
-            router.push(`/space/join/${encodeURIComponent(code)}`);
+            router.push(`/couple/accept/${encodeURIComponent(code)}`);
             return;
           }
         }
@@ -812,7 +814,7 @@ export default function RootLayout() {
           const parts = parsed.path.split('/space/join/');
           const code = parts[1]?.split('/')[0];
           if (code) {
-            router.push(`/space/join/${encodeURIComponent(code)}`);
+            router.push(`/couple/accept/${encodeURIComponent(code)}`);
           }
         }
       } catch {
@@ -900,6 +902,9 @@ export default function RootLayout() {
           <Stack.Screen name="auth/callback" />
           <Stack.Screen name="auth/onboarding" />
           <Stack.Screen name="(tabs)" />
+          {/* 2.0 커플 연결(단계 C) */}
+          <Stack.Screen name="couple/start" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="couple/accept/[code]" />
           <Stack.Screen name="event/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="event/create" options={{ presentation: 'modal' }} />
           {/* 2026-09-02 — 등록 종류별 전용 화면. 넷 다 events 한 테이블에 저장되고

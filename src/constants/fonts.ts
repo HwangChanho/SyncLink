@@ -21,6 +21,8 @@ export const BRAND_FONT = {
   body:          'UriharuBody',         // 나눔스퀘어라운드 Regular
   bodyBold:      'UriharuBodyBold',     // 나눔스퀘어라운드 Bold
   bodyExtraBold: 'UriharuBodyExtraBold', // 나눔스퀘어라운드 ExtraBold
+  /** 2.0 커플 화면의 제목·큰 숫자(손글씨 Gaegu Bold). 자동 선택 규칙에는 넣지 않는다 — 쓰는 곳이 fontFamily 로 직접 지정. */
+  display:       'UriharuDisplay',
 } as const;
 
 /** useFonts 에 그대로 넘기는 맵(별칭 → 번들 에셋). */
@@ -29,6 +31,7 @@ export const BRAND_FONT_ASSETS = {
   [BRAND_FONT.body]:          require('../../assets/fonts/NanumSquareRoundR.ttf'),
   [BRAND_FONT.bodyBold]:      require('../../assets/fonts/NanumSquareRoundB.ttf'),
   [BRAND_FONT.bodyExtraBold]: require('../../assets/fonts/NanumSquareRoundEB.ttf'),
+  [BRAND_FONT.display]:       require('../../assets/fonts/Gaegu-Bold.ttf'),
 };
 
 /** 제목 글꼴(주아)을 쓰는 최소 크기. textStyles.h3(20) 이상이 제목이다. */
