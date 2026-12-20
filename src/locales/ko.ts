@@ -962,6 +962,12 @@ const ko = {
     q_none: '질문을 준비하고 있어요',
     q_edit: '고치기',
     q_partner_default: '상대',
+    p_title: '우리 사진',
+    p_count: '사진 {{count}}장',
+    p_add: '사진 올리기',
+    p_empty: '첫 사진을 올려요',
+    p_delete: '지우기',
+    p_delete_confirm: '한 번 더 누르면 지워요',
   },
 } as const;
 

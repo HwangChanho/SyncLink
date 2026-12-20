@@ -939,6 +939,12 @@ const ja = {
     q_none: '質問を準備中',
     q_edit: '直す',
     q_partner_default: '相手',
+    p_title: 'ふたりの写真',
+    p_count: '写真 {{count}}枚',
+    p_add: '写真を追加',
+    p_empty: '最初の写真を追加しよう',
+    p_delete: '削除',
+    p_delete_confirm: 'もう一度押すと削除',
   },
 } as const;
 

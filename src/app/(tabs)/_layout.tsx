@@ -215,6 +215,20 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="photos"
+        options={{
+          title: t('tabs.photos'),
+          // 자체 제목(손글씨)을 그리므로 탭 헤더는 숨긴다
+          headerShown: false,
+          tabBarButtonTestID: 'tab-button-photos',
+          tabBarIcon: ({ color, focused }) => (
+            <PopOnActivate active={focused} activationKey="tab:photos">
+              <Ionicons name={focused ? 'images' : 'images-outline'} size={22} color={color} />
+            </PopOnActivate>
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="my"
         options={{
           title: t('tabs.my'),

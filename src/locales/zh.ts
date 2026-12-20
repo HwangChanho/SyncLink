@@ -942,6 +942,12 @@ const zh = {
     q_none: '问题准备中',
     q_edit: '修改',
     q_partner_default: '对方',
+    p_title: '我们的照片',
+    p_count: '{{count}} 张照片',
+    p_add: '添加照片',
+    p_empty: '上传第一张照片',
+    p_delete: '删除',
+    p_delete_confirm: '再点一次删除',
   },
 } as const;
 

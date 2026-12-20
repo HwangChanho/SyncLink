@@ -943,6 +943,12 @@ const en = {
     q_none: 'Questions are on the way',
     q_edit: 'Edit',
     q_partner_default: 'Partner',
+    p_title: 'Our photos',
+    p_count: '{{count}} photos',
+    p_add: 'Add photos',
+    p_empty: 'Add your first photo',
+    p_delete: 'Delete',
+    p_delete_confirm: 'Tap again to delete',
   },
 } as const;
 

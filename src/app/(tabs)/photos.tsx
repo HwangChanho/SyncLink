@@ -1,0 +1,262 @@
+/**
+ * 우리 사진 탭(2.0 단계 D · 시안 mock-more «우리 사진»).
+ *
+ * 화면: 제목 «우리 사진» + 장수 → 달별(최신 달 먼저) 3열 격자 → 오른쪽 아래 «+»(사진 올리기, 한 번에 10장까지).
+ *   - 날짜 = 찍은 날(사진 정보) — 모르면 올린 날(lib/couplePhotoDates). 같은 날 첫 장에만 «12/20» 표시.
+ *   - 누르면 크게 보기(PhotoViewer) — 내가 올린 사진만 지울 수 있다(083 정책).
+ *   - 시안의 «달력 | 모아보기» 전환은 넣지 않았다 — 달력 보기는 캘린더 탭 날짜 칸이 맡는다(같은 사진을 두 곳에 두지 않음).
+ *   - 손글씨 «그림» 칸(LEAD 12-20 낙서장 자리)은 손글씨 기능(D-2, 네이티브)과 함께 넣는다.
+ * 화면 원칙: 제목 한 줄 · 그림(사진)이 전부 · 주 버튼 하나(+).
+ */
+import { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, SectionList, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import * as ImagePicker from 'expo-image-picker';
+import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
+import { Text } from '@/components/common/AppText';
+import { CrayonButton } from '@/components/couple/CrayonButton';
+import { Polaroid } from '@/components/couple/Polaroid';
+import { PhotoViewer } from '@/components/couple/PhotoViewer';
+import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
+import { firstOfDayIndexes, groupByMonth } from '@/lib/couplePhotoDates';
+import { deletePhoto, listPhotos, uploadPhoto, type CouplePhoto } from '@/services/couplePhotoService';
+import { useAuthStore } from '@/stores/authStore';
+import { useCoupleStore } from '@/stores/coupleStore';
+
+/** 기둥 폭(연결·질문 화면과 같다) · 좌우 여백 · 칸 사이 */
+const COLUMN_MAX = 480;
+const SIDE = 20;
+const GAP = 6;
+/** 한 번에 고를 수 있는 사진 수 */
+const PICK_LIMIT = 10;
+
+/** 격자 한 줄(최대 3칸) */
+interface Cell { photo: CouplePhoto; showDate: boolean }
+interface Row { key: string; cells: Cell[] }
+
+/**
+ * 달 제목 — 올해면 «12월», 다른 해면 «2025년 12월»(언어별 표기는 Intl 이 맡는다).
+ * @param year   - 연
+ * @param month  - 1~12
+ * @param locale - 화면 언어
+ */
+function monthLabel(year: number, month: number, locale: string): string {
+  const opts: Intl.DateTimeFormatOptions = year === new Date().getFullYear()
+    ? { month: 'long' }
+    : { year: 'numeric', month: 'long' };
+  return new Intl.DateTimeFormat(locale, opts).format(new Date(year, month - 1, 1));
+}
+
+export default function PhotosScreen() {
+  const { t, i18n } = useTranslation();
+  const spaceId = useCoupleStore((s) => s.couple?.spaceId ?? null);
+  const myId = useAuthStore((s) => s.user?.id ?? null);
+  const { width } = useWindowDimensions();
+  // 칸 크기 — 렌더 때마다 창 폭으로 잰다(모듈 최상단에서 재면 폴더블·Split View 에서 굳는다)
+  const cell = Math.floor((Math.min(width, COLUMN_MAX) - SIDE * 2 - GAP * 2) / 3);
+  // «+» 는 기둥 안쪽 오른쪽에(넓은 화면에서 화면 끝으로 밀려나지 않게)
+  const fabRight = Math.max(SIDE, (width - COLUMN_MAX) / 2 + SIDE);
+
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [photos, setPhotos] = useState<CouplePhoto[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<CouplePhoto | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!spaceId) return;
+    try {
+      setPhotos(await listPhotos(spaceId));
+      setPhase('ready');
+    } catch {
+      setPhase('error');
+    }
+  }, [spaceId]);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  /** 사진 고르기 → 차례로 올리기 → 다시 읽기 */
+  const handleAdd = useCallback(async () => {
+    if (!spaceId || uploading) return;
+    setNotice(null);
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: PICK_LIMIT,
+      quality: 1,      // 줄이기·압축은 서비스가 한 번만 한다
+      exif: true,      // 찍은 날
+    });
+    if (result.canceled || result.assets.length === 0) return;
+    setUploading(true);
+    let failed = 0;
+    for (const asset of result.assets) {
+      try {
+        await uploadPhoto(spaceId, { uri: asset.uri, width: asset.width, height: asset.height, exif: asset.exif ?? null });
+      } catch {
+        failed += 1;
+      }
+    }
+    setUploading(false);
+    if (failed > 0) setNotice(t('couple.err_unknown'));
+    await load();
+  }, [spaceId, uploading, load, t]);
+
+  /** 지우기(크게 보기에서 두 번 누름) */
+  const handleDelete = useCallback(async (photo: CouplePhoto) => {
+    setDeleting(true);
+    try {
+      await deletePhoto(photo);
+      setViewing(null);
+      setPhotos((list) => list.filter((p) => p.id !== photo.id));
+    } catch {
+      setNotice(t('couple.err_unknown'));
+    } finally {
+      setDeleting(false);
+    }
+  }, [t]);
+
+  // 달별 묶음 → 3칸 줄
+  const sections = useMemo(() => groupByMonth(photos).map((g) => {
+    const firsts = firstOfDayIndexes(g.items);
+    const rows: Row[] = [];
+    g.items.forEach((photo, i) => {
+      if (i % 3 === 0) rows.push({ key: photo.id, cells: [] });
+      rows[rows.length - 1]?.cells.push({ photo, showDate: firsts.has(i) });
+    });
+    return { key: g.key, title: monthLabel(g.year, g.month, i18n.language), data: rows };
+  }), [photos, i18n.language]);
+
+  const header = (
+    <View style={styles.header}>
+      <Text style={styles.title} accessibilityRole="header">{t('couple.p_title')}</Text>
+      {photos.length > 0 && <Text style={styles.sub}>{t('couple.p_count', { count: photos.length })}</Text>}
+      {notice && <Text style={styles.notice}>{notice}</Text>}
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      {phase === 'loading' && <View style={styles.column}>{header}<ActivityIndicator color={CRAYON.coral} style={styles.loader} /></View>}
+
+      {phase === 'error' && (
+        <View style={styles.column}>
+          {header}
+          <View style={styles.center}>
+            <Text style={styles.sub}>{t('couple.err_unknown')}</Text>
+            <View style={styles.wideBtn}>
+              <CrayonButton label={t('common.retry')} variant="secondary" onPress={() => { setPhase('loading'); void load(); }} />
+            </View>
+          </View>
+        </View>
+      )}
+
+      {phase === 'ready' && photos.length === 0 && (
+        <View style={styles.column}>
+          {header}
+          <View style={styles.center} testID="couple-photos-empty">
+            <View style={styles.emptyArt}>
+              <Polaroid size={104} tilt={-7} tape caption=" " />
+              <View style={styles.emptyBack}>
+                <Polaroid size={104} tilt={6} caption=" " emptyColors={[CRAYON.sky, CRAYON.butter]} />
+              </View>
+            </View>
+            <Text style={styles.sub}>{t('couple.p_empty')}</Text>
+            <View style={styles.wideBtn}>
+              <CrayonButton label={t('couple.p_add')} onPress={() => { void handleAdd(); }} loading={uploading} disabled={uploading} testID="couple-photos-add-first" />
+            </View>
+          </View>
+        </View>
+      )}
+
+      {phase === 'ready' && photos.length > 0 && (
+        <SectionList
+          sections={sections}
+          keyExtractor={(row) => row.key}
+          stickySectionHeadersEnabled={false}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.column, styles.listPad]}
+          ListHeaderComponent={header}
+          renderSectionHeader={({ section }) => <Text style={styles.month}>{section.title}</Text>}
+          renderItem={({ item }) => (
+            <View style={styles.row}>
+              {item.cells.map(({ photo, showDate }) => (
+                <Pressable
+                  key={photo.id}
+                  onPress={() => setViewing(photo)}
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={photo.takenOn}
+                  testID="couple-photo-cell"
+                >
+                  {photo.url ? (
+                    <Image
+                      source={{ uri: photo.url, cacheKey: photo.storagePath }}
+                      style={[styles.cell, { width: cell, height: cell }]}
+                      contentFit="cover"
+                      transition={120}
+                      accessibilityIgnoresInvertColors
+                    />
+                  ) : <View style={[styles.cell, styles.cellEmpty, { width: cell, height: cell }]} />}
+                  {showDate && <Text style={styles.cellDate}>{`${Number(photo.takenOn.slice(5, 7))}/${Number(photo.takenOn.slice(8, 10))}`}</Text>}
+                </Pressable>
+              ))}
+            </View>
+          )}
+        />
+      )}
+
+      {/* 올리기 — 사진이 있을 때만 떠 있는 버튼(없을 때는 가운데 주 버튼) */}
+      {phase === 'ready' && photos.length > 0 && (
+        <Pressable
+          onPress={() => { void handleAdd(); }}
+          disabled={uploading}
+          accessibilityRole="button"
+          accessibilityLabel={t('couple.p_add')}
+          style={[styles.fab, { right: fabRight }]}
+          testID="couple-photos-add"
+        >
+          {uploading ? <ActivityIndicator color={CRAYON.onCoral} /> : <Ionicons name="add" size={32} color={CRAYON.onCoral} />}
+        </Pressable>
+      )}
+
+      <PhotoViewer
+        photo={viewing}
+        canDelete={viewing != null && viewing.uploadedBy === myId}
+        deleting={deleting}
+        onClose={() => setViewing(null)}
+        onDelete={(p) => { void handleDelete(p); }}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: CRAYON.paper },
+  column: { width: '100%', maxWidth: COLUMN_MAX, alignSelf: 'center', paddingHorizontal: SIDE },
+  listPad: { paddingBottom: 100 },
+  header: { paddingTop: 12, paddingBottom: 4, gap: 2 },
+  title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 32, color: CRAYON.ink },
+  sub: { fontSize: 14, color: CRAYON.inkSub, textAlign: 'center' },
+  notice: { fontSize: 13, color: CRAYON.danger },
+  loader: { marginTop: 48 },
+  center: { alignItems: 'center', gap: 18, marginTop: 64 },
+  wideBtn: { width: '75%' },
+  emptyArt: { width: 200, height: 160, alignItems: 'center', justifyContent: 'center' },
+  emptyBack: { position: 'absolute', right: 0, top: 18, zIndex: -1 },
+  month: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 24, color: CRAYON.ink, marginTop: 18, marginBottom: 8 },
+  row: { flexDirection: 'row', gap: GAP, marginBottom: GAP },
+  cell: { borderRadius: 10, backgroundColor: CRAYON.card },
+  cellEmpty: { borderWidth: 1, borderColor: CRAYON.envelopeFlap },
+  cellDate: {
+    position: 'absolute', left: 8, bottom: 6, fontFamily: CRAYON_DISPLAY_FONT, fontSize: 15, color: '#FFFFFF',
+    textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 },
+  },
+  fab: {
+    position: 'absolute', bottom: 18, width: 60, height: 60, borderRadius: 30, backgroundColor: CRAYON.coral,
+    alignItems: 'center', justifyContent: 'center',
+    shadowColor: CRAYON.ink, shadowOpacity: 0.22, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4,
+  },
+});
