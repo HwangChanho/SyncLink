@@ -127,58 +127,62 @@ export default function CoupleAcceptScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
-      <Pressable onPress={handleClose} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel={t('couple.close')} testID="couple-accept-close">
-        <Ionicons name="close" size={26} color={CRAYON.inkSub} />
-      </Pressable>
+      {/* 폭 480 기둥 — 넓은 화면(웹·iPad)에서도 휴대폰처럼 가운데 한 줄 */}
+      <View style={styles.column}>
+        <Pressable onPress={handleClose} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel={t('couple.close')} testID="couple-accept-close">
+          <Ionicons name="close" size={26} color={CRAYON.inkSub} />
+        </Pressable>
 
-      {view.kind === 'loading' && (
-        <View style={styles.center}><ActivityIndicator color={CRAYON.coral} /></View>
-      )}
+        {view.kind === 'loading' && (
+          <View style={styles.center}><ActivityIndicator color={CRAYON.coral} /></View>
+        )}
 
-      {view.kind === 'guest' && (
-        <>
-          <View style={styles.center}>
-            <Envelope width={128} />
-            <Text style={styles.title} accessibilityRole="header">{t('couple.invite_arrived')}</Text>
-          </View>
-          <CrayonButton label={t('couple.login_to_accept')} onPress={() => router.replace('/auth/login')} testID="couple-accept-login" />
-          <Text style={styles.hint}>{t('couple.login_methods')}</Text>
-        </>
-      )}
-
-      {view.kind === 'ready' && (
-        <>
-          <View style={styles.center}>
-            <SeatPair
-              left={{ label: view.preview.inviter?.nickname ?? '?', color: CRAYON.butter }}
-              right={{ label: t('couple.me'), empty: true }}
-            />
-            <Text style={styles.title} accessibilityRole="header">
-              {t('couple.accept_title', { name: view.preview.inviter?.nickname ?? '' })}
-            </Text>
-            <View style={styles.envelope}>
-              <Envelope width={120} badge={view.preview.waitingAnswers} />
+        {view.kind === 'guest' && (
+          <>
+            <View style={styles.center}>
+              <Envelope width={128} />
+              <Text style={styles.title} accessibilityRole="header">{t('couple.invite_arrived')}</Text>
             </View>
-          </View>
-          <CrayonButton label={t('couple.accept')} onPress={handleAccept} loading={accepting} testID="couple-accept-accept" />
-        </>
-      )}
+            <CrayonButton label={t('couple.login_to_accept')} onPress={() => router.replace('/auth/login')} testID="couple-accept-login" />
+            <Text style={styles.hint}>{t('couple.login_methods')}</Text>
+          </>
+        )}
 
-      {view.kind === 'message' && (
-        <>
-          <View style={styles.center}>
-            <Envelope width={110} locked />
-            <Text style={styles.message}>{t(view.key)}</Text>
-          </View>
-          <CrayonButton label={t('couple.go_home')} variant="secondary" onPress={handleClose} testID="couple-accept-home" />
-        </>
-      )}
+        {view.kind === 'ready' && (
+          <>
+            <View style={styles.center}>
+              <SeatPair
+                left={{ label: view.preview.inviter?.nickname ?? '?', color: CRAYON.butter }}
+                right={{ label: t('couple.me'), empty: true }}
+              />
+              <Text style={styles.title} accessibilityRole="header">
+                {t('couple.accept_title', { name: view.preview.inviter?.nickname ?? '' })}
+              </Text>
+              <View style={styles.envelope}>
+                <Envelope width={120} badge={view.preview.waitingAnswers} />
+              </View>
+            </View>
+            <CrayonButton label={t('couple.accept')} onPress={handleAccept} loading={accepting} testID="couple-accept-accept" />
+          </>
+        )}
+
+        {view.kind === 'message' && (
+          <>
+            <View style={styles.center}>
+              <Envelope width={110} locked />
+              <Text style={styles.message}>{t(view.key)}</Text>
+            </View>
+            <CrayonButton label={t('couple.go_home')} variant="secondary" onPress={handleClose} testID="couple-accept-home" />
+          </>
+        )}
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: CRAYON.paper, paddingHorizontal: 22, paddingBottom: 16 },
+  screen: { flex: 1, backgroundColor: CRAYON.paper },
+  column: { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 22, paddingBottom: 16 },
   close: { alignSelf: 'flex-start', marginTop: 6, minWidth: 44, minHeight: 44, justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18 },
   title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 32, color: CRAYON.ink, textAlign: 'center' },

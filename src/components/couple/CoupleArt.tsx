@@ -12,10 +12,13 @@ import { CRAYON } from '@/constants/coupleTheme';
 
 /** 코랄 하트 */
 export function HeartMark({ size = 18, color = CRAYON.coral }: { size?: number; color?: string }) {
+  // 꾸밈 그림 — 화면 읽기에서 숨긴다(속성은 View 에: SVG 에 주면 웹에서 DOM 속성으로 새어 경고가 난다)
   return (
-    <Svg width={size} height={size * (22 / 24)} viewBox="0 0 24 22" accessibilityElementsHidden importantForAccessibility="no">
-      <Path d="M12 20S3 14 3 8a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 6-9 12-9 12z" fill={color} />
-    </Svg>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width={size} height={size * (22 / 24)} viewBox="0 0 24 22">
+        <Path d="M12 20S3 14 3 8a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 6-9 12-9 12z" fill={color} />
+      </Svg>
+    </View>
   );
 }
 
@@ -42,7 +45,8 @@ export function Seat({ label, color = CRAYON.butter, empty = false, size = 96 }:
           <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={color} />
         )}
       </Svg>
-      <Text style={{ fontSize, fontWeight: '700', color: empty ? CRAYON.coral : CRAYON.ink }} numberOfLines={1}>
+      {/* 긴 이름은 동그라미 안에서 말줄임(폭 = 지름 - 16) */}
+      <Text style={{ fontSize, fontWeight: '700', color: empty ? CRAYON.coral : CRAYON.ink, maxWidth: size - 16, textAlign: 'center' }} numberOfLines={1}>
         {label}
       </Text>
     </View>
