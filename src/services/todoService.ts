@@ -62,6 +62,7 @@ function toTodo(row: TodoRow): Todo {
 function toTodoSummary(row: TodoRow): TodoSummary {
   return {
     id:          row.id,
+    userId:      row.user_id,
     title:       row.title,
     dueDate:     row.due_date ? new Date(row.due_date) : null,
     dueAt:       row.due_at   ? new Date(row.due_at)   : null,

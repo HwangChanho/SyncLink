@@ -155,7 +155,7 @@ export const useTodoStore = create<TodoState>((set, get) => ({
       // Full Todo data is loaded lazily when a user taps a specific item.
       const serverTodos: Todo[] = summaries.map(s => ({
         id:          s.id,
-        userId:      '',        // not in summary — populated on getTodoById
+        userId:      s.userId,  // 2.0 — 요약에 만든 사람을 실어 둘의 홈 «누가»에 쓴다
         spaceId:     null,
         title:       s.title,
         content:     null,

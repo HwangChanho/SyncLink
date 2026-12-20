@@ -59,6 +59,8 @@ import { desktopContentCentered } from '@/constants/webLayout';
 import { textStyles } from '@/constants/typography';
 import type { DateRange } from '@/types';
 import { Text } from '@/components/common/AppText';
+import { CoupleHome } from '@/components/couple/home/CoupleHome';
+import { useCoupleStore } from '@/stores/coupleStore';
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 
@@ -78,7 +80,20 @@ function homeRange(): DateRange {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
+/**
+ * 홈 탭(2.0) — 로그인했고 커플이 있으면(혼자 기다림 포함) 둘의 홈, 아니면 아래 옛 홈.
+ * 옛 홈이 보이는 경우 = 둘러보기(로그인 안 함) · 커플을 못 읽음(오프라인 — 이동 규칙이 막지 않는다).
+ * 둘러보기 화면을 무엇으로 바꿀지는 LEAD 결정 대기(대기-LEAD) — 정해지면 이 분기에서 바꾼다.
+ */
 export default function HomeScreen() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const couple = useCoupleStore((s) => s.couple);
+  if (isAuthenticated && couple) return <CoupleHome couple={couple} />;
+  return <LegacyHome />;
+}
+
+/** 옛 홈(1.x) — 오늘·다음·오늘의 제안. 둘러보기 결정 뒤 정리한다 */
+function LegacyHome() {
   const colors = useColors();
   // 데스크탑(웹)에서는 콘텐츠가 풀폭으로 늘어지지 않게 적정폭 중앙 정렬. (S2 2026-06-09)
   const { isDesktop } = useResponsive();

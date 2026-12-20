@@ -11,9 +11,9 @@ import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 
 export interface PolaroidProps {
   /** 표시용 URL(서명 URL) — 없으면 빈 사진 */
-  uri?: string | null;
+  uri?: string | null | undefined;
   /** 이미지 캐시 열쇠(저장 경로) — 서명 URL 이 바뀌어도 다시 받지 않게 */
-  cacheKey?: string;
+  cacheKey?: string | undefined;
   /** 아래 손글씨(«12/14» 등) */
   caption?: string;
   /** 사진 면 한 변(px) */

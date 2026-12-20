@@ -54,3 +54,13 @@ export function daysTogether(startedOn: string, now: Date = new Date()): number 
   if (elapsed < 0) return null;
   return elapsed + 1;
 }
+
+/**
+ * 'YYYY-MM-DD' → '2026. 2. 11.'(시안 표기 — 숫자만이라 언어와 무관). 둘의 홈 카드에서 쓴다.
+ * @param value - 'YYYY-MM-DD'
+ * @returns 점 표기. 형식이 틀리면 받은 글자 그대로
+ */
+export function formatDotDate(value: string): string {
+  const d = parseLocalDate(value);
+  return d ? `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.` : value;
+}

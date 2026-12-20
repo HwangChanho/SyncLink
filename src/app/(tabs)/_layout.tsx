@@ -58,6 +58,7 @@ import { contrastingTextColor } from '@/lib/colorContrast';
 // 2.0 커플 연결(단계 C): 커플이 없으면 시작 화면 · 받은 초대가 있으면 수락 화면 · 연결 순간 축하 장면
 import { useCoupleGate } from '@/hooks/useCoupleGate';
 import { ConnectedCelebration } from '@/components/couple/ConnectedCelebration';
+import { useCoupleStore } from '@/stores/coupleStore';
 import { CRAYON } from '@/constants/coupleTheme';
 
 /**
@@ -90,6 +91,8 @@ export default function TabLayout() {
   const { isDesktop } = useResponsive();
   // 2.0 커플 연결 이동 규칙 — 판단 전에는 종이 바탕만(탭이 번쩍 보였다 넘어가는 것 방지)
   const coupleGate = useCoupleGate();
+  // 커플이 있으면 홈 = 둘의 홈(머리글 없음). 로그아웃하면 store 가 비워져 false
+  const hasCouple = useCoupleStore((s) => s.couple != null);
 
   // The colour the user picked in /settings/appearance is now applied as
   // the **header background** (the strip surrounding the title). When the
@@ -177,6 +180,8 @@ export default function TabLayout() {
         name="index"
         options={{
           title: t('tabs.home'),
+          // 둘의 홈(커플 있음)은 이름·날수를 자체로 그린다 → 머리글 숨김. 옛 홈(둘러보기 등)은 그대로
+          headerShown: !hasCouple,
           // ADR-011 corrigendum (Sprint 29): React Navigation v7 정식 API
           // tabBarButtonTestID 사용. 기존 tabBarButton+Pressable 우회는 Android에서
           // ripple wrapper와 충돌해 testID 매핑 실패 (Maestro 01_login_dev FAIL).

@@ -49,6 +49,8 @@ export interface Todo {
 /** Minimal todo used in lists (omit heavy fields). */
 export interface TodoSummary {
   id: string;
+  /** 만든 사람(2.0 둘의 홈 «누가» 표시) */
+  userId: string;
   title: string;
   dueDate: Date | null;
   dueAt: Date | null;
