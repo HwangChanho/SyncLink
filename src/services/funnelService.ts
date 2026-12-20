@@ -48,7 +48,8 @@ export type LoginPromptSource =
   /** 2.0 둘러보기 예시 — 오늘의 질문 답하기 */
   | 'couple_question'
   /** 2.0 둘러보기 예시 — 사진 올리기 */
-  | 'couple_photos';
+  | 'couple_photos'
+  | 'couple_calendar';
 
 /**
  * 등록 폼의 종류. `event_form_view:<kind>` 의 접미사가 된다.

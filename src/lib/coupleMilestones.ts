@@ -140,3 +140,68 @@ export function nextMilestone(
   candidates.sort((a, b) => a.daysLeft - b.daysLeft || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
   return candidates[0] ?? null;
 }
+
+// ─── 캘린더용: 한 달 안의 기념일 칸 ─────────────────────────────────────────────
+
+/** 캘린더 칸 하나의 기념일 표시(그날 가장 앞선 것 하나) */
+export interface DayMilestone {
+  kind: MilestoneKind;
+  /** years: 1·2… · days: 100·200… · custom: 0 */
+  n: number;
+  /** custom 일 때 기념일 이름, 그 밖엔 null */
+  title: string | null;
+}
+
+/**
+ * 한 달(캘린더 한 장) 안의 기념일 — 날짜 → 그날 표시 하나.
+ *
+ * 세는 법·우선순위는 nextMilestone 과 같다(사귄 날 = 1일 · 같은 날이면 주년 → 100일 단위 → 직접 넣은 것).
+ * 사귄 날 그 자체(1일째)는 표시하지 않는다(기념일이 아니라 시작점).
+ *
+ * @param startedOn     - 사귄 날 'YYYY-MM-DD'(null = 100일·주년 없음)
+ * @param anniversaries - 직접 넣은 기념일들
+ * @param year          - 연도(예: 2026)
+ * @param month0        - 달(0 = 1월)
+ * @returns 'YYYY-MM-DD' → 그날 표시. 기념일 없는 날은 키가 없다
+ */
+export function milestonesInMonth(
+  startedOn: string | null,
+  anniversaries: readonly MilestoneAnniversary[],
+  year: number,
+  month0: number,
+): Record<string, DayMilestone> {
+  const out: Record<string, DayMilestone> = {};
+  /** 같은 날 이미 있는 것보다 앞서는 종류만 덮어쓴다 */
+  const put = (date: Date, mark: DayMilestone) => {
+    if (date.getFullYear() !== year || date.getMonth() !== month0) return;
+    const key = formatLocalDate(date);
+    const prev = out[key];
+    if (!prev || KIND_ORDER[mark.kind] < KIND_ORDER[prev.kind]) out[key] = mark;
+  };
+
+  const start = startedOn ? parseLocalDate(startedOn) : null;
+  if (start) {
+    // ① 주년 — 이 달에 사귄 날과 같은 월·일이 있고, 사귄 해보다 뒤면
+    const k = year - start.getFullYear();
+    if (k >= 1) put(sameDayInYear(start, year), { kind: 'years', n: k, title: null });
+
+    // ② 100일 단위 — 이 달 첫날·마지막 날의 «몇 번째 날» 사이에 있는 100의 배수
+    const first = new Date(year, month0, 1);
+    const last = new Date(year, month0 + 1, 0);
+    const fromCount = Math.max(1, diffDays(start, first) + 1);
+    const toCount = diffDays(start, last) + 1;
+    for (let n = Math.ceil(fromCount / 100) * 100; n <= toCount; n += 100) {
+      put(addDays(start, n - 1), { kind: 'days', n, title: null });
+    }
+  }
+
+  // ③ 직접 넣은 기념일 — 매년이면 이 해의 그날(처음 날짜 전이면 아직 아님), 한 번뿐이면 그날만
+  for (const item of anniversaries) {
+    const origin = parseLocalDate(item.date);
+    if (!origin) continue;
+    const date = item.repeatYearly ? sameDayInYear(origin, year) : origin;
+    if (date < origin) continue;
+    put(date, { kind: 'custom', n: 0, title: item.title });
+  }
+  return out;
+}

@@ -55,6 +55,7 @@ import { useEventStore } from '@/stores/eventStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import type { NLParseResult, EventSummary, SpaceSummary } from '@/types';
 import { useColors } from '@/hooks/useColors';
+import type { ThemePalette } from '@/lib/themePalette';
 import { spacing, radius } from '@/constants/spacing';
 import { textStyles } from '@/constants/typography';
 import { Text, TextInput } from '@/components/common/AppText';
@@ -91,6 +92,11 @@ type InputState = 'idle' | 'loading' | 'preview' | 'error';
 interface Props {
   /** Called after a new event is successfully created (e.g. to refresh the view). */
   onEventCreated?: () => void;
+  /**
+   * 2.0 — 앱 색(다크 모드·강조색을 따름) 대신 쓸 색표. 둘의 캘린더(크레용 종이 바탕 고정)가 CRAYON_PALETTE 를 넘긴다.
+   * 없으면 지금처럼 앱 색.
+   */
+  palette?: ThemePalette;
 }
 
 // ─── Pre-fill serialization ───────────────────────────────────────────────────
@@ -162,10 +168,11 @@ const hydrateDraft = () => useNLRequestStore.getState().hydrate();
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function NLInputBar({ onEventCreated }: Props) {
+export function NLInputBar({ onEventCreated, palette }: Props) {
   // Resolve active theme colors for dark mode support (TASK-700)
   const { t } = useTranslation();
-  const colors = useColors();
+  const appColors = useColors();
+  const colors = palette ?? appColors;
   const styles = makeStyles(colors);
 
   const router = useRouter();

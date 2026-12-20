@@ -966,6 +966,15 @@ const ja = {
     demo_my_answer: 'ドキドキがバレないように、ずっとしゃべってた',
     demo_answer_cta: 'ログインして答える',
     demo_photos_cta: 'ログインして追加',
+    // 둘의 캘린더(2.0 · 12-21)
+    c_add_event: '+ 予定',
+    c_add_todo: '+ やること',
+    c_todo: 'やること',
+    c_empty: 'まだありません',
+    c_todo_placeholder: '何をする?',
+    c_prev: '前の月',
+    c_next: '次の月',
+    demo_calendar_cta: 'ログインして予定を追加',
   },
 } as const;
 

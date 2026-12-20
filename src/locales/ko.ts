@@ -989,6 +989,15 @@ const ko = {
     demo_my_answer: '심장 소리 들릴까 봐 말을 엄청 많이 했어 ㅋㅋ',
     demo_answer_cta: '로그인하고 답하기',
     demo_photos_cta: '로그인하고 올리기',
+    // 둘의 캘린더(2.0 · 12-21)
+    c_add_event: '+ 일정',
+    c_add_todo: '+ 할 일',
+    c_todo: '할 일',
+    c_empty: '비어 있어요',
+    c_todo_placeholder: '무엇을 할까요?',
+    c_prev: '이전 달',
+    c_next: '다음 달',
+    demo_calendar_cta: '로그인하고 일정 넣기',
   },
 } as const;
 

@@ -14,7 +14,7 @@
 import { BottomTabBar, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { View, Pressable, StyleSheet } from 'react-native';
 import { useResponsive } from '@/hooks/useResponsive';
-import { useColors } from '@/hooks/useColors';
+import { CRAYON } from '@/constants/coupleTheme';
 import { Text } from '@/components/common/AppText';
 
 /** 데스크탑 사이드 네비 폭. (tabs)/_layout sceneStyle paddingLeft 와 동일해야 함. */
@@ -22,8 +22,6 @@ export const SIDE_NAV_WIDTH = 240;
 
 export function ResponsiveTabBar(props: BottomTabBarProps) {
   const { isDesktop } = useResponsive();
-  const colors = useColors();
-
   // 데스크탑이 아니면 기존 하단 탭바 그대로 (모바일/네이티브 회귀 0).
   if (!isDesktop) return <BottomTabBar {...props} />;
 
@@ -33,7 +31,8 @@ export function ResponsiveTabBar(props: BottomTabBarProps) {
     <View
       style={[
         styles.side,
-        { width: SIDE_NAV_WIDTH, backgroundColor: colors.surface, borderRightColor: colors.border },
+        // 2.0 크레용 다이어리 — 아래 탭 바와 같은 색(종이 바탕·잉크 글자)
+        { width: SIDE_NAV_WIDTH, backgroundColor: CRAYON.paper, borderRightColor: CRAYON.divider },
       ]}
     >
       {state.routes.map((route, index) => {
@@ -61,7 +60,7 @@ export function ResponsiveTabBar(props: BottomTabBarProps) {
           return null;
         }
         const focused = state.index === index;
-        const color = focused ? colors.tabActive : colors.tabInactive;
+        const color = focused ? CRAYON.ink : CRAYON.inkSub;
         const label = typeof options.title === 'string' ? options.title : route.name;
 
         return (
@@ -77,7 +76,7 @@ export function ResponsiveTabBar(props: BottomTabBarProps) {
                 navigation.navigate(route.name);
               }
             }}
-            style={[styles.item, focused && { backgroundColor: colors.backgroundAlt }]}
+            style={[styles.item, focused && { backgroundColor: CRAYON.card }]}
           >
             {options.tabBarIcon?.({ focused, color, size: 22 })}
             <Text style={[styles.label, { color }, focused && styles.labelActive]}>{label}</Text>

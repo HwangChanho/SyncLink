@@ -969,6 +969,15 @@ const zh = {
     demo_my_answer: '怕你听到我的心跳，一直说个不停',
     demo_answer_cta: '登录后回答',
     demo_photos_cta: '登录后上传',
+    // 둘의 캘린더(2.0 · 12-21)
+    c_add_event: '+ 日程',
+    c_add_todo: '+ 待办',
+    c_todo: '待办',
+    c_empty: '还没有安排',
+    c_todo_placeholder: '要做什么？',
+    c_prev: '上个月',
+    c_next: '下个月',
+    demo_calendar_cta: '登录后添加日程',
   },
 } as const;
 

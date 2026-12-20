@@ -970,6 +970,15 @@ const en = {
     demo_my_answer: 'I talked nonstop so you wouldn\'t hear my heartbeat',
     demo_answer_cta: 'Sign in to answer',
     demo_photos_cta: 'Sign in to add photos',
+    // 둘의 캘린더(2.0 · 12-21)
+    c_add_event: '+ Plan',
+    c_add_todo: '+ To-do',
+    c_todo: 'To-do',
+    c_empty: 'Nothing yet',
+    c_todo_placeholder: 'What needs doing?',
+    c_prev: 'Previous month',
+    c_next: 'Next month',
+    demo_calendar_cta: 'Sign in to add plans',
   },
 } as const;
 

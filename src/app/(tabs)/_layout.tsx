@@ -146,10 +146,12 @@ export default function TabLayout() {
           fontWeight: 'normal',
           color: headerFg,
         },
-        // 1.5.0 LEAD 지시(09-23): 하단 탭바는 **아이콘만** — 글자를 모두 뺐다.
-        // 스크린리더 이름은 그대로 남는다(라이브러리가 title 로 "캘린더, tab, 1 of 5" 를 만든다).
-        // 웹 데스크탑 좌측 메뉴(ResponsiveTabBar)는 자기 글자를 따로 그려 영향 없다.
-        tabBarShowLabel: false,
+        // 2.0 LEAD 결정(12-21 «글자 넣기 — 시안대로»): 09-23 «아이콘만»을 되돌려 아이콘 아래 작은 글자.
+        // 새 탭(질문=봉투·사진)은 아이콘만으로 뜻을 짐작하기 어렵다.
+        // 🔴 굵기는 항상 normal + 글꼴 직접 지정 — 라이브러리 기본 굵기(500)가 남으면 iOS 에서 «캘…»처럼 잘렸다(09-23 build 190).
+        //    글꼴 준비 전에는 지정하지 않는다(없는 글꼴로 잰 폭이 굳는다 — lib/brandFontsReady).
+        tabBarShowLabel: true,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: 'normal', fontFamily: brandFontsReady ? BRAND_FONT.bodyBold : undefined },
         // Pull the title block up against the top edge so we don't get
         // any baked-in vertical padding from the navigation header.
         headerTitleContainerStyle: {
@@ -160,16 +162,17 @@ export default function TabLayout() {
         // when a custom accent background is active (Appearance settings).
         // Falls back to colors.textPrimary inside LanguageButton when no accentHex.
         headerRight: () => <LanguageButton tintColor={headerFg} />,
-        tabBarActiveTintColor: colors.tabActive,
-        tabBarInactiveTintColor: colors.tabInactive,
+        // 크레용 다이어리 탭 바(시안 couple-mock.html .tabbar): 종이 바탕 · 윗줄 없음 · 고른 탭 = 잉크, 나머지 = 잉크 보조
+        tabBarActiveTintColor: CRAYON.ink,
+        tabBarInactiveTintColor: CRAYON.inkSub,
         // Build-79 LEAD: NL input 탭 시 키보드 위에 tab bar 가 끼어있어
         // input 과 키보드 사이 ~83px 갭. 키보드 등장 시 tab bar hide.
         tabBarHideOnKeyboard: true,
         tabBarStyle: {
           height:        componentHeight.tabBar + insets.bottom,
           paddingBottom: insets.bottom,
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
+          backgroundColor: CRAYON.paper,
+          borderTopWidth: 0,
         },
       }}
     >
@@ -185,7 +188,7 @@ export default function TabLayout() {
           tabBarButtonTestID: 'tab-button-home',
           tabBarIcon: ({ color, focused }) => (
             <PopOnActivate active={focused} activationKey="tab:index">
-              <Ionicons name={focused ? 'home' : 'home-outline'} size={22} color={color} />
+              <Ionicons name="home-outline" size={22} color={color} />
             </PopOnActivate>
           ),
         }}
@@ -194,10 +197,12 @@ export default function TabLayout() {
         name="calendar"
         options={{
           title: t('tabs.calendar'),
+          // 2.0 둘의 캘린더는 손글씨 달 제목을 자체로 그린다 → 탭 머리글 숨김
+          headerShown: false,
           tabBarButtonTestID: 'tab-button-calendar',
           tabBarIcon: ({ color, focused }) => (
             <PopOnActivate active={focused} activationKey="tab:calendar">
-              <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={22} color={color} />
+              <Ionicons name="calendar-outline" size={22} color={color} />
             </PopOnActivate>
           ),
         }}
@@ -211,7 +216,7 @@ export default function TabLayout() {
           tabBarButtonTestID: 'tab-button-question',
           tabBarIcon: ({ color, focused }) => (
             <PopOnActivate active={focused} activationKey="tab:question">
-              <Ionicons name={focused ? 'mail' : 'mail-outline'} size={22} color={color} />
+              <Ionicons name="mail-outline" size={22} color={color} />
             </PopOnActivate>
           ),
         }}
@@ -225,7 +230,7 @@ export default function TabLayout() {
           tabBarButtonTestID: 'tab-button-photos',
           tabBarIcon: ({ color, focused }) => (
             <PopOnActivate active={focused} activationKey="tab:photos">
-              <Ionicons name={focused ? 'images' : 'images-outline'} size={22} color={color} />
+              <Ionicons name="image-outline" size={22} color={color} />
             </PopOnActivate>
           ),
         }}
@@ -237,7 +242,7 @@ export default function TabLayout() {
           tabBarButtonTestID: 'tab-button-my',
           tabBarIcon: ({ color, focused }) => (
             <PopOnActivate active={focused} activationKey="tab:my">
-              <Ionicons name={focused ? 'person-circle' : 'person-circle-outline'} size={24} color={color} />
+              <Ionicons name="person-outline" size={22} color={color} />
             </PopOnActivate>
           ),
         }}

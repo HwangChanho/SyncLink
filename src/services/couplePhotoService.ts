@@ -111,6 +111,30 @@ export async function listPhotos(spaceId: string, limit?: number): Promise<Coupl
 }
 
 /**
+ * 캘린더 칸 사진 — 기간 안에서 날마다 한 장(그날 처음 올린 것). 서명 URL 은 고른 장에만 만든다.
+ *
+ * @param spaceId - 커플 공간 id
+ * @param from    - 시작 'YYYY-MM-DD'(포함)
+ * @param to      - 끝 'YYYY-MM-DD'(포함)
+ * @returns 날마다 한 장(찍은 날 오래된 순)
+ */
+export async function listDayCovers(spaceId: string, from: string, to: string): Promise<CouplePhoto[]> {
+  await requireUserId();
+  const { data, error } = await supa
+    .from('couple_photos').select('id, space_id, uploaded_by, taken_on, storage_path, created_at')
+    .eq('space_id', spaceId)
+    .gte('taken_on', from)
+    .lte('taken_on', to)
+    .order('taken_on', { ascending: true })
+    .order('created_at', { ascending: true }) as { data: PhotoRow[] | null; error: Error | null };
+  if (error) throw error;
+  // 날마다 첫 행만 남긴다(정렬이 날짜·올린 순이라 처음 본 것이 그날 첫 장)
+  const seen = new Set<string>();
+  const firsts = (data ?? []).filter((r) => (seen.has(r.taken_on) ? false : (seen.add(r.taken_on), true)));
+  return toPhotos(firsts);
+}
+
+/**
  * 사진 올리기 — 줄이기 → 파일 올리기 → 기록. 기록이 실패하면 올린 파일을 지운다(고아 파일 방지).
  *
  * @param spaceId - 커플 공간 id
