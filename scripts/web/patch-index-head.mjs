@@ -27,9 +27,9 @@ const DIST = path.resolve(process.argv[2] ?? 'dist');
 const FILE = path.join(DIST, 'index.html');
 
 const SITE = 'https://synclink.pages.dev';
-const TITLE = '우리하루 — 할 일도 일정도, 말하듯 한 줄로';
+const TITLE = '우리하루 — 둘만의 하루';
 const DESCRIPTION =
-  '할 일과 일정을 말하듯 한 줄로. 커플·가족·팀과 함께 쓰는 공유 캘린더로 모임 날짜까지 정해요. iOS·Android·웹 어디서나.';
+  '함께한 날, 오늘의 질문, 그림 편지, 서로의 위치, 우리 사진을 한곳에. 둘이 쓰는 커플 앱이에요.';
 /** 랜딩(/get/)과 같은 카드를 써서 어디서 공유되든 같은 그림이 뜨게 한다. */
 const OG_IMAGE = `${SITE}/get/og.png`;
 /** AdSense 게시자 ID — app-ads.txt·ads.txt 의 pub ID 와 같은 계정이다. 공개값(HTML 에 그대로 실린다). */

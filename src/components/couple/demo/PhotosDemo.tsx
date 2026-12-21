@@ -1,11 +1,12 @@
 /**
  * PhotosDemo — 둘러보기(로그인 안 함) 사람에게 보이는 «예시» 우리 사진(LEAD 12-21 «예시 커플 화면»).
  *
- * 실제 사진 탭과 같은 짜임(제목 · 달 · 3열 격자 · 같은 날 첫 장에 «12/14»)에 색 면 여섯 칸을 넣는다(사진 파일은 없다).
+ * 실제 사진 탭과 같은 짜임(제목 · 달 · 3열 격자 · 같은 날 첫 장에 «12/14»)에 크레용 그림 여섯 장을 넣는다.
  * 아래 «로그인하고 올리기»를 누르면 로그인 안내 시트(퍼널 login_prompt:couple_photos).
  */
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
@@ -14,13 +15,12 @@ import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { demoPhotoDates } from '@/lib/coupleDemo';
 import { firstOfDayIndexes, groupByMonth } from '@/lib/couplePhotoDates';
 import { useLoginPromptStore } from '@/stores/loginPromptStore';
+import { DEMO_PHOTO_URLS } from './demoPhotos';
 
 /** 기둥 폭·여백·칸 사이(실제 사진 탭과 같다) */
 const COLUMN_MAX = 480;
 const SIDE = 20;
 const GAP = 6;
-/** 칸 색 — 크레용 세 색과 봉투색을 돌려 쓴다 */
-const TILE_COLORS = [CRAYON.coral, CRAYON.sky, CRAYON.butter, CRAYON.envelopeFlap, CRAYON.sky, CRAYON.coral];
 
 export function PhotosDemo() {
   const { t, i18n } = useTranslation();
@@ -30,7 +30,7 @@ export function PhotosDemo() {
 
   // 견본 여섯 칸 — 달별로 묶는다(오늘 기준 날짜라 달이 둘로 나뉠 수 있다)
   const months = useMemo(() => {
-    const items = demoPhotoDates(new Date(), 6).map((takenOn, i) => ({ takenOn, color: TILE_COLORS[i] ?? CRAYON.sky }));
+    const items = demoPhotoDates(new Date(), 6).map((takenOn, i) => ({ takenOn, url: DEMO_PHOTO_URLS[i] ?? null }));
     const thisYear = new Date().getFullYear();
     return groupByMonth(items).map((g) => ({
       ...g,
@@ -52,7 +52,8 @@ export function PhotosDemo() {
             <Text style={styles.month}>{m.title}</Text>
             <View style={styles.grid}>
               {m.items.map((item, i) => (
-                <View key={`${m.key}-${i}`} style={[styles.tile, { width: cell, height: cell, backgroundColor: item.color }]}>
+                <View key={`${m.key}-${i}`} style={{ width: cell, height: cell }}>
+                  <Image source={item.url} style={styles.tile} />
                   {m.firsts.has(i) && (
                     <Text style={styles.tileDate}>{`${Number(item.takenOn.slice(5, 7))}/${Number(item.takenOn.slice(8, 10))}`}</Text>
                   )}
@@ -82,7 +83,7 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 12, fontWeight: '700', color: CRAYON.ink },
   month: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 24, color: CRAYON.ink, marginTop: 18, marginBottom: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
-  tile: { borderRadius: 10, opacity: 0.7 },
+  tile: { width: '100%', height: '100%', borderRadius: 10 },
   tileDate: {
     position: 'absolute', left: 8, bottom: 6, fontFamily: CRAYON_DISPLAY_FONT, fontSize: 15, color: '#FFFFFF',
     textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 },

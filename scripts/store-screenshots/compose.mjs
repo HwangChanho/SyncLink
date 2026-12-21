@@ -1,333 +1,173 @@
 #!/usr/bin/env node
 /**
- * compose.mjs — Turn raw app captures into App Store / Play marketing screenshots.
+ * compose — 앱 화면(capture.mjs)을 크레용 종이에 붙여 스토어 그림을 만든다(2.0).
  *
- * Why: the store listings currently show bare screen captures. This wraps each capture in a
- * branded frame (gradient backdrop, Korean headline, device bezel) and prepends a logo hero
- * card, which is what LEAD asked for.
+ *   node scripts/store-screenshots/compose.mjs [판…] [--lang ko,en]
+ *     판: iphone65 · ipad129 · playphone · playtablet · feature(Play 배너) · landing(웹 /get 그림과 링크 공유 카드)
+ *         안 적으면 iphone65 playphone feature landing
+ *     언어: 안 적으면 ko en ja zh (landing 은 한국어 한 벌뿐)
  *
- * Design system (derived from the app itself, so the store matches the product):
- *   1.5.0 「우리하루」: 어두운 캔버스 → **민트 파스텔**(아이콘 배경과 같은 계열).
- *   accent  #2A8466  = themePalette 라이트 primary(민트 hue 160, 대비 보정 L34)
- *   soft    #6CCFAE  = 아이콘 달력 띠(scripts/brand/icon-svg.mjs ICON_COLORS.band)
- *   글꼴    제목·워드마크 = 주아, 부제 = 나눔스퀘어라운드(앱과 같은 파일, assets/fonts)
+ *   결과: out/<판>/<언어>/NN_<이름>.png · images/store/feature-graphic[-<언어>].png · public/get/{og,wordmark}.png · shot-N.jpg
  *
- * Usage:
- *   node compose.mjs <profile> [frameIndex]     e.g. `node compose.mjs iphone65` or `... iphone65 0`
- *   node compose.mjs --list
- *
- * Input : shots/<profile>/<source>.png     (raw app captures)
- * Output: out/<profile>/NN_<slug>.png      (store-ready, exact store pixel size)
+ * 글은 그림마다 한마디만(LEAD 12-20 «글은 적게 그림은 많게»). 앱 안 설명 글은 넣지 않는다.
+ * 색 = 앱의 크레용 색(src/constants/coupleTheme.ts) · 제목 글꼴 = 앱과 같은 손글씨.
+ * 일본어·중국어 제목은 앱에 든 글꼴(질문에 나온 글자만 담음)로는 모자라 원본이 필요하다 → 환경 변수 QUESTION_FONT_DIR
+ * (scripts/build-question-fonts.mjs 에 주는 폴더와 같다). 없으면 macOS 둥근 글꼴로 대신한다.
  */
-
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { createRequire } from 'node:module';
-import { readFileSync, mkdirSync, existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const REPO = '/Users/danielhwang/Desktop/Projects/syncday/syncday';
-const require = createRequire(`${REPO}/`);
-const { chromium } = require('playwright');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(HERE, '../..');
+const { chromium } = createRequire(`${REPO}/`)('playwright');
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const LOGO = `${REPO}/images/UriharuLogo.png`;
+const C = { paper: '#FBF4E8', card: '#FFFDF8', ink: '#3E3631', inkSub: '#6F655D', coral: '#EE8577', butter: '#F6D36B', sky: '#93C1E0', highlight: '#F9DC86' };
 
-// --- Brand tokens ------------------------------------------------------------
-const ACCENT = '#2A8466';
-const ACCENT_SOFT = '#6CCFAE';
-/** 본문 먹색 — 순수 검정보다 민트 배경과 어울리는 짙은 녹회색 */
-const INK = '#23413A';
-
-/** 앱과 같은 글꼴을 페이지에 심는다(setContent 페이지는 file:// 을 못 읽을 수 있어 data URI). */
-const fontFace = (family, file) =>
-  `@font-face{font-family:${family};src:url(data:font/ttf;base64,${readFileSync(`${REPO}/assets/fonts/${file}`).toString('base64')}) format('truetype');}`;
-const FONT_CSS = fontFace('UriTitle', 'Jua-Regular.ttf') + fontFace('UriBody', 'NanumSquareRoundB.ttf');
-
-/**
- * Device profiles.
- * `w`/`h` are the exact pixel dimensions the store requires.
- * The other numbers are laid out in CSS px at scale 1 (we render at deviceScaleFactor 1),
- * so they are literally the output pixels.
- */
+/** 판 크기 — 스토어가 요구하는 px 그대로. shots = 화면을 찍어 둔 폴더 · device = 휴대폰 그림 폭 · top = 휴대폰이 시작하는 높이 */
 const PROFILES = {
-  // App Store — iPhone 6.5" display (also accepted for 6.7"/6.9" slots).
-  iphone65: {
-    w: 1284,
-    h: 2778,
-    pad: 96,
-    titleTop: 150,
-    titleSize: 95,
-    subSize: 45,
-    deviceW: 1030,
-    deviceTop: 690,
-    bezel: 15,
-    radius: 78,
-    logoTile: 470,
-    logoRadius: 108,
-  },
-  // App Store — iPad Pro 12.9" (3rd gen) slot. Required because supportsTablet is on.
-  ipad129: {
-    w: 2048,
-    h: 2732,
-    pad: 150,
-    titleTop: 170,
-    titleSize: 112,
-    subSize: 54,
-    deviceW: 1560,
-    deviceTop: 780,
-    bezel: 18,
-    radius: 60,
-    logoTile: 520,
-    logoRadius: 118,
-  },
-  // Google Play — phone screenshots (9:16, comfortably inside Play's limits).
-  playphone: {
-    w: 1080,
-    h: 1920,
-    pad: 78,
-    titleTop: 118,
-    titleSize: 76,
-    subSize: 36,
-    deviceW: 740,
-    deviceTop: 530,
-    bezel: 11,
-    radius: 58,
-    logoTile: 300,
-    logoRadius: 70,
-  },
-  // Google Play — 10" tablet slot (currently empty; also feeds the 7" slot).
-  playtablet: {
-    w: 1600,
-    h: 2560,
-    pad: 120,
-    titleTop: 150,
-    titleSize: 96,
-    subSize: 46,
-    deviceW: 1210,
-    deviceTop: 700,
-    bezel: 14,
-    radius: 48,
-    logoTile: 420,
-    logoRadius: 96,
-  },
+  iphone65: { w: 1284, h: 2778, shots: 'phone', title: 138, titleTop: 170, device: 1010, top: 660 },
+  playphone: { w: 1080, h: 1920, shots: 'phone', title: 104, titleTop: 110, device: 760, top: 470 },
+  ipad129: { w: 2048, h: 2732, shots: 'tablet', title: 160, titleTop: 170, device: 1560, top: 720 },
+  playtablet: { w: 1600, h: 2560, shots: 'tablet', title: 136, titleTop: 160, device: 1210, top: 640 },
 };
 
-/**
- * Frame copy. `source` names a capture in shots/<profile>/.
- * Frame 0 is the logo hero LEAD asked to lead with, so it has no source capture.
- */
-const PHONE_FRAMES = [
-  { kind: 'hero', slug: 'hero', title: '우리하루', sub: '할 일도 일정도, 말하듯 한 줄로' },
-  {
-    slug: 'nl-input',
-    source: 'home',
-    title: '말하듯 입력하면\n일정이 완성돼요',
-    sub: '오늘 일정도, 다가오는 약속도 홈에서 한 번에',
-  },
-  {
-    slug: 'try-it',
-    source: 'onboarding',
-    title: '“내일 오후 3시 팀 회의”\n한 줄이면 끝',
-    sub: '시작할 때 직접 입력해 보며 바로 익숙해져요',
-  },
-  {
-    slug: 'calendar',
-    source: 'calendar',
-    title: '한눈에 들어오는\n캘린더',
-    sub: '월·주·일 보기와 공휴일까지 한 번에',
-  },
-  {
-    slug: 'space',
-    source: 'spaceDetail',
-    title: '가족·연인·팀과\n일정을 공유',
-    sub: '모두가 되는 빈 시간까지 자동으로',
-  },
-  {
-    slug: 'poll',
-    source: 'poll',
-    title: '모임 날짜는\n투표로 정해요',
-    sub: '후보를 올리고 다 같이 고르면 일정으로 바로 확정',
-  },
-  {
-    slug: 'planner',
-    source: 'planner',
-    title: '할 일과 노트를\n한 곳에',
-    sub: '일정과 함께 관리하는 플래너',
-  },
-  // 1.3.2 부터 있던 상대일 일정인데 어느 스토어 컷에도 없었다(2026-08-23 추가).
-  {
-    slug: 'dday',
-    source: 'dday',
-    title: '“3일 뒤 도착”을\n날짜 계산 없이',
-    sub: '기준일에 N일만 더하면 목표일과 D-day가 자동으로',
-  },
-  // 1.4.0 위젯 3종. 앱 화면이 아니라 실제 iOS 홈 화면 캡처다 — 웹 캡처로는 못 만든다.
-  // 만드는 법은 seed-widget-sim.mjs / inject-widgets.py 주석 참고.
-  {
-    slug: 'widgets',
-    source: 'widgets',
-    title: '앱을 열지 않고\n홈 화면에서 바로',
-    sub: '달력·할 일 위젯으로 확인하고 체크박스로 그 자리에서 완료',
-  },
+/** 그림 순서 — 우리만의 것(그림 → 상대 화면)을 홈 바로 뒤에. tint = 종이 색 */
+const FRAMES = [
+  { name: 'home', tint: '#FBE9CF', doodles: ['heart', 'spark'], title: { ko: '오늘, 우리\n312일째', en: 'Day 312\nof us', ja: '今日で、ふたり\n312日目', zh: '今天是我们的\n第312天' } },
+  { name: 'draw', tint: '#FAD9D1', doodles: ['spark', 'heart'], title: { ko: '그리면 바로\n상대 화면에', en: 'Draw it here,\nthey see it there', ja: '描いたらすぐ\n相手の画面に', zh: '画一笔\nTA马上看到' } },
+  { name: 'question', tint: '#FBE8B4', doodles: ['heart', 'dots'], title: { ko: '둘 다 답해야\n열리는 편지', en: 'It opens when\nyou both answer', ja: 'ふたりが答えると\nひらく手紙', zh: '两个人都回答\n信才会打开' } },
+  { name: 'location', tint: '#D3E6F2', doodles: ['dots', 'heart'], title: { ko: '지금 우리 사이\n3.2km', en: 'Right now,\n3.2 km apart', ja: 'いま、ふたりの\n距離は3.2km', zh: '此刻我们\n相距3.2km' } },
+  { name: 'photos', tint: '#FAD9D1', doodles: ['spark', 'dots'], title: { ko: '우리 사진만\n모이는 곳', en: 'Just\nour photos', ja: 'ふたりの写真\nだけの場所', zh: '只放\n我们的照片' } },
+  { name: 'calendar', tint: '#DCE9CF', doodles: ['heart', 'spark'], title: { ko: '둘이 쓰는\n달력 한 장', en: 'One calendar\nfor two', ja: 'ふたりで使う\nカレンダー', zh: '两个人的\n一本日历' } },
 ];
 
-/** Tablet listings get a shorter, wider-format story. */
-const TABLET_FRAMES = [
-  { kind: 'hero', slug: 'hero', title: '우리하루', sub: '할 일도 일정도, 말하듯 한 줄로' },
-  {
-    slug: 'home',
-    source: 'home',
-    title: '넓은 화면에서\n더 편한 일정 관리',
-    sub: '자연어 입력으로 바로 등록하세요',
-  },
-  {
-    slug: 'calendar',
-    source: 'calendar',
-    title: '한눈에 들어오는\n캘린더',
-    sub: '월·주·일 보기와 공휴일까지 한 번에',
-  },
-  {
-    slug: 'space',
-    source: 'spaceDetail',
-    title: '가족·연인·팀과\n일정을 공유',
-    sub: '모두가 되는 빈 시간까지 자동으로',
-  },
-];
+/** 배너·공유 카드의 한마디 */
+const TAGLINE = { ko: '둘만의 하루', en: 'Our day, just the two of us', ja: 'ふたりだけの一日', zh: '只属于两个人的一天' };
 
-const FRAMES_FOR = (profile) =>
-  profile === 'ipad129' || profile === 'playtablet' ? TABLET_FRAMES : PHONE_FRAMES;
+const dataUri = (file) => `data:image/${file.endsWith('.jpg') ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
+const face = (family, file) => `@font-face{font-family:${family};src:url(data:font/ttf;base64,${readFileSync(file).toString('base64')})}`;
 
-// --- Rendering ---------------------------------------------------------------
-/** Inline a PNG as a data URI so the page needs no file:// permissions. */
-const dataUri = (path) => `data:image/png;base64,${readFileSync(path).toString('base64')}`;
-
-/**
- * Build the HTML for one marketing frame.
- * @param {object} p  profile geometry
- * @param {object} f  frame copy (+ kind)
- * @param {string|null} shot  data URI of the app capture, or null for the hero card
- */
-function html(p, f, shot) {
-  const isHero = f.kind === 'hero';
-  return `<!doctype html><meta charset="utf-8"><style>
-  ${FONT_CSS}
-  * { margin:0; padding:0; box-sizing:border-box; }
-  html,body { width:${p.w}px; height:${p.h}px; overflow:hidden; }
-  body {
-    background:
-      radial-gradient(ellipse ${p.w * 1.1}px ${p.h * 0.5}px at 50% -6%, #FFFFFFcc 0%, transparent 62%),
-      radial-gradient(ellipse ${p.w * 0.9}px ${p.h * 0.4}px at 108% 74%, ${ACCENT_SOFT}40 0%, transparent 60%),
-      linear-gradient(176deg, #E4F8EF 0%, #CDEFE1 50%, #B3E8D4 100%);
-    font-family: UriBody, "Apple SD Gothic Neo", -apple-system, sans-serif;
-    color:${INK}; -webkit-font-smoothing:antialiased;
-    display:flex; flex-direction:column; align-items:center;
-    position:relative;
-  }
-  .copy { width:100%; padding:${p.titleTop}px ${p.pad}px 0; text-align:center; }
-  h1 {
-    font-family: UriTitle, sans-serif; font-weight:normal;
-    font-size:${p.titleSize}px; line-height:1.25; letter-spacing:-.01em;
-    white-space:pre-line; text-wrap:balance;
-  }
-  .sub {
-    margin-top:${Math.round(p.subSize * 0.72)}px; font-size:${p.subSize}px; font-weight:500;
-    line-height:1.45; letter-spacing:-.012em; color:rgba(35,65,58,.72); white-space:pre-line;
-  }
-  /* Device mock: bezel + screen. It deliberately runs past the bottom edge. */
-  .device {
-    position:absolute; top:${p.deviceTop}px; left:50%; transform:translateX(-50%);
-    width:${p.deviceW}px; padding:${p.bezel}px; border-radius:${p.radius}px;
-    /* 귀여운 톤: 검은 베젤 대신 흰 베젤 + 민트빛 그림자 */
-    background:#FFFFFF;
-    box-shadow:
-      0 ${Math.round(p.deviceW * 0.04)}px ${Math.round(p.deviceW * 0.1)}px rgba(47,94,80,.22),
-      inset 0 0 0 1px rgba(47,94,80,.08);
-  }
-  .device img { display:block; width:100%; border-radius:${p.radius - p.bezel}px; }
-  /* ---- hero card ---- */
-  .hero { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
-          gap:${Math.round(p.logoTile * 0.14)}px; padding:0 ${p.pad}px; }
-  /* Concentric halo: keeps the tall canvas from reading as empty around the mark. */
-  .halo { position:relative; display:flex; align-items:center; justify-content:center;
-          width:${Math.round(p.logoTile * 2.5)}px; height:${Math.round(p.logoTile * 2.5)}px;
-          margin-bottom:${Math.round(p.logoTile * -0.5)}px; margin-top:${Math.round(p.logoTile * -0.42)}px; }
-  .halo::before, .halo::after {
-    content:''; position:absolute; border-radius:50%;
-    border:1px solid ${ACCENT}; opacity:.16;
-  }
-  .halo::before { width:${Math.round(p.logoTile * 1.62)}px; height:${Math.round(p.logoTile * 1.62)}px; }
-  .halo::after  { width:${Math.round(p.logoTile * 2.34)}px; height:${Math.round(p.logoTile * 2.34)}px; opacity:.09; }
-  .tile {
-    width:${p.logoTile}px; height:${p.logoTile}px; border-radius:${p.logoRadius}px; overflow:hidden;
-    position:relative;
-    box-shadow:
-      0 ${Math.round(p.logoTile * 0.08)}px ${Math.round(p.logoTile * 0.2)}px rgba(47,94,80,.25),
-      0 0 ${Math.round(p.logoTile * 0.5)}px ${ACCENT_SOFT}66;
-  }
-  .tile img { width:100%; height:100%; object-fit:cover; }
-  .wordmark { font-family: UriTitle, sans-serif; font-size:${Math.round(p.titleSize * 1.3)}px; font-weight:normal; letter-spacing:-.01em; color:${ACCENT}; }
-  .tagline { font-size:${Math.round(p.subSize * 1.12)}px; font-weight:500; color:rgba(35,65,58,.75);
-             letter-spacing:-.012em; text-align:center; }
-  .bullets { display:flex; gap:${Math.round(p.subSize * 0.7)}px; margin-top:${Math.round(p.subSize * 0.9)}px;
-             flex-wrap:wrap; justify-content:center; }
-  .bullets span {
-    font-size:${Math.round(p.subSize * 0.86)}px; font-weight:600; color:${INK};
-    padding:${Math.round(p.subSize * 0.42)}px ${Math.round(p.subSize * 0.85)}px;
-    border-radius:999px; background:rgba(255,255,255,.75);
-    box-shadow:inset 0 0 0 2px ${ACCENT_SOFT};
-  }
-</style>
-${
-  isHero
-    ? `<div class="hero">
-         <div class="halo"><div class="tile"><img src="${dataUri(LOGO)}"></div></div>
-         <!-- 워드마크는 프레임 정의의 title 을 그대로 쓴다. 하드코딩해 두면
-              브랜드가 바뀔 때 여기만 남아 스크린샷에 옛 이름이 실린다. -->
-         <div class="wordmark">${f.title}</div>
-         <div class="tagline">${f.sub}</div>
-         <!-- Play 짧은 설명("할 일도 일정도 말하듯 한 줄로. 함께 쓰는 캘린더로
-              모임 날짜까지 정해요.")과 결을 맞춘 세 축. -->
-         <div class="bullets"><span>말하듯 한 줄</span><span>함께 쓰는 캘린더</span><span>모임 날짜 투표</span></div>
-       </div>`
-    : `<div class="copy"><h1>${f.title}</h1><div class="sub">${f.sub}</div></div>
-       <div class="device"><img src="${shot}"></div>`
-}`;
+/** 언어별 제목 글꼴 */
+function fonts(lang) {
+  const base = face('Title', path.join(REPO, 'assets/fonts/Gaegu-Bold.ttf')) + face('Body', path.join(REPO, 'assets/fonts/NanumSquareRoundB.ttf'));
+  const original = { ja: '@expo-google-fonts/yomogi/400Regular/Yomogi_400Regular.ttf', zh: '@expo-google-fonts/zcool-kuaile/400Regular/ZCOOLKuaiLe_400Regular.ttf' }[lang];
+  const file = original && process.env.QUESTION_FONT_DIR && path.join(process.env.QUESTION_FONT_DIR, 'node_modules', original);
+  if (!original) return { css: base, title: 'Title' };
+  if (file && existsSync(file)) return { css: base + face('Local', file), title: 'Local' };
+  console.warn(`! ${lang}: QUESTION_FONT_DIR 에 원본 글꼴이 없어 시스템 글꼴로 그립니다`);
+  return { css: base, title: lang === 'ja' ? '"Hiragino Maru Gothic ProN"' : '"PingFang SC"' };
 }
 
-// --- Main --------------------------------------------------------------------
-const [profileName, only] = process.argv.slice(2);
+/** 요모기(일본어)는 획이 가늘어 다른 언어와 무게가 안 맞는다 → 같은 색 테두리로 살짝 굵게 */
+const thicken = (lang, size) => (lang === 'ja' ? `-webkit-text-stroke:${size * 0.03}px currentColor` : '');
 
-if (!profileName || profileName === '--list') {
-  console.log('profiles:', Object.keys(PROFILES).join(', '));
-  process.exit(profileName ? 0 : 1);
+/** 손으로 그은 듯 흔들리는 가장자리(크레용) */
+const WOBBLE = '<svg width="0" height="0" style="position:absolute"><filter id="w" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter></svg>';
+/** 작은 낙서 — 100×100 자리 */
+const DOODLE = {
+  heart: `<path d="M50 84 C12 56 14 22 36 22 C46 22 50 32 50 38 C50 32 54 22 64 22 C86 22 88 56 50 84 Z" fill="${C.coral}"/>`,
+  spark: `<path d="M50 12 V38 M50 62 V88 M12 50 H38 M62 50 H88 M26 26 L38 38 M62 62 L74 74 M74 26 L62 38 M38 62 L26 74" stroke="${C.butter}" stroke-width="9" stroke-linecap="round"/>`,
+  dots: `<g fill="${C.sky}"><circle cx="26" cy="34" r="12"/><circle cx="64" cy="24" r="9"/><circle cx="56" cy="66" r="14"/></g>`,
+};
+const doodle = (kind, size, style) => `<svg viewBox="0 0 100 100" width="${size}" height="${size}" fill="none" style="position:absolute;filter:url(#w);${style}">${DOODLE[kind]}</svg>`;
+
+/** 휴대폰 위쪽 시각·배터리 — 웹에서 찍은 화면에는 없어서 그려 넣는다 */
+const statusBar = (u) => `<div style="height:${46 * u}px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 ${30 * u}px ${6 * u}px;font:700 ${16 * u}px Body;color:${C.ink}">
+  <span>9:41</span><svg width="${27 * u}" height="${13 * u}" viewBox="0 0 27 13"><rect x=".9" y=".9" width="22" height="11.2" rx="3.4" fill="none" stroke="${C.ink}" stroke-width="1.6"/><rect x="3.2" y="3.2" width="17.4" height="6.6" rx="1.6" fill="${C.ink}"/><path d="M25 4.4 V8.6" stroke="${C.ink}" stroke-width="1.8" stroke-linecap="round"/></svg></div>`;
+
+function frameHtml(p, frame, lang, font, shot) {
+  const u = p.device / 428; // 화면 폭 428 기준 배율
+  const border = Math.round(p.device * 0.011);
+  const radius = Math.round(p.device * 0.115);
+  // 글자가 넓은 언어(영·일)는 조금 줄인다
+  const size = Math.round(p.title * ({ ko: 1, en: 0.88, ja: 0.8, zh: 0.92 }[lang]));
+  // 위치 화면은 지도가 맨 위까지 차므로 시각 줄도 지도 색 위에
+  const barColor = frame.name === 'location' ? '#F2EADC' : C.paper;
+  return `<!doctype html><meta charset="utf-8"><style>${font.css}
+  *{margin:0;box-sizing:border-box} body{width:${p.w}px;height:${p.h}px;overflow:hidden;position:relative;background:${frame.tint};color:${C.ink}}
+  h1{position:absolute;top:${p.titleTop}px;left:0;right:0;text-align:center;white-space:pre-line;font:${size}px/1.22 ${font.title};z-index:2;${thicken(lang, size)}}
+  .phone{position:absolute;top:${p.top}px;left:${(p.w - p.device) / 2}px;width:${p.device}px;height:${p.h}px}
+  .screen{position:absolute;inset:0;border-radius:${radius}px ${radius}px 0 0;overflow:hidden;background:${barColor}}
+  .screen img{display:block;width:100%}
+  .edge{position:absolute;inset:-${border / 2}px -${border / 2}px 0;border:${border}px solid ${C.ink};border-radius:${radius + border / 2}px ${radius + border / 2}px 0 0;filter:url(#w)}
+  </style>${WOBBLE}
+  ${doodle(frame.doodles[0], p.w * 0.12, `left:${p.w * 0.045}px;top:${p.titleTop * 0.72}px;transform:rotate(-14deg)`)}
+  ${doodle(frame.doodles[1], p.w * 0.1, `right:${p.w * 0.05}px;top:${p.titleTop + size * 1.75}px;transform:rotate(12deg)`)}
+  <h1>${frame.title[lang]}</h1>
+  <div class="phone"><div class="screen">${p.shots === 'phone' ? statusBar(u) : ''}<img src="${dataUri(shot)}"></div><div class="edge"></div></div>`;
 }
-const p = PROFILES[profileName];
-if (!p) throw new Error(`unknown profile ${profileName}`);
 
-const frames = FRAMES_FOR(profileName);
-const outDir = resolve(HERE, 'out', profileName);
-mkdirSync(outDir, { recursive: true });
+/** 가로 배너(Play 1024×500 · 링크 카드 1200×630) — 이름과 홈·그림 두 장 */
+function bannerHtml(w, h, lang, font) {
+  const shots = path.join(HERE, 'shots/phone', lang);
+  const u = h / 500;
+  const card = (name, x, y, tilt) => `<div style="position:absolute;left:${x * u}px;top:${y * u}px;width:${250 * u}px;height:${540 * u}px;transform:rotate(${tilt}deg)">
+    <div style="position:absolute;inset:0;border-radius:${28 * u}px;overflow:hidden;background:${C.paper};padding-top:${12 * u}px"><img src="${dataUri(path.join(shots, `${name}.png`))}" style="width:100%"></div>
+    <div style="position:absolute;inset:0;border:${4 * u}px solid ${C.ink};border-radius:${28 * u}px;filter:url(#w)"></div></div>`;
+  const right = w / u - 560;
+  return `<!doctype html><meta charset="utf-8"><style>${font.css}*{margin:0;box-sizing:border-box}
+  body{width:${w}px;height:${h}px;overflow:hidden;position:relative;background:#FBE3CF;color:${C.ink}}
+  .name{position:absolute;left:${64 * u}px;top:${218 * u}px;font:${84 * u}px/1 Title}
+  .tag{position:absolute;left:${68 * u}px;top:${318 * u}px;font:${(lang === 'en' ? 27 : 36) * u}px/1.2 ${font.title};color:${C.inkSub};${thicken(lang, 36 * u)}}</style>${WOBBLE}
+  <img src="${dataUri(path.join(REPO, 'images/UriharuLogo_mono.png'))}" style="position:absolute;left:${52 * u}px;top:${68 * u}px;width:${150 * u}px">
+  ${doodle('heart', 46 * u, `left:${(right - 78) * u}px;top:${70 * u}px;transform:rotate(14deg)`)}
+  ${doodle('spark', 44 * u, `left:${(right - 66) * u}px;top:${404 * u}px`)}
+  ${card('home', right, 54, -5)}${card('draw', right + 268, 92, 5)}
+  <div class="name">우리하루</div><div class="tag">${TAGLINE[lang]}</div>`;
+}
+
+const args = process.argv.slice(2);
+const langAt = args.indexOf('--lang');
+const langs = langAt >= 0 ? args.splice(langAt, 2)[1].split(',') : ['ko', 'en', 'ja', 'zh'];
+const targets = args.length > 0 ? args : ['iphone65', 'playphone', 'feature', 'landing'];
 
 const browser = await chromium.launch();
-const page = await browser.newPage({
-  viewport: { width: p.w, height: p.h },
-  deviceScaleFactor: 1,
-});
-
-let n = 0;
-for (const [i, f] of frames.entries()) {
-  if (only !== undefined && String(i) !== only) continue;
-  const shotPath = f.source ? resolve(HERE, 'shots', profileName, `${f.source}.png`) : null;
-  if (shotPath && !existsSync(shotPath)) {
-    console.log(`skip ${f.slug}: missing capture ${shotPath}`);
-    continue;
-  }
-  await page.setContent(html(p, f, shotPath ? dataUri(shotPath) : null), { waitUntil: 'load' });
+const page = await browser.newPage();
+/** 그림 한 장을 그려 저장한다 */
+async function render(html, width, height, out) {
+  await page.setViewportSize({ width, height });
+  await page.setContent(html, { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
-  const out = `${outDir}/${String(i + 1).padStart(2, '0')}_${f.slug}.png`;
+  mkdirSync(path.dirname(out), { recursive: true });
   await page.screenshot({ path: out });
-  console.log(`✓ ${out}`);
-  n++;
+  console.log(`✓ ${path.relative(REPO, out)}`);
+}
+/** 웹 /get 에 쓰는 것 — 링크 카드 · 손글씨 이름 · 그림 여섯 장(반으로 줄인 JPG) */
+async function landing(font) {
+  const out = (name) => path.join(REPO, 'public/get', name);
+  await render(bannerHtml(1200, 630, 'ko', font), 1200, 630, out('og.png'));
+  await page.setViewportSize({ width: 620, height: 200 });
+  await page.setContent(`<style>${font.css}*{margin:0}body{font:150px/200px Title;color:${C.ink};text-align:center}</style>우리하루`);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: out('wordmark.png'), omitBackground: true });
+  const p = PROFILES.playphone;
+  const half = await browser.newPage({ viewport: { width: p.w, height: p.h }, deviceScaleFactor: 0.5 });
+  for (const [i, frame] of FRAMES.entries()) {
+    await half.setContent(frameHtml(p, frame, 'ko', font, path.join(HERE, 'shots/phone/ko', `${frame.name}.png`)), { waitUntil: 'load' });
+    await half.evaluate(() => document.fonts.ready);
+    await half.screenshot({ path: out(`shot-${i + 1}.jpg`), type: 'jpeg', quality: 82 });
+  }
+  await half.close();
+  console.log('✓ public/get');
+}
+for (const lang of langs) {
+  const font = fonts(lang);
+  for (const target of targets) {
+    if (target === 'feature') {
+      await render(bannerHtml(1024, 500, lang, font), 1024, 500, path.join(REPO, `images/store/feature-graphic${lang === 'ko' ? '' : `-${lang}`}.png`));
+    } else if (target === 'landing') {
+      if (lang === 'ko') await landing(font);
+    } else {
+      const p = PROFILES[target];
+      if (!p) throw new Error(`모르는 판: ${target}`);
+      for (const [i, frame] of FRAMES.entries()) {
+        const shot = path.join(HERE, 'shots', p.shots, lang, `${frame.name}.png`);
+        if (!existsSync(shot)) { console.warn(`! 화면 없음: ${path.relative(REPO, shot)}`); continue; }
+        await render(frameHtml(p, frame, lang, font, shot), p.w, p.h, path.join(HERE, 'out', target, lang, `${String(i + 1).padStart(2, '0')}_${frame.name}.png`));
+      }
+    }
+  }
 }
 await browser.close();
-console.log(`${n} frame(s) → ${outDir}`);

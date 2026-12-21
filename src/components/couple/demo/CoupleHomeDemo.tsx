@@ -14,6 +14,7 @@ import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CoupleHomeView } from '@/components/couple/home/CoupleHomeView';
 import type { TodayItem } from '@/components/couple/home/TodayCard';
 import { LocationCard } from '@/components/couple/location/LocationCard';
+import { DEMO_PHOTO_URLS } from './demoPhotos';
 import { CRAYON } from '@/constants/coupleTheme';
 import { DEMO_LOCATION, DEMO_QUESTION_STATE, demoPhotoDates, demoStartedOn } from '@/lib/coupleDemo';
 import { nextMilestone } from '@/lib/coupleMilestones';
@@ -36,7 +37,7 @@ export function CoupleHomeDemo() {
     const startedOn = demoStartedOn(now);
     const photos: CouplePhoto[] = demoPhotoDates(now, 2).map((takenOn, i) => ({
       id: `demo-${i}`, spaceId: 'demo', uploadedBy: 'demo', takenOn,
-      storagePath: `demo/${i}`, createdAt: takenOn, url: null, // url 없음 = 빈 폴라로이드(색 면)
+      storagePath: `demo/${i}`, createdAt: takenOn, url: DEMO_PHOTO_URLS[i] ?? null,
     }));
     return { startedOn, milestone: nextMilestone(startedOn, [], now), photos, view: pickQuestionView(DEMO_QUESTION_STATE, now) };
   }, []);

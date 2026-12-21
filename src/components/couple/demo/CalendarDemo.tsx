@@ -18,6 +18,7 @@ import { demoPhotoDates, demoStartedOn } from '@/lib/coupleDemo';
 import { formatLocalDate } from '@/lib/coupleDays';
 import { milestonesInMonth } from '@/lib/coupleMilestones';
 import { useLoginPromptStore } from '@/stores/loginPromptStore';
+import { DEMO_PHOTO_URLS } from './demoPhotos';
 
 /** 견본 점 — 오늘에서 며칠 떨어진 날에 누가 넣었나(이번 달 밖이면 안 보인다) */
 const DEMO_DOTS: { offset: number; me: boolean; partner: boolean }[] = [
@@ -48,9 +49,8 @@ export function CalendarDemo() {
       const key = dayKey(d.offset);
       if (inMonth(key)) dots[key] = { me: d.me, partner: d.partner };
     }
-    // 사진 칸 — 주소 없는 색 면(null)
     const covers: Record<string, string | null> = {};
-    for (const key of demoPhotoDates(now, 3)) if (inMonth(key)) covers[key] = null;
+    demoPhotoDates(now, 3).forEach((key, i) => { if (inMonth(key)) covers[key] ??= DEMO_PHOTO_URLS[i] ?? null; });
 
     const raw = milestonesInMonth(demoStartedOn(now), [], year, month0);
     return { year, month0, todayKey: formatLocalDate(now), dots, covers, raw };
