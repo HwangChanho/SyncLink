@@ -52,7 +52,6 @@ export function buildGuestDemoEventsByDate(): Record<string, EventSummary[]> {
       allDay: false,
       color: '#6366C9', // 인디고
       isOwn: true,
-      eventKind: 'general',
     },
     {
       id: 'guest-demo-dinner',
@@ -62,7 +61,6 @@ export function buildGuestDemoEventsByDate(): Record<string, EventSummary[]> {
       allDay: false,
       color: '#C9708A', // 로즈
       isOwn: true,
-      eventKind: 'general',
     },
     {
       id: 'guest-demo-workout',
@@ -72,7 +70,6 @@ export function buildGuestDemoEventsByDate(): Record<string, EventSummary[]> {
       allDay: false,
       color: '#5B9670', // 세이지
       isOwn: true,
-      eventKind: 'workout',
     },
     {
       id: 'guest-demo-birthday',
@@ -82,7 +79,6 @@ export function buildGuestDemoEventsByDate(): Record<string, EventSummary[]> {
       allDay: true,
       color: '#94679F', // 퍼플
       isOwn: true,
-      eventKind: 'general',
     },
     {
       id: 'guest-demo-movie',
@@ -92,7 +88,6 @@ export function buildGuestDemoEventsByDate(): Record<string, EventSummary[]> {
       allDay: false,
       color: '#C98A52', // 앰버
       isOwn: true,
-      eventKind: 'general',
     },
   ];
 

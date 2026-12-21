@@ -47,7 +47,6 @@ describe('subscriptionStore — ad credits', () => {
       plan: 'free',
       aiUsageToday: 0,
       lastResetDate: todayString(),
-      weeklyReviewUsedThisMonth: 0,
       adCredits: 0,
     });
     mockFetchAdCreditBalance.mockReset();

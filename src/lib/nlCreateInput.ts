@@ -10,7 +10,6 @@
  * 여기 담긴 가드들은 전부 **실제 회귀에서 나온 것**이라 지우지 말 것:
  *  - title 25자 컷: p.title 이 없을 때 발화 전체가 제목이 되던 문제
  *  - custom_weekly + 빈 weeklyDays → weekly 강등: 캘린더에 아예 안 뜨던 문제
- *  - offsetDays 가 있으면 종일 + 기준일(오늘) 저장: D-day 배지가 뜨는 조건
  */
 
 import type { NLParseResult } from '@/types';
@@ -77,14 +76,5 @@ export function buildCreateInput(result: NLParseResult, opts: NLCreateOptions) {
       ? { repeatUntil: opts.repeatUntil }
       : {}),
     ...(opts.coupleSpaceId ? { shareToSpaceIds: [opts.coupleSpaceId] } : {}),
-    // 상대일 일정("택배 3일 뒤 도착예상") — 오늘을 기준일로 저장해야 D-day 배지가 뜬다.
-    ...(p.offsetDays?.value != null
-      ? {
-          allDay: true as const,
-          baseDate: (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })(),
-          offsetDays: p.offsetDays.value,
-          ...(p.offsetLabel?.value ? { offsetLabel: p.offsetLabel.value } : {}),
-        }
-      : {}),
   };
 }

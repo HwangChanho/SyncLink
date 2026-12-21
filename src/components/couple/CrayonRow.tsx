@@ -9,6 +9,8 @@ import { CRAYON } from '@/constants/coupleTheme';
 
 export interface CrayonRowProps {
   label: string;
+  /** 이름 앞 작은 그림(선택) */
+  icon?: ReactNode;
   /** 이름 아래 작은 글(선택) */
   sub?: string | undefined;
   /** 오른쪽 값(선택) */
@@ -28,10 +30,11 @@ export interface CrayonRowProps {
 }
 
 export function CrayonRow({
-  label, sub, value, right, danger, selected, disabled, onPress, last, testID,
+  label, icon, sub, value, right, danger, selected, disabled, onPress, last, testID,
 }: CrayonRowProps) {
   const body = (
     <View style={[styles.row, !last && styles.divider]}>
+      {icon}
       <View style={styles.text}>
         <Text style={[styles.label, danger && styles.danger]}>{label}</Text>
         {sub && <Text style={styles.sub}>{sub}</Text>}

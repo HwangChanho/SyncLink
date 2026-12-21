@@ -140,7 +140,8 @@ export async function scheduleEventReminder(
     content: {
       title,
       body,
-      data:  { eventId, type: 'event_reminder' },
+      // at: 울릴 때(ms) — 일정이 바뀌었는지 맞춰 볼 때 쓴다(reminderService.syncReminderSchedule)
+      data:  { eventId, type: 'event_reminder', at: triggerAt.getTime() },
       sound: true,
     },
     trigger: {

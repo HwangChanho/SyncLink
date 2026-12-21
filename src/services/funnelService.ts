@@ -52,12 +52,6 @@ export type LoginPromptSource =
   | 'couple_calendar';
 
 /**
- * 등록 폼의 종류. `event_form_view:<kind>` 의 접미사가 된다.
- * 1.4.9 에서 등록을 종류별 화면으로 쪼갠 그 넷과 1:1 대응한다.
- */
-export type EventFormKind = 'general' | 'workout' | 'dday' | 'relative';
-
-/**
  * 퍼널 단계. DB 는 자유 text 라 여기서만 값을 통제한다.
  * 새 단계를 추가할 때 마이그레이션은 필요 없다 — 이 union 에만 더하면 된다
  * (073 이 `step` 에 일부러 check 제약을 걸지 않았다).
@@ -96,7 +90,7 @@ export type FunnelStep =
    * 🔴 이게 없으면 "폼까지 왔다가 포기" 와 "폼에 오지도 않음" 을 못 가른다 —
    * 둘은 고칠 곳이 정반대다.
    */
-  | `event_form_view:${EventFormKind}`
+  | 'event_form_view:general'
   /** 일정을 하나 만듦 — 이 앱의 핵심 행동 */
   | 'event_created';
 

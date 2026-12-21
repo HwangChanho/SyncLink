@@ -245,10 +245,6 @@ describe('TASK-005: config.ts business constants', () => {
       expect(EDGE_FUNCTIONS.PARSE_EVENT).toBe('parse-event');
     });
 
-    it('EDGE_FUNCTIONS.SMART_REMINDER is "smart-reminder"', () => {
-      expect(EDGE_FUNCTIONS.SMART_REMINDER).toBe('smart-reminder');
-    });
-
     it('all edge function names are kebab-case strings', () => {
       for (const name of Object.values(EDGE_FUNCTIONS)) {
         expect(typeof name).toBe('string');

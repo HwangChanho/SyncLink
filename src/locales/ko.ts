@@ -75,7 +75,7 @@ const ko = {
     weekly: '매주',
     weekly_custom: '특정 요일',
     daily: '매일',
-    no_repeat: '반복 없음',
+    no_repeat: '안 함',
     /** DateTimeModal header label — shown when allDay=false (both date & time pickers visible). */
     datetime: '날짜 및 시간',
     /** DateTimeModal header label — shown when allDay=true (date-only picker). */
@@ -201,122 +201,25 @@ const ko = {
   },
 
   event: {
-    title_placeholder: '제목을 입력해 주세요.',
+    title: '일정',
+    new_title: '새 일정',
     untitled: '제목 없음',
-    unknown: '알 수 없는 일정',
-    delete: '일정 삭제',
-    delete_confirm: '이 작업은 되돌릴 수 없습니다. 계속하시겠습니까?',
-    drop_to_delete: '여기에 놓아 삭제',
-    save_failed: '일정 저장에 실패했어요. 다시 시도해주세요.',
-    load_failed: '일정을 불러오지 못했습니다.',
-    not_found: '일정을 찾을 수 없습니다.',
-    save_error: '일정을 저장하지 못했습니다.',
-    end_after_start: '종료 시간이 시작 시간보다 늦어야 합니다.',
+    what: '무엇을 하나요?',
+    by: '{{name}}님이 넣었어요',
+    not_found: '일정을 찾을 수 없어요',
+    repeat_all: '반복되는 일정이 모두 함께 바뀌어요',
+    delete_ask: '이 일정을 지울까요?',
+    delete_all: '반복되는 일정이 모두 지워져요',
     end_date_after_start: '종료일이 시작일보다 늦어야 합니다.',
-    today_list_title: '오늘 일정',
-    today_empty: '오늘 일정이 없어요',
-    add: '일정 추가하기',
-    upcoming: '다가오는 일정',
-    upcoming_empty: '다가오는 일정이 없어요',
-    event_count: '{{count}}개',
-    reminder: '일정 리마인더',
-    reminder_desc: '일정 30분 전에 알림을 받습니다.',
-    // Sprint 26 R3 — Space 멤버 일정 충돌 경고
-    conflict_warning_title: '일정이 겹쳐요',
-    /**
-     * `{{list}}` placeholder receives a pre-formatted multi-line string of the
-     * conflicting events (e.g. "• 홍길동 — 팀 미팅"). Built at the call site so
-     * the translator only has to wrap it in a sentence.
-     */
-    conflict_warning_body: '다음 일정과 시간이 겹칩니다:\n{{list}}\n그래도 저장하시겠습니까?',
-    conflict_save_anyway: '계속 저장',
-    // IDEA-018 — 공유 일정 fork
-    fork_to_my_calendar: '내 일정으로 복사',
-    fork_success: '내 일정에 복사되었습니다.',
-    fork_failed: '복사에 실패했습니다. 다시 시도해주세요.',
-    // IDEA-015 — event create/edit form 필드 레이블 i18n
-    form: {
-      all_day: '종일',
-      start: '시작',
-      end: '종료',
-      repeat: '반복',
-      repeat_weekdays: '반복 요일',
-      category: '카테고리',
-      location: '위치',
-      memo: '메모',
-      editable_by_members: '멤버 편집 허용',
-    share_section: '공유할 Space',
-      current_location: '현재 위치 사용',
-      color: '색상',
-      color_default: '기본 색상',
-    },
-    // v1.3 — 상대일 일정 (기준일 + N일 → D-day)
-    relative: {
-      title: '상대일 일정 (기준일 + N일)',
-      hint: '발급일·주문일에서 며칠 뒤로 자동 등록 (예: 택배 3일 뒤 도착예상)',
-      base_date: '기준일',
-      offset_days: 'N일 뒤',
-      days_unit: '일',
-      label: '표시 라벨',
-      label_placeholder: '예: 도착예상',
-      label_presets: ['도착예상', '수령', '만료', '마감'],
-      preview: '목표일: {{date}} ({{dday}})',
-    },
-    edit_back: '돌아가기',
-    // IDEA-019 — 일정 생성 완료 토스트 메시지
-    added_toast: '일정이 추가되었어요',
-    // IDEA-019 — 일정 생성 화면 빈 시간 찾기 인라인 버튼
     find_free_time: '빈 시간 찾기',
-    // 1.4.15 — 등록 종류별 화면 i18n (1.4.9 에서 분리할 때 한국어가 하드코딩돼 나갔다)
-    create: {
-      // 등록 종류 선택 시트
-      sheet_heading: '무엇을 등록할까요?',
-      type_event_title: '일정',
-      type_event_desc: '약속·회의처럼 시간이 정해진 일',
-      type_workout_title: '운동 기록',
-      type_workout_desc: '헬스 부위, 러닝 거리·페이스',
-      type_dday_title: 'D-Day',
-      type_dday_desc: '목표 날짜까지 남은 날 + 알림',
-      type_relative_title: '상대일 일정',
-      type_relative_desc: '기준일에서 N일 뒤',
-      // 세 화면 공통
-      save_failed_title: '저장 실패',
-      save_failed_body: '다시 시도해 주세요.',
-      title_required_title: '제목을 입력해 주세요',
-      // 운동 기록
-      workout_header: '운동 기록',
-      workout_kind_gym: '헬스',
-      workout_kind_running: '러닝',
-      workout_time: '시각',
-      workout_parts: '부위',
-      workout_record: '기록 (선택)',
-      workout_distance: '거리',
-      workout_pace: '평균 페이스',
-      workout_minutes: '분',
-      workout_sec_per_km: '초 / km',
-      workout_auto_title_running: '러닝 {{distance}}km',
-      workout_saved: '운동 기록을 저장했어요',
-      // D-Day
-      dday_header: 'D-Day',
-      dday_placeholder: '무엇을 기다리나요?',
-      dday_target_date: '목표 날짜',
-      dday_reminder: '알림',
-      dday_reminder_hint: '선택한 시점에 푸시 알림을 보내드려요.',
-      dday_remind_1: '하루 전',
-      dday_remind_3: '3일 전',
-      dday_remind_7: '일주일 전',
-      dday_title_required_body: 'D-Day 이름이 있어야 저장할 수 있어요.',
-      dday_saved: 'D-Day를 등록했어요',
-      dday_reminder_failed: '일정은 저장됐지만 알림 설정에 실패했어요',
-      // 상대일 일정
-      relative_header: '상대일 일정',
-      relative_placeholder: '무슨 일정인가요? (예: 택배 도착)',
-      relative_base_hint: '발주일·발급일처럼 세기 시작하는 날이에요.',
-      relative_offset_label: '며칠 뒤인가요?',
-      relative_days_after: '일 뒤',
-      relative_label_optional: '라벨 (선택)',
-      relative_title_required_body: '무슨 일정인지 있어야 저장할 수 있어요.',
-      relative_saved: '상대일 일정을 등록했어요',
+    form: {
+      all_day: '하루 종일',
+      start: '시작',
+      end: '끝',
+      repeat: '반복',
+      location: '장소',
+      memo: '메모',
+      only_me: '나만 보기',
     },
   },
 
@@ -743,11 +646,6 @@ const ko = {
     past: '지난 일정',
   },
 
-  places: {
-    search_placeholder: '장소를 검색하세요…',
-    no_results: '결과가 없습니다.',
-  },
-
   weather: {
     loading: '날씨 정보를 불러오는 중…',
     unavailable: '날씨 정보를 불러올 수 없습니다.',
@@ -793,24 +691,10 @@ const ko = {
   },
 
   reminder: {
-    title: '리마인더',
-    add: '리마인더 추가',
-    none: '없음',
+    title: '알림',
     minutes_before: '{{count}}분 전',
     hours_before: '{{count}}시간 전',
     days_before: '{{count}}일 전',
-    custom: '직접 입력',
-    unit_minutes: '분',
-    unit_hours: '시간',
-    kakao_web_notice: '카카오 로그인은 앱에서 이용 가능합니다',
-  },
-
-  // Sprint 15 TASK-1504 — 공유 이벤트 AI 번역 관련 문자열
-  translation: {
-    badge_translated: '번역됨',
-    show_original: '원문 보기',
-    show_translated: '번역 보기',
-    pro_only: 'Pro 전용 기능입니다.',
   },
 
   // Sprint 15 TASK-1510 — PIN 잠금 관련 문자열

@@ -1,12 +1,5 @@
-/**
- * Unit tests for lib/relativeDate (v1.3 — relative-date events).
- *
- * Covers the pure date math used by the relative-date scheduling feature:
- * adding a day offset, computing the calendar-day D-day from "today", and
- * formatting the D-day badge token. All math is local-time / calendar-day
- * based, so a fixed `now` is injected to keep results deterministic.
- */
-import { addDays, dDayFromToday, formatDDay, dDayBadge } from '@/lib/relativeDate';
+/** lib/relativeDate — 며칠 더하기 · 오늘부터 며칠(기기 시간대의 날짜로). 고정한 `now` 를 넣어 결과를 못 박는다. */
+import { addDays, dDayFromToday } from '@/lib/relativeDate';
 
 describe('relativeDate', () => {
   describe('addDays', () => {
@@ -47,25 +40,6 @@ describe('relativeDate', () => {
 
     it('returns negative days for a past target', () => {
       expect(dDayFromToday(new Date(2026, 5, 11), now)).toBe(-2);
-    });
-  });
-
-  describe('formatDDay', () => {
-    it('formats today as D-DAY', () => {
-      expect(formatDDay(0)).toBe('D-DAY');
-    });
-    it('formats future as D-N', () => {
-      expect(formatDDay(3)).toBe('D-3');
-    });
-    it('formats past as D+N', () => {
-      expect(formatDDay(-2)).toBe('D+2');
-    });
-  });
-
-  describe('dDayBadge', () => {
-    it('composes dDayFromToday + formatDDay', () => {
-      const now = new Date(2026, 5, 13);
-      expect(dDayBadge(new Date(2026, 5, 16), now)).toBe('D-3');
     });
   });
 });

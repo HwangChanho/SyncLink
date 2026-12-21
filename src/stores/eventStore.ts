@@ -17,7 +17,7 @@
 import { create } from 'zustand';
 import type { EventSummary, DateRange } from '@/types';
 import { getEventsInRange, getEventById } from '@/services/eventService';
-import { expandRecurrence } from '@/lib/recurrence';
+import { expandRecurrence, splitOccurrenceId } from '@/lib/recurrence';
 import { subscribeToEvents as realtimeSubscribeToEvents } from '@/services/eventRealtimeService';
 import { useAuthStore } from '@/stores/authStore';
 import { buildGuestDemoEventsByDate } from '@/lib/guestDemoData';
@@ -264,7 +264,8 @@ export const useEventStore = create<EventState>((set, _get) => ({
       const updated = Object.fromEntries(
         Object.entries(state.eventsByDate).map(([date, events]) => [
           date,
-          events.filter((e) => e.id !== eventId),
+          // 반복 일정은 회차마다 id 뒤에 날짜가 붙어 있다 — 일정 id 로 비교해 모든 회차를 뺀다
+          events.filter((e) => splitOccurrenceId(e.id).eventId !== eventId),
         ]),
       );
       return { eventsByDate: updated };

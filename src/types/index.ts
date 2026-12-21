@@ -30,7 +30,6 @@ export type {
   Event, EventSummary, CreateEventInput, UpdateEventInput,
   RepeatType, BuiltinCategory, FreeTimeSlot,
   DateRange,
-  EventReaction, EventComment, ReactionEmoji, ReactionSummary,
 } from './event';
 
 // Space domain types
@@ -47,11 +46,6 @@ export type {
   TodoPriority, ContentType, TodoFilter, NoteFilter,
   Note, CreateNoteInput, UpdateNoteInput,
 } from './todo';
-
-// Category domain types
-export type {
-  Category, CreateCategoryInput, UpdateCategoryInput,
-} from './category';
 
 // AI types
 export type {

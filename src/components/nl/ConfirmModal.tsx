@@ -11,8 +11,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
-import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
+import { CrayonChip } from '@/components/couple/CrayonChip';
 import { CrayonSheet } from '@/components/couple/CrayonSheet';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { formatEventWhen } from '@/lib/eventWhen';
@@ -77,14 +77,13 @@ export function ConfirmModal({ visible, result, onConfirm, onEdit, onDismiss }: 
 
       {repeats && (
         <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t('nl.until')}>
-          {UNTIL_MONTHS.map((m, i) => (
-            <Pressable key={String(m)} onPress={() => setMonths(m)} accessibilityRole="radio" accessibilityState={{ selected: months === m }}>
-              <CrayonBox seed={111 + i} radius={20} strokeWidth={1.8} roughness={0.6} fill={months === m ? CRAYON.butter : CRAYON.card} style={styles.chip}>
-                <Text style={styles.chipText}>
-                  {m === null ? t('nl.until_forever') : m === 12 ? t('nl.until_year') : t('nl.until_months', { count: m })}
-                </Text>
-              </CrayonBox>
-            </Pressable>
+          {UNTIL_MONTHS.map((m) => (
+            <CrayonChip
+              key={String(m)}
+              label={m === null ? t('nl.until_forever') : m === 12 ? t('nl.until_year') : t('nl.until_months', { count: m })}
+              on={months === m}
+              onPress={() => setMonths(m)}
+            />
           ))}
         </View>
       )}
@@ -120,8 +119,6 @@ const styles = StyleSheet.create({
   lineText: { flex: 1, fontSize: 16, lineHeight: 22, color: CRAYON.ink },
   unsure: { color: CRAYON.coral, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  chipText: { fontSize: 14, color: CRAYON.ink },
   links: { flexDirection: 'row', justifyContent: 'center', gap: 24 },
   link: { minHeight: 44, minWidth: 60, alignItems: 'center', justifyContent: 'center' },
   linkText: { fontSize: 15, color: CRAYON.inkSub },

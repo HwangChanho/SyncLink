@@ -16,7 +16,21 @@
  * 안전 한도: 한 event 당 최대 366 occurrence (큰 range 에서 무한 loop 방어).
  */
 
+import { formatLocalDate } from '@/lib/coupleDays';
 import type { EventSummary } from '@/types';
+
+/** 회차 id 의 «일정 id» 와 «날짜» 사이 — `<uuid>::2026-12-26` */
+const OCCURRENCE_MARK = '::';
+
+/**
+ * 회차 id 를 일정 id 와 그 회차의 날짜로 나눈다. DB 를 부르기 전에 반드시 거친다(회차 id 는 uuid 가 아니다).
+ * @param id - 캘린더에서 온 id(반복이 아니면 일정 id 그대로)
+ * @returns eventId = DB 의 일정 id · date = 회차 시작 날짜('YYYY-MM-DD', 기기 시간대) 또는 null
+ */
+export function splitOccurrenceId(id: string): { eventId: string; date: string | null } {
+  const [eventId = id, date] = id.split(OCCURRENCE_MARK);
+  return { eventId, date: date ?? null };
+}
 
 interface ExpandableEvent extends EventSummary {
   /** repeat_type 컬럼 (eventService.toEventSummary 가 매핑). */
@@ -65,7 +79,7 @@ export function expandRecurrence(
       // dedup 시 같은 occurrence 로 합쳐버려서 잘못된 동작 우려가 있어 가짜
       // suffix 부여 — react key / store 의 upsertEvent 와는 별개로 캘린더
       // grid 에서만 노출되는 ephemeral expansion 값이라 안전.
-      id: `${event.id}::${occStart.toISOString().slice(0, 10)}`,
+      id: `${event.id}${OCCURRENCE_MARK}${formatLocalDate(occStart)}`,
       startAt: occStart,
       endAt: occEnd,
     });

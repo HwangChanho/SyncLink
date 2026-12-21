@@ -12,13 +12,18 @@
  * DB table: `event_reminders` (migration 009_event_reminders.sql)
  */
 
+import { Platform } from 'react-native';
+import * as ExpoNotifications from 'expo-notifications';
 import { supabase } from '@/lib/supabase';
 import { logError } from '@/lib/errorLogger';
+import { t } from '@/lib/i18n';
+import { expandRecurrence, splitOccurrenceId } from '@/lib/recurrence';
 import {
   scheduleEventReminder,
   cancelNotification,
 } from '@/services/notificationService';
 import type { TFunction } from 'i18next';
+import type { Event, EventSummary } from '@/types';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -178,7 +183,7 @@ export async function addReminder(
       const notifId = await scheduleEventReminder(
         eventId,
         eventTitle,
-        presetLabelRaw(minutesBefore),
+        presetLabel(minutesBefore, t),
         triggerAt,
       );
 
@@ -290,17 +295,122 @@ export async function updateReminders(
   }
 }
 
-// ─── Internal helpers ─────────────────────────────────────────────────────────
+// ─── 기기 알림 맞추기(2.0) ────────────────────────────────────────────────────
+
+/** 이만큼 앞의 알림까지만 미리 걸어 둔다(앱을 다시 열 때마다 이어서 건다) */
+const SYNC_DAYS = 30;
+/** iOS 는 앱마다 예약 알림을 64개까지만 받는다 — 가까운 것부터 */
+const MAX_SCHEDULED = 60;
+
+/** 하루 종일 일정의 알림 기준 — 그날 아침 9시. 0시로 세면 «10분 전»이 전날 밤 11시 50분에 울린다 */
+const ALL_DAY_HOUR = 9;
+
+/** 알림을 세는 기준 시각: 시각이 있으면 시작, 하루 종일이면 그날 아침 9시 */
+function reminderBase(startAt: Date, allDay: boolean): Date {
+  if (!allDay) return startAt;
+  const base = new Date(startAt);
+  base.setHours(ALL_DAY_HOUR, 0, 0, 0);
+  return base;
+}
+
+/** 알림 행 + 그 일정에서 필요한 것 */
+export interface ReminderWithEvent {
+  minutes_before: number;
+  events: {
+    id: string;
+    title: string;
+    start_at: string;
+    end_at: string;
+    all_day: boolean;
+    repeat_type: string | null;
+    repeat_weekdays: number[] | null;
+    repeat_until: string | null;
+  } | null;
+}
+
+/** 울려야 할 알림 하나 */
+export interface ReminderAlarm {
+  eventId: string;
+  title: string;
+  minutesBefore: number;
+  /** 울릴 때(ms) */
+  at: number;
+}
 
 /**
- * Build a plain-text reminder body string without i18n (used inside
- * addReminder which runs outside a React component context).
- *
- * @param minutes - Offset in minutes
- * @returns English fallback label, e.g. "5 min before", "1 hr before"
+ * 앞으로 울려야 할 알림을 가까운 순으로 늘어놓는다. 반복 일정은 회차마다 하나씩.
+ * @param rows - 내 알림 행(일정 포함)
+ * @param now  - 지금
  */
-function presetLabelRaw(minutes: number): string {
-  if (minutes < 60) return `${minutes}분 전 알림`;
-  if (minutes < 1440) return `${minutes / 60}시간 전 알림`;
-  return `${minutes / 1440}일 전 알림`;
+export function upcomingAlarms(rows: ReminderWithEvent[], now: Date): ReminderAlarm[] {
+  const until = new Date(now.getTime() + SYNC_DAYS * 24 * 60 * 60 * 1000);
+  const alarms: ReminderAlarm[] = [];
+  for (const { minutes_before: minutesBefore, events: e } of rows) {
+    if (!e) continue;
+    const summary: EventSummary = {
+      id: e.id, title: e.title, startAt: new Date(e.start_at), endAt: new Date(e.end_at),
+      allDay: e.all_day, color: '', isOwn: true,
+      repeatType: e.repeat_type, repeatWeekdays: e.repeat_weekdays,
+      repeatUntil: e.repeat_until ? new Date(e.repeat_until) : null,
+    };
+    // 하루 전 알림은 30일 뒤 회차보다 먼저 울린다 — 찾는 범위를 그만큼 넓힌다
+    const rangeEnd = new Date(until.getTime() + minutesBefore * 60_000);
+    for (const occurrence of expandRecurrence(summary, now, rangeEnd)) {
+      const at = reminderBase(occurrence.startAt, e.all_day).getTime() - minutesBefore * 60_000;
+      if (at <= now.getTime() || at > until.getTime()) continue;
+      alarms.push({ eventId: splitOccurrenceId(occurrence.id).eventId, title: e.title, minutesBefore, at });
+    }
+  }
+  return alarms.sort((a, b) => a.at - b.at).slice(0, MAX_SCHEDULED);
+}
+
+/**
+ * 기기에 걸린 일정 알림을 서버의 지금 일정과 맞춘다 — 틀린 것은 빼고 빠진 것은 건다.
+ *
+ * 왜: 상대도 일정을 옮기고 지울 수 있다(088). 알림은 기기마다 걸려 있어, 맞추지 않으면 옛 시각에 울리거나
+ *     지운 일정이 울린다. 반복 일정도 첫 회만 걸리던 것을 여기서 다음 회차까지 건다.
+ * 언제: 앱을 켤 때 · 앱으로 돌아올 때 · 일정을 저장한 뒤. 웹은 기기 알림이 없어 아무것도 하지 않는다.
+ */
+export async function syncReminderSchedule(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 조인 결과 타입은 아래에서 좁힌다
+  const { data, error } = await (supabase as any)
+    .from('event_reminders')
+    .select('minutes_before, events(id, title, start_at, end_at, all_day, repeat_type, repeat_weekdays, repeat_until)') as
+      { data: ReminderWithEvent[] | null; error: Error | null };
+  if (error) throw error;
+
+  /** 같은 일정·같은 때·같은 제목이면 이미 맞게 걸린 것 */
+  const keyOf = (eventId: unknown, at: unknown, title: unknown) => `${String(eventId)}|${String(at)}|${String(title)}`;
+  const missing = new Map(upcomingAlarms(data ?? [], new Date()).map((a) => [keyOf(a.eventId, a.at, a.title), a]));
+
+  const scheduled = await ExpoNotifications.getAllScheduledNotificationsAsync();
+  for (const { identifier, content } of scheduled) {
+    if (content.data?.['type'] !== 'event_reminder') continue;
+    // 목록에 있으면 남기고(두 번 걸린 것은 하나만), 없으면 뺀다
+    if (!missing.delete(keyOf(content.data['eventId'], content.data['at'], content.title))) {
+      await cancelNotification(identifier);
+    }
+  }
+  for (const a of missing.values()) {
+    await scheduleEventReminder(a.eventId, a.title, presetLabel(a.minutesBefore, t), new Date(a.at));
+  }
+}
+
+/**
+ * 일정 화면의 저장 — 내 알림을 고른 대로 바꾸고 기기 예약까지 맞춘다.
+ * 실패해도 던지지 않는다: 일정은 이미 저장됐는데 «저장 실패»로 보이면 같은 일정을 또 만들게 된다(기록만).
+ * @param event   - 방금 저장한 일정(반복이면 첫 회)
+ * @param minutes - 몇 분 전에 알릴지(비면 알림 없음)
+ */
+export async function saveEventReminders(
+  event: Pick<Event, 'id' | 'title' | 'startAt' | 'allDay'>,
+  minutes: number[],
+): Promise<void> {
+  try {
+    await updateReminders(event.id, minutes, event.title, reminderBase(event.startAt, event.allDay));
+    await syncReminderSchedule();
+  } catch (error) {
+    void logError({ context: 'reminder.save', error, details: { eventId: event.id } });
+  }
 }

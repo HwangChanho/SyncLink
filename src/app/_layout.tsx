@@ -45,6 +45,7 @@ import { useWebPush } from '@/hooks/useWebPush';
 import { useWidgetSync } from '@/hooks/useWidgetSync';
 // 2.0: 서버 알림(콕 찌르기) 언어 = 앱 언어
 import { usePushLocaleSync } from '@/hooks/usePushLocaleSync';
+import { useReminderSync } from '@/hooks/useReminderSync';
 import { PinPad } from '@/components/common/PinPad';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { OtaAutoUpdater } from '@/components/common/OtaAutoUpdater';
@@ -449,8 +450,10 @@ export default function RootLayout() {
 
   // 2.0: 로그인한 동안 앱 언어를 서버에 맞춰 둔다(콕 찌르기 알림을 받는 사람 언어로).
   usePushLocaleSync();
+  // 기기 알림을 서버 일정과 맞춘다(상대가 옮기거나 지운 일정)
+  useReminderSync();
 
-  // Midnight rollover for daily / monthly quotas. canUseAI() already
+  // Midnight rollover for the daily quota. canUseAI() already
   // resets when the date changes, but the UI counter (e.g. "AI 5/5") is
   // only refreshed on next render. Touching the store with the latest
   // ymd at midnight forces a re-render and zeroes out the visible
@@ -462,13 +465,7 @@ export default function RootLayout() {
       // 빠른 키가 만들어져 다른 날 데이터가 합쳐질 수 있음.
       const __now = new Date();
       const ymd = `${__now.getFullYear()}-${String(__now.getMonth() + 1).padStart(2, '0')}-${String(__now.getDate()).padStart(2, '0')}`;
-      const month = ymd.slice(0, 7);
-      const patch: Partial<typeof s> = {};
-      if (s.lastResetDate !== ymd)
-        Object.assign(patch, { aiUsageToday: 0, lastResetDate: ymd });
-      if (s.lastReviewResetMonth !== month)
-        Object.assign(patch, { weeklyReviewUsedThisMonth: 0, lastReviewResetMonth: month });
-      if (Object.keys(patch).length > 0) useSubscriptionStore.setState(patch);
+      if (s.lastResetDate !== ymd) useSubscriptionStore.setState({ aiUsageToday: 0, lastResetDate: ymd });
     };
     // Check every minute — much cheaper than computing the precise
     // ms-until-midnight handle, and survives device clock changes.
@@ -858,7 +855,6 @@ export default function RootLayout() {
           <Stack.Screen name="couple/accept/[code]" />
           <Stack.Screen name="event/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="event/create" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="event/edit/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="space/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="space/create" options={{ presentation: 'modal' }} />
           <Stack.Screen name="space/join" options={{ presentation: 'modal' }} />

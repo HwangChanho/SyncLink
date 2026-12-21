@@ -40,8 +40,11 @@ jest.mock('@/lib/supabase', () => ({
 
 import { Platform } from 'react-native';
 import * as ExpoNotifications from 'expo-notifications';
+import { t } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
-import { addReminder, updateReminders } from '@/services/reminderService';
+import {
+  addReminder, presetLabel, syncReminderSchedule, upcomingAlarms, updateReminders, type ReminderWithEvent,
+} from '@/services/reminderService';
 
 // ─── 고정 시각 ────────────────────────────────────────────────────────────────
 
@@ -130,7 +133,7 @@ describe('reminderService — 트리거 시각 계산', () => {
       expect((arg.trigger.date as Date).getHours()).toBe(9);
       expect(arg.trigger.type).toBe('date');
       expect(arg.content.title).toBe('전역일');
-      expect(arg.content.data).toEqual({ eventId: 'dday-001', type: 'event_reminder' });
+      expect(arg.content.data).toEqual({ eventId: 'dday-001', type: 'event_reminder', at: arg.trigger.date.getTime() });
     });
 
     it('3일 전·일주일 전도 같은 규칙으로 09시에 잡힌다', async () => {
@@ -164,7 +167,7 @@ describe('reminderService — 트리거 시각 계산', () => {
       );
       // 본문도 저장값 기준으로 만들어진다
       const arg = (ExpoNotifications.scheduleNotificationAsync as jest.Mock).mock.calls[0][0];
-      expect(arg.content.body).toBe('1일 전 알림');
+      expect(arg.content.body).toBe(presetLabel(1440, t));   // 앱 언어로
     });
 
     it('트리거가 이미 지났으면 스케줄하지 않는다 (행은 남고 notif_id 는 null)', async () => {
@@ -242,6 +245,103 @@ describe('reminderService — 트리거 시각 계산', () => {
       expect(chain.delete).toHaveBeenCalled();
       expect(chain.insert).not.toHaveBeenCalled();
       expect(ExpoNotifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+    });
+  });
+
+  // ─── 기기 알림 맞추기(2.0) ─────────────────────────────────────────────────
+
+  /** 알림 행 하나 — 기본은 2026-09-12(토) 19:00 한 번, 10분 전 */
+  const row = (event: Partial<NonNullable<ReminderWithEvent['events']>> = {}, minutes = 10): ReminderWithEvent => ({
+    minutes_before: minutes,
+    events: {
+      id: 'evt-1', title: '저녁', all_day: false, repeat_type: 'none', repeat_weekdays: null, repeat_until: null,
+      start_at: new Date(2026, 8, 12, 19, 0).toISOString(),
+      end_at: new Date(2026, 8, 12, 20, 0).toISOString(),
+      ...event,
+    },
+  });
+  const times = (rows: ReminderWithEvent[], now = NOW) => upcomingAlarms(rows, now).map((a) => new Date(a.at));
+
+  describe('upcomingAlarms', () => {
+    it('시작에서 고른 분만큼 앞에 울린다', () => {
+      expect(times([row()])).toEqual([new Date(2026, 8, 12, 18, 50)]);
+    });
+
+    it('지난 알림과 30일 뒤 알림은 뺀다', () => {
+      const at = (d: Date) => ({ start_at: d.toISOString(), end_at: d.toISOString() });
+      expect(times([row(at(new Date(2026, 8, 10, 14, 35)))])).toEqual([]);   // 5분 뒤 시작 — 10분 전은 지났다
+      expect(times([row(at(new Date(2026, 9, 20, 9, 0)))])).toEqual([]);
+    });
+
+    it('하루 종일은 그날 아침 9시를 기준으로 — 당일 아침에도 아직 울릴 수 있다', () => {
+      const today = row({
+        all_day: true,
+        start_at: new Date(2026, 8, 10).toISOString(), end_at: new Date(2026, 8, 10, 23, 59, 59).toISOString(),
+      });
+      expect(times([today], new Date(2026, 8, 10, 8, 0))).toEqual([new Date(2026, 8, 10, 8, 50)]);
+    });
+
+    it('반복은 회차마다 — 고른 요일만, 일정 id 는 하나', () => {
+      const weekend = row({ repeat_type: 'custom_weekly', repeat_weekdays: [0, 6] });
+      const alarms = upcomingAlarms([weekend], NOW);
+      expect(alarms.slice(0, 3).map((a) => new Date(a.at))).toEqual([
+        new Date(2026, 8, 12, 18, 50), new Date(2026, 8, 13, 18, 50), new Date(2026, 8, 19, 18, 50),
+      ]);
+      expect(new Set(alarms.map((a) => a.eventId))).toEqual(new Set(['evt-1']));
+    });
+
+    it('60개를 넘지 않고 가까운 것부터 남긴다', () => {
+      const daily = [5, 10, 30].map((m) => row({ repeat_type: 'daily' }, m));
+      const found = times(daily);
+      expect(found).toHaveLength(60);
+      expect(found[0]).toEqual(new Date(2026, 8, 12, 18, 30));
+    });
+  });
+
+  describe('syncReminderSchedule', () => {
+    /** 기기에 걸려 있는 일정 알림 하나 */
+    const scheduled = (identifier: string, at: Date, title = '저녁', eventId = 'evt-1') => ({
+      identifier, content: { title, data: { type: 'event_reminder', eventId, at: at.getTime() } },
+    });
+    const onDevice = (list: unknown[]) =>
+      (ExpoNotifications.getAllScheduledNotificationsAsync as jest.Mock).mockResolvedValue(list);
+    const right = new Date(2026, 8, 12, 18, 50);
+
+    beforeEach(() => {
+      (supabase.from as jest.Mock).mockReturnValue(makeChain(undefined, { data: [row()], error: null }));
+    });
+
+    it('이미 맞게 걸려 있으면 아무것도 하지 않는다', async () => {
+      onDevice([scheduled('a', right)]);
+      await syncReminderSchedule();
+      expect(ExpoNotifications.cancelScheduledNotificationAsync).not.toHaveBeenCalled();
+      expect(ExpoNotifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+    });
+
+    it('상대가 시각을 옮겼으면 옛 알림을 빼고 새로 건다', async () => {
+      onDevice([scheduled('old', new Date(2026, 8, 12, 17, 50))]);
+      await syncReminderSchedule();
+      expect(ExpoNotifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith('old');
+      const arg = (ExpoNotifications.scheduleNotificationAsync as jest.Mock).mock.calls[0][0];
+      expect(arg.trigger.date).toEqual(right);
+    });
+
+    it('지워진 일정의 알림과 두 번 걸린 알림은 뺀다 — 일정이 아닌 알림은 그대로', async () => {
+      onDevice([
+        scheduled('keep', right), scheduled('twice', right), scheduled('gone', right, '저녁', 'deleted'),
+        { identifier: 'other', content: { title: '다른 것', data: { type: 'todo' } } },
+      ]);
+      await syncReminderSchedule();
+      expect((ExpoNotifications.cancelScheduledNotificationAsync as jest.Mock).mock.calls.map((c) => c[0]))
+        .toEqual(['twice', 'gone']);
+      expect(ExpoNotifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+    });
+
+    it('서버를 못 읽으면 걸린 알림을 건드리지 않는다', async () => {
+      (supabase.from as jest.Mock).mockReturnValue(makeChain(undefined, { data: null, error: new Error('offline') }));
+      onDevice([scheduled('a', right)]);
+      await expect(syncReminderSchedule()).rejects.toThrow('offline');
+      expect(ExpoNotifications.cancelScheduledNotificationAsync).not.toHaveBeenCalled();
     });
   });
 });

@@ -15,6 +15,7 @@
  */
 import React, { forwardRef } from 'react';
 import {
+  Platform,
   StyleSheet,
   // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- 이 파일만 RN 원본을 감싼다
   Text as RNText,
@@ -24,6 +25,7 @@ import {
   type TextProps,
   type TextStyle,
 } from 'react-native';
+import { CRAYON } from '@/constants/coupleTheme';
 import { resolveBrandFont } from '@/constants/fonts';
 import { useBrandFontsReady } from '@/lib/brandFontsReady';
 
@@ -49,13 +51,19 @@ export const Text = forwardRef<RNText, TextProps>(function AppText({ style, ...r
   return <RNText ref={ref} {...rest} style={withBrandFont(style, ready)} />;
 });
 
+/** 웹에서 입력칸을 고르면 브라우저 기본 파란 테두리가 뜬다 → 코랄(테두리는 남겨 키보드로 옮겨 다닐 때 보이게) */
+const WEB_FOCUS = Platform.OS === 'web' ? { outlineColor: CRAYON.coral } : null;
+
+/** 이미 크레용 상자 안에 있는 입력칸용 — 웹 포커스 테두리를 아예 끈다(상자 선과 겹쳐 두 겹이 된다) */
+export const NO_WEB_OUTLINE = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
+
 /** 브랜드 글꼴이 적용되는 TextInput. props 는 RN TextInput 과 같다. */
 export const TextInput = forwardRef<RNTextInput, TextInputProps>(function AppTextInput(
   { style, ...rest },
   ref,
 ) {
   const ready = useBrandFontsReady();
-  return <RNTextInput ref={ref} {...rest} style={withBrandFont(style, ready)} />;
+  return <RNTextInput ref={ref} {...rest} style={[WEB_FOCUS, withBrandFont(style, ready)]} />;
 });
 
 /**

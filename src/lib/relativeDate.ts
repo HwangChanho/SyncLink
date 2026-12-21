@@ -1,14 +1,6 @@
 /**
- * relativeDate — helpers for "relative-date events" (v1.3).
- *
- * A relative-date event is created from a base date (e.g. an issue date or an
- * order date) plus an N-day offset; its target date is stored as the event's
- * `start_at`. The D-day value (how many calendar days from *today* until the
- * target) is NOT stored — it changes every day — so it is computed lazily
- * here, mirroring the Anniversary `daysFromToday` pattern.
- *
- * All math is done in the device's local timezone, consistent with the rest of
- * the app (no external date library; native Date only).
+ * 날짜 셈 — 며칠 더하기 · 오늘부터 며칠. 시각은 버리고 기기 시간대의 날짜로만 센다.
+ * (예전 «상대일 일정»이 쓰던 파일 — 지금은 기념일·함께한 날이 쓴다)
  */
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,7 +14,6 @@ function atLocalMidnight(d: Date): Date {
 
 /**
  * Add `days` calendar days to `base`, returning a new local-midnight Date.
- * Used to compute a relative event's target date from (baseDate + offsetDays).
  */
 export function addDays(base: Date, days: number): Date {
   const x = atLocalMidnight(base);
@@ -42,21 +33,4 @@ export function dDayFromToday(target: Date, now: Date = new Date()): number {
   const a = atLocalMidnight(now).getTime();
   const b = atLocalMidnight(target).getTime();
   return Math.round((b - a) / ONE_DAY_MS);
-}
-
-/**
- * Format a D-day number as a badge token:
- *   0 → "D-DAY", 3 → "D-3", -2 → "D+2".
- * The token is language-neutral (widely recognised in KR); surrounding labels
- * (e.g. the offset label like "도착예상") come from i18n / user input.
- */
-export function formatDDay(dday: number): string {
-  if (dday === 0) return 'D-DAY';
-  if (dday > 0) return `D-${dday}`;
-  return `D+${Math.abs(dday)}`;
-}
-
-/** Convenience: compute and format the D-day badge for a target date. */
-export function dDayBadge(target: Date, now: Date = new Date()): string {
-  return formatDDay(dDayFromToday(target, now));
 }

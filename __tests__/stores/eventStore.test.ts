@@ -291,6 +291,16 @@ describe('eventStore', () => {
       expect(useEventStore.getState().eventsByDate['2026-01-16']).toHaveLength(0);
     });
 
+    it('반복 일정은 일정 id 하나로 모든 회차를 뺀다', () => {
+      useEventStore.getState().setEventsForDate('2026-01-15', [{ ...mockEvent1, id: 'evt-001::2026-01-15' }]);
+      useEventStore.getState().setEventsForDate('2026-01-22', [{ ...mockEvent1, id: 'evt-001::2026-01-22' }, mockEvent2]);
+
+      useEventStore.getState().removeEvent('evt-001');
+
+      expect(useEventStore.getState().eventsByDate['2026-01-15']).toHaveLength(0);
+      expect(useEventStore.getState().eventsByDate['2026-01-22']!.map((e) => e.id)).toEqual(['evt-002']);
+    });
+
     it('존재하지 않는 id 제거 시도 → 상태 변화 없음', () => {
       useEventStore.getState().setEventsForDate('2026-01-15', [mockEvent1]);
 

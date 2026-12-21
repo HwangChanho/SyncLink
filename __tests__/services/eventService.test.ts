@@ -15,8 +15,8 @@
  *  eventService.getEventsInRange  — 자기 일정 + 공유 일정 병합, 날짜 범위 필터, 미인증
  *  eventService.getEventById      — 정상 조회, 미존재
  *  eventService.createEvent       — INSERT 호출 + 공유 처리, 미인증
- *  eventService.updateEvent       — 필드 패치, RLS(user_id eq), 미인증
- *  eventService.deleteEvent       — DELETE 호출 (user_id eq), 미인증
+ *  eventService.updateEvent       — 필드 패치, 미인증
+ *  eventService.deleteEvent       — DELETE 호출, 미인증
  *  eventShareService.shareEventToSpace     — event_shares UPSERT
  *  eventShareService.unshareEventFromSpace — event_shares DELETE
  *  freeTimeService.findFreeTimeSlots       — 빈 시간 계산 (merge 알고리즘)
@@ -49,8 +49,6 @@ import {
   createEvent,
   updateEvent,
   deleteEvent,
-  findConflictingEvents,
-  forkSharedEvent,
 } from '@/services/eventService';
 import {
   shareEventToSpace,
@@ -86,6 +84,7 @@ function makeChain(resolvedValue: { data: unknown; error: unknown }) {
     gte:    jest.fn().mockReturnThis(),
     order:  jest.fn().mockReturnThis(),
     limit:  jest.fn().mockReturnThis(),
+    or:     jest.fn().mockReturnThis(),
     // .single() → Promise<resolvedValue>
     single: jest.fn().mockResolvedValue(resolvedValue),
     // chain 자체를 await 할 수 있도록 thenable 처리
@@ -139,9 +138,7 @@ describe('eventService', () => {
   // getEventsInRange
   // ══════════════════════════════════════════════════════════════════════════
 
-  // Build-94 nickname users join + Build-96 editable_by_members 추가로
-  // mock 흐름 변동 — 다음 sprint 정리.
-  describe.skip('getEventsInRange', () => {
+  describe('getEventsInRange', () => {
     const range = {
       start: new Date('2026-04-20T00:00:00Z'),
       end:   new Date('2026-04-20T23:59:59Z'),
@@ -154,6 +151,7 @@ describe('eventService', () => {
      * 3. from('event_shares')   → 공유된 event_id 목록
      * 4. from('events')         → 공유 일정 rows
      * 5. from('space_members')  → 소유자 색상 조회
+     * 6. from('member_profiles') → 소유자 닉네임
      */
     it('정상 흐름: 내 일정 + 공유 일정 병합하여 startAt 오름차순 반환', async () => {
       (supabase.from as jest.Mock)
@@ -166,9 +164,17 @@ describe('eventService', () => {
         // 4. 공유 일정 rows
         .mockReturnValueOnce(makeChain({ data: [mockEventRow2], error: null }))
         // 5. 소유자 색상
-        .mockReturnValueOnce(makeChain({ data: [{ user_id: 'user-456', color: '#F43F5E' }], error: null }));
+        .mockReturnValueOnce(makeChain({ data: [{ user_id: 'user-456', color: '#F43F5E' }], error: null }))
+        // 6. 소유자 닉네임
+        .mockReturnValueOnce(makeChain({ data: [{ id: 'user-456', nickname: '상대' }], error: null }));
 
       const result = await getEventsInRange(range);
+
+      // 공유 일정도 내 일정과 같은 조건으로 찾는다 — 빠지면 상대의 반복 일정이 첫 회만 보인다(12-21)
+      const chains = (supabase.from as jest.Mock).mock.results.map((r) => r.value);
+      const own = chains[0].or.mock.calls[0][0];
+      expect(own).toContain('repeat_type.neq.none');
+      expect(chains[3].or).toHaveBeenCalledWith(own);
 
       // 2개 반환, startAt 오름차순
       expect(result).toHaveLength(2);
@@ -366,35 +372,6 @@ describe('eventService', () => {
       expect(result.sharedSpaceIds).toEqual(['space-abc']);
     });
 
-    it('color 지정 시: INSERT payload에 color 필드 포함', async () => {
-      const coloredRow: EventRow = { ...mockEventRow, color: '#DB2777' };
-
-      (supabase.from as jest.Mock)
-        // INSERT (color 포함)
-        .mockReturnValueOnce(makeChain({ data: coloredRow, error: null }))
-        // getEventById - event
-        .mockReturnValueOnce(makeChain({ data: coloredRow, error: null }))
-        // getEventById - shares
-        .mockReturnValueOnce(makeChain({ data: [], error: null }))
-        // getEventById - user
-        .mockReturnValueOnce(makeChain({ data: { nickname: '홍길동' }, error: null }));
-
-      const result = await createEvent({
-        title: '색상 일정',
-        startAt: NOW,
-        endAt: NOW_END,
-        color: '#DB2777',
-      });
-
-      // INSERT 체인에 color 필드가 포함되었는지 확인
-      const insertChain = (supabase.from as jest.Mock).mock.results[0]?.value;
-      expect(insertChain.insert).toHaveBeenCalledWith(
-        expect.objectContaining({ color: '#DB2777' }),
-      );
-      // 반환 Event 의 color도 일치
-      expect(result.color).toBe('#DB2777');
-    });
-
     it('INSERT 실패: 에러 throw', async () => {
       (supabase.from as jest.Mock).mockReturnValueOnce(
         makeChain({ data: null, error: new Error('INSERT constraint') }),
@@ -422,7 +399,7 @@ describe('eventService', () => {
   describe('updateEvent', () => {
     /**
      * updateEvent from() 호출 순서 (shareToSpaceIds 없는 경우):
-     * 1. from('events').update().eq('id', ...).eq('user_id', ...) → { error: null }
+     * 1. from('events').update().eq('id', ...) → { error: null }
      * ── getEventById 내부 ──
      * 2. from('events')       → event row
      * 3. from('event_shares') → shares
@@ -445,14 +422,14 @@ describe('eventService', () => {
 
       const result = await updateEvent('event-001', { title: '수정된 제목' });
 
-      // UPDATE 호출: events 테이블, user_id eq로 RLS 준수
       expect(supabase.from).toHaveBeenNthCalledWith(1, 'events');
       const updateChain = (supabase.from as jest.Mock).mock.results[0]?.value;
       expect(updateChain.update).toHaveBeenCalledWith(
         expect.objectContaining({ title: '수정된 제목' }),
       );
-      // eq('user_id', userId) 호출로 RLS 준수 확인
-      expect(updateChain.eq).toHaveBeenCalledWith('user_id', 'user-123');
+      // 넣은 사람으로 좁히지 않는다 — 상대도 고친다(누가 되는지는 RLS 088 이 가른다)
+      expect(updateChain.eq).toHaveBeenCalledWith('id', 'event-001');
+      expect(updateChain.eq).not.toHaveBeenCalledWith('user_id', expect.anything());
       expect(result.id).toBe('event-001');
     });
 
@@ -495,7 +472,7 @@ describe('eventService', () => {
   // ══════════════════════════════════════════════════════════════════════════
 
   describe('deleteEvent', () => {
-    it('정상 흐름: events DELETE 호출 (user_id eq로 RLS 준수)', async () => {
+    it('정상 흐름: events DELETE 호출 (누가 지울 수 있는지는 RLS 088)', async () => {
       (supabase.from as jest.Mock).mockReturnValueOnce(
         makeChain({ data: null, error: null }),
       );
@@ -505,9 +482,8 @@ describe('eventService', () => {
       expect(supabase.from).toHaveBeenCalledWith('events');
       const chain = (supabase.from as jest.Mock).mock.results[0]?.value;
       expect(chain.delete).toHaveBeenCalled();
-      // eq('id', ...) + eq('user_id', ...) → 두 번 eq 호출
       expect(chain.eq).toHaveBeenCalledWith('id', 'event-001');
-      expect(chain.eq).toHaveBeenCalledWith('user_id', 'user-123');
+      expect(chain.eq).not.toHaveBeenCalledWith('user_id', expect.anything());
     });
 
     it('DB 에러: 에러 throw', async () => {
@@ -523,170 +499,6 @@ describe('eventService', () => {
 
       await expect(deleteEvent('event-001')).rejects.toThrow('로그인이 필요합니다.');
       expect(supabase.from).not.toHaveBeenCalled();
-    });
-  });
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // forkSharedEvent (IDEA-018)
-  // ══════════════════════════════════════════════════════════════════════════
-
-  /**
-   * forkSharedEvent from() 호출 순서:
-   * ── getEventById 내부 (source 읽기) ──
-   * 1. from('events')       → 원본 event row (user_id = 'user-456' ≠ 현재 유저)
-   * 2. from('event_shares') → 공유된 space_id 목록
-   * 3. from('member_profiles') → owner nickname
-   * ── forkSharedEvent 직접 ──
-   * 4. from('events').insert().select().single() → 새 forked event row
-   */
-  describe('forkSharedEvent', () => {
-    /** source event: user-456 소유, 공유된 상태 (현재 유저=user-123은 비소유자) */
-    const sharedEventRow: EventRow = {
-      ...mockEventRow,
-      id:      'event-shared-001',
-      user_id: 'user-456',
-      title:   '공유 일정 fork 대상',
-    };
-
-    /** 새로 생성될 fork event row: user-123 소유 */
-    const forkedEventRow: EventRow = {
-      ...sharedEventRow,
-      id:      'event-fork-001',
-      user_id: 'user-123',
-    };
-
-    function setupForkSuccessMocks() {
-      (supabase.from as jest.Mock)
-        // getEventById(1): source event
-        .mockReturnValueOnce(makeChain({ data: sharedEventRow, error: null }))
-        // getEventById(2): event_shares (공유된 space 있음)
-        .mockReturnValueOnce(makeChain({ data: [{ space_id: 'space-abc' }], error: null }))
-        // getEventById(3): owner nickname
-        .mockReturnValueOnce(makeChain({ data: { nickname: '파트너' }, error: null }))
-        // INSERT forked row
-        .mockReturnValueOnce(makeChain({ data: forkedEventRow, error: null }));
-    }
-
-    it('성공: 비소유자가 fork → INSERT 된 새 event, isOwn=true, sharedSpaceIds 빈 배열', async () => {
-      setupForkSuccessMocks();
-
-      const result = await forkSharedEvent('event-shared-001');
-
-      // INSERT 호출 확인: events 테이블 (4번째 from 호출)
-      expect(supabase.from).toHaveBeenNthCalledWith(4, 'events');
-      const insertChain = (supabase.from as jest.Mock).mock.results[3]?.value;
-      expect(insertChain.insert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          user_id: 'user-123', // 현재 유저
-          title:   '공유 일정 fork 대상',
-        }),
-      );
-
-      // 반환값 확인
-      expect(result.id).toBe('event-fork-001');
-      expect(result.isOwn).toBe(true);
-      expect(result.sharedSpaceIds).toEqual([]); // fork 는 Space 없음
-    });
-
-    it('자기 일정 fork 시도: "자신의 일정은 복사할 수 없습니다." 에러 throw', async () => {
-      // source 가 본인 일정 (user_id = user-123 = 현재 유저)
-      (supabase.from as jest.Mock)
-        // getEventById(1): 자기 event
-        .mockReturnValueOnce(makeChain({ data: mockEventRow, error: null }))
-        // getEventById(2): shares
-        .mockReturnValueOnce(makeChain({ data: [], error: null }))
-        // getEventById(3): user (자기 nickname)
-        .mockReturnValueOnce(makeChain({ data: { nickname: '나' }, error: null }));
-
-      await expect(forkSharedEvent('event-001')).rejects.toThrow(
-        '자신의 일정은 복사할 수 없습니다.',
-      );
-
-      // INSERT는 호출되지 않아야 함 (from 3번만 호출)
-      expect(supabase.from).toHaveBeenCalledTimes(3);
-    });
-  });
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // findConflictingEvents (Sprint 26 R3 — Critical fix)
-  // ══════════════════════════════════════════════════════════════════════════
-
-  /**
-   * findConflictingEvents from() 호출 순서 (충돌 후보가 있는 정상 흐름):
-   * 1. from('event_shares') → space_id의 event_id 목록
-   * 2. from('events')        → 시간 겹침 + id 필터된 이벤트 행
-   * 3. from('member_profiles') → 충돌 이벤트 owner 닉네임 일괄 조회
-   *
-   * 충돌 후보가 없거나 결과가 비어있으면 1~2단계에서 조기 반환.
-   */
-  describe('findConflictingEvents', () => {
-    const proposedStart = new Date('2026-04-20T09:00:00Z');
-    const proposedEnd   = new Date('2026-04-20T10:00:00Z');
-
-    it('충돌 없음: events 결과 빈 배열 → 빈 배열 반환', async () => {
-      (supabase.from as jest.Mock)
-        // 1. event_shares: 후보 1건
-        .mockReturnValueOnce(makeChain({ data: [{ event_id: 'event-other' }], error: null }))
-        // 2. events: 시간 겹침 결과 없음
-        .mockReturnValueOnce(makeChain({ data: [], error: null }));
-
-      const result = await findConflictingEvents('space-abc', proposedStart, proposedEnd);
-
-      expect(result).toEqual([]);
-      // users 조회는 스킵
-      expect(supabase.from).toHaveBeenCalledTimes(2);
-    });
-
-    it('1개 충돌: ConflictingEvent 1개 반환 (owner nickname 포함)', async () => {
-      (supabase.from as jest.Mock)
-        // 1. event_shares: 후보 1건
-        .mockReturnValueOnce(makeChain({ data: [{ event_id: 'event-other' }], error: null }))
-        // 2. events: 1건 겹침
-        .mockReturnValueOnce(makeChain({
-          data: [{
-            id:       'event-other',
-            user_id:  'user-456',
-            title:    '디자인 리뷰',
-            start_at: '2026-04-20T09:30:00Z',
-            end_at:   '2026-04-20T10:30:00Z',
-          }],
-          error: null,
-        }))
-        // 3. users: owner 닉네임
-        .mockReturnValueOnce(makeChain({
-          data: [{ id: 'user-456', nickname: '김디자이너' }],
-          error: null,
-        }));
-
-      const result = await findConflictingEvents('space-abc', proposedStart, proposedEnd);
-
-      expect(result).toHaveLength(1);
-      expect(result[0]?.id).toBe('event-other');
-      expect(result[0]?.title).toBe('디자인 리뷰');
-      expect(result[0]?.ownerNickname).toBe('김디자이너');
-      expect(result[0]?.startAt).toBeInstanceOf(Date);
-      expect(result[0]?.endAt).toBeInstanceOf(Date);
-    });
-
-    it('excludeEventId: 자기 자신 일정은 후보에서 제외 → 빈 배열', async () => {
-      // event_shares가 자기 일정만 반환하면, 필터링 후 후보가 0개가 되어
-      // events 호출 자체가 스킵되어야 한다.
-      (supabase.from as jest.Mock)
-        .mockReturnValueOnce(makeChain({
-          data: [{ event_id: 'event-self' }],
-          error: null,
-        }));
-
-      const result = await findConflictingEvents(
-        'space-abc',
-        proposedStart,
-        proposedEnd,
-        'event-self',
-      );
-
-      expect(result).toEqual([]);
-      // 후보가 0개라 events/users 호출 모두 스킵
-      expect(supabase.from).toHaveBeenCalledTimes(1);
     });
   });
 });

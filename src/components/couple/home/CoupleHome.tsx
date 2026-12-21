@@ -6,7 +6,7 @@
  * (입력창은 캘린더에 그대로 있다 — 계획서 단계 D).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useCoupleHome } from '@/hooks/useCoupleHome';
@@ -52,17 +52,19 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
   const loadToday = useCallback(() => {
     // 할 일은 내 것 + 커플 공간에 공유된 상대 것(둘의 할 일 — LEAD 12-21)
     const now = new Date();
-    void fetchEvents(getViewRange(now, 'week'));
+    // 이번 주는 늘 다시 읽는다 — 상대가 바꾼 오늘 일정이 보이게(store 는 읽은 날을 건너뛴다)
+    void fetchEvents(getViewRange(now, 'week'), { force: true });
     void fetchEvents(getViewRange(now, 'month'));
     const { start, end } = todayRange();
     void fetchTodos({ contentType: 'todo', dueAfter: start, dueBefore: end, withSpaceId: couple.spaceId });
   }, [fetchEvents, fetchTodos, couple.spaceId]);
 
+  useFocusEffect(useCallback(() => { loadToday(); }, [loadToday]));
+
   useEffect(() => {
-    loadToday();
     // 퍼널: 홈까지 와야 앱을 «써 본» 것(세션당 1회는 서비스가 막는다)
     void trackFunnel('home_view');
-  }, [loadToday]);
+  }, []);
 
   const todayItems = useMemo<TodayItem[]>(() => {
     const key = formatLocalDate(new Date());

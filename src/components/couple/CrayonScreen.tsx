@@ -23,15 +23,17 @@ function goBack() {
 export interface CrayonScreenProps {
   title: string;
   children: ReactNode;
+  /** 뒤로 — 없으면 앞 화면(돌아갈 곳이 없으면 마이) */
+  onBack?: (() => void) | undefined;
   testID?: string | undefined;
 }
 
-export function CrayonScreen({ title, children, testID }: CrayonScreenProps) {
+export function CrayonScreen({ title, children, onBack = goBack, testID }: CrayonScreenProps) {
   const { t } = useTranslation();
   return (
     <SafeAreaView style={styles.screen} testID={testID}>
       <View style={styles.header}>
-        <Pressable onPress={goBack} style={styles.back} accessibilityRole="button" accessibilityLabel={t('common.back')} testID="crayon-screen-back">
+        <Pressable onPress={onBack} style={styles.back} accessibilityRole="button" accessibilityLabel={t('common.back')} testID="crayon-screen-back">
           <Ionicons name="chevron-back" size={24} color={CRAYON.ink} />
         </Pressable>
         <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>{title}</Text>

@@ -3,7 +3,7 @@
  *
  * - 일정·할 일: 기존 eventStore·todoStore(홈 «오늘» 카드와 같은 값)에 이 달 범위를 읽어 넣는다.
  * - 직접 넣은 기념일·날마다 사진 한 장: 서버에서 읽어 이 훅이 들고 있는다.
- * 화면에 들어올 때마다, 달을 옮길 때마다 다시 읽는다. 늦게 온 옛 달 응답은 버린다.
+ * 화면에 들어올 때마다, 달을 옮길 때마다 서버에서 다시 읽는다(상대가 넣고 고친 것이 보이게). 늦게 온 옛 달 응답은 버린다.
  */
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
@@ -29,13 +29,13 @@ export function useCoupleCalendar(spaceId: string, year: number, month0: number)
   /** 가장 최근 요청 번호 — 늦게 온 옛 달 응답이 새 달 사진을 덮지 않게 */
   const seq = useRef(0);
 
-  const reload = useCallback((force = false) => {
+  const reload = useCallback(() => {
     const mine = ++seq.current;
     const first = new Date(year, month0, 1);
     const last = new Date(year, month0 + 1, 0, 23, 59, 59, 999);
 
-    // 일정 — 캘린더 첫 화면과 같은 범위(store 가 이미 읽은 범위면 건너뛴다. 새로 넣은 직후엔 force)
-    void fetchEvents(getViewRange(first, 'month'), force ? { force: true } : undefined);
+    // 일정 — store 는 한 번 읽은 달을 다시 읽지 않는다 → force(상대가 바꾼 것은 실시간으로 오지 않는다)
+    void fetchEvents(getViewRange(first, 'month'), { force: true });
     // 할 일 — 이 달 마감인 것(완료 포함: 날짜 카드에서 되돌릴 수 있게) · 내 것 + 커플 공간에 공유된 상대 것
     void fetchTodos({ contentType: 'todo', dueAfter: first, dueBefore: last, withSpaceId: spaceId });
 

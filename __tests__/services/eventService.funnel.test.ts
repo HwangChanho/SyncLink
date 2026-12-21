@@ -28,7 +28,7 @@ jest.mock('@/services/storeReviewService', () => ({
   recordPositiveMoment: jest.fn().mockResolvedValue({ shouldPrompt: false }),
 }));
 
-// 공유·부위저장·알림은 이 파일의 관심사가 아니다.
+// 공유·알림은 이 파일의 관심사가 아니다.
 jest.mock('@/services/eventShareService', () => ({
   shareEventToSpace: jest.fn().mockResolvedValue(undefined),
   unshareEventFromSpace: jest.fn().mockResolvedValue(undefined),
@@ -116,17 +116,6 @@ describe('createEvent 퍼널 계측', () => {
     expect(trackFunnel).toHaveBeenNthCalledWith(2, 'event_created', { always: true });
   });
 
-  it('운동 일정(다른 등록 경로)도 똑같이 남는다', async () => {
-    setupCreateMocks();
-
-    await createEvent({
-      title: '헬스', startAt: NOW, endAt: NOW_END, eventKind: 'workout',
-    });
-
-    // 🔴 1.4.13 결함의 핵심: 화면별로 계측하면 이 경로가 빠진다.
-    expect(trackFunnel).toHaveBeenCalledWith('event_created', { always: true });
-  });
-
   it('INSERT 가 실패하면 남기지 않는다', async () => {
     // 🔑 error 는 반드시 Error 인스턴스여야 한다 — createEvent 가 받은 값을
     //    그대로 throw 하므로, 평범한 객체를 주면 rejects.toThrow() 가 안 잡힌다.
@@ -163,12 +152,6 @@ describe('createEvent — 인앱 리뷰 긍정 순간', () => {
   it('일정이 만들어지면 긍정 순간으로 센다', async () => {
     setupCreateMocks();
     await createEvent({ title: '새 일정', startAt: NOW, endAt: NOW_END });
-    expect(recordPositiveMoment).toHaveBeenCalledTimes(1);
-  });
-
-  it('다른 등록 경로(러닝)도 똑같이 센다 — 단일 통로에 둔 이유', async () => {
-    setupCreateMocks();
-    await createEvent({ title: '한강 러닝', startAt: NOW, endAt: NOW_END, eventKind: 'running' });
     expect(recordPositiveMoment).toHaveBeenCalledTimes(1);
   });
 

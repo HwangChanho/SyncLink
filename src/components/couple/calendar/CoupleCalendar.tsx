@@ -137,7 +137,7 @@ export function CoupleCalendar({ couple }: { couple: CoupleSummary }) {
           onOpenEvent: (id) => router.push(`/event/${id}`),
           onToggleTodo: (id) => { void toggleTodo(id); },
         }}
-        bottom={<NLInputBar palette={CRAYON_PALETTE} onEventCreated={() => reload(true)} />}
+        bottom={<NLInputBar palette={CRAYON_PALETTE} onEventCreated={reload} />}
       />
       <QuickTodoSheet
         visible={todoSheet}

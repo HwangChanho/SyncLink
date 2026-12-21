@@ -14,8 +14,7 @@
 
 import { supabase, getCurrentUserId } from '@/lib/supabase';
 
-// supabase-js Database typing is incomplete for Relationships, so we cast
-// locally — matches the pattern used in categoryService.
+// supabase-js Database typing is incomplete for Relationships, so we cast locally.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const supa = supabase as any;
 
