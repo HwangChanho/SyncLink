@@ -7,6 +7,7 @@
     "icon": "./images/UriharuLogo.png",
     "scheme": "synclink",
     "userInterfaceStyle": "light",
+    "backgroundColor": "#FBF4E8",
     "locales": {
       "ko": "./locales/ko.json",
       "en": "./locales/en.json",
@@ -52,6 +53,11 @@
       }
     },
     "android": {
+      "splash": {
+        "image": "./images/UriharuLogo_mono.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#FBF4E8"
+      },
       "adaptiveIcon": {
         "foregroundImage": "./images/UriharuLogo_adaptive.png",
         "backgroundColor": "#FBF4E8"
@@ -300,6 +306,7 @@
       ],
       "./plugins/withAndroidAppName",
       "./plugins/withAndroidWidgetNames",
+      "./plugins/withAndroidPaperTheme",
       "./plugins/withIosDeploymentTarget",
       "./plugins/withIosUIScene"
     ],
