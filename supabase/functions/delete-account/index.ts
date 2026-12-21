@@ -23,11 +23,13 @@
  *  - SUPABASE_SERVICE_ROLE_KEY — must be manually set (never expose to client)
  */
 
-import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 // 공통 로거 — 모든 실패 지점에서 error_logs 테이블에 기록
 // @ts-expect-error: Deno 상대 경로 import — tsc는 해석 못하지만 배포 시 정상 동작
 import { logToDb } from '../_shared/logger.ts';
+// @ts-ignore — 위와 같은 이유
+import { removeStoragePrefix } from '../_shared/storageCleanup.ts';
 
 // ─── CORS headers ─────────────────────────────────────────────────────────────
 
@@ -40,47 +42,6 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
 };
-
-// ─── Storage 정리 ─────────────────────────────────────────────────────────────
-
-/**
- * 버킷 안에서 prefix(폴더) 아래의 파일을 하위 폴더까지 전부 지운다.
- *
- * Storage 객체는 auth.users 와 FK 로 묶여 있지 않아 계정을 지워도 남는다(2026-10-05 실측:
- * 탈퇴한 사용자의 프로필 사진 5장·일정 사진 1장이 그대로 남아 있었다).
- *
- * @param client  service role 클라이언트(RLS 를 넘어 남의 폴더도 지울 수 있어야 한다)
- * @param bucket  버킷 이름 (예: 'avatars')
- * @param prefix  지울 폴더 경로 (예: '{userId}') — 끝에 '/' 없이
- * @returns       지운 파일 수
- * 주의: list() 는 폴더를 id=null 항목으로 돌려준다 → 그 경우 재귀로 내려간다.
- *       실패해도 throw 하지 않고 호출부가 로그만 남기게 한다(파일 정리 실패로 탈퇴를 막지 않는다).
- */
-async function removeStoragePrefix(
-  // deno-lint-ignore no-explicit-any -- Database 제네릭 없이 만든 클라이언트를 그대로 받는다
-  client: SupabaseClient<any, any, any>,
-  bucket: string,
-  prefix: string,
-): Promise<number> {
-  // 1) 하위 폴더까지 내려가며 파일 경로를 모은다.
-  const files: string[] = [];
-  const walk = async (dir: string): Promise<void> => {
-    const { data, error } = await client.storage.from(bucket).list(dir, { limit: 1000 });
-    if (error) throw error;
-    for (const item of data ?? []) {
-      const path = `${dir}/${item.name}`;
-      if (item.id === null) await walk(path); // 폴더
-      else files.push(path);                  // 파일
-    }
-  };
-  await walk(prefix);
-  if (files.length === 0) return 0;
-
-  // 2) 한 번에 지운다(파일 수가 적어 배치 분할은 필요 없다 — 사진은 사용자당 수 장).
-  const { error } = await client.storage.from(bucket).remove(files);
-  if (error) throw error;
-  return files.length;
-}
 
 // ─── Handler ──────────────────────────────────────────────────────────────────
 

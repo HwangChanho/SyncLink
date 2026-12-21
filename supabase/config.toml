@@ -44,6 +44,11 @@ verify_jwt = false
 # 핸들러 자체는 DISPATCH_SECRET 을 제대로 검사한다 — 고칠 곳은 여기였다.
 verify_jwt = false
 
+[functions.purge-ended-couples]
+# purge-ended-couples-daily cron(091)이 `Authorization: Bearer <DISPATCH_SECRET>` 으로 부른다.
+# 고정 시크릿은 JWT 가 아니라서 게이트웨이 검사를 꺼야 핸들러까지 온다 — 핸들러가 직접 검사한다.
+verify_jwt = false
+
 [functions.weekly-review-batch]
 # Invoked only by pg_cron (migrations 035/038) with
 # `Authorization: Bearer <weekly_review_secret>` — a random hex from Vault,

@@ -43,7 +43,7 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge';
+type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended';
 
 /** 받는 사람 앱 언어(users.locale, 085) — null 이면 한국어 */
 type PushLocale = 'ko' | 'en' | 'ja' | 'zh';
@@ -112,6 +112,25 @@ function buildCoupleNudge(name: string | undefined, locale: PushLocale): { title
   }
 }
 
+/**
+ * 연결 끊김 알림 문구(090 end_couple 이 큐에 넣는다) — 사실 한 줄과 보관 기간만. 감정을 더하지 않는다.
+ *
+ * @param name   - 끊은 사람 별명(비면 언어별 기본 호칭)
+ * @param locale - 받는 사람 앱 언어
+ */
+function buildCoupleEnded(name: string | undefined, locale: PushLocale): { title: string; body: string } {
+  switch (locale) {
+    case 'en':
+      return { title: `${name || 'Your partner'} ended the connection`, body: 'Your photos and answers are kept for 90 days' };
+    case 'ja':
+      return { title: `${name ? name + 'さん' : '相手'}が連携を解除しました`, body: '写真と答えは90日間保管されます' };
+    case 'zh':
+      return { title: `${name || '对方'} 解除了连接`, body: '照片和回答会保留90天' };
+    default:
+      return { title: `${name ? `${name}님이` : '상대가'} 연결을 끊었어요`, body: '둘의 사진과 답은 90일 동안 보관돼요' };
+  }
+}
+
 /** 일정 알림 한 줄 — «누가 · 무엇을 했다». 본문에는 일정 제목만 둔다. */
 const EVENT_PUSH: Record<PushLocale, {
   /** 별명 → 주어(비면 기본 호칭). 띄어쓰기까지 담는다 — 일본어는 붙여 쓴다 */
@@ -151,6 +170,8 @@ function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body:
       };
     case 'couple_nudge':
       return buildCoupleNudge(name, locale);
+    case 'couple_ended':
+      return buildCoupleEnded(name, locale);
   }
 }
 
@@ -262,8 +283,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const user = userMap.get(row.recipient_user_id);
 
       // Recipient gone, push disabled, no token, or per-category toggle off → drop
-      // 커플 콕 찌르기는 «Space 활동» 분류가 아니므로 그 토글을 보지 않는다(전체 푸시 끄기만 따른다).
-      const isCouple = row.type === 'couple_nudge';
+      // 커플 콕 찌르기·연결 끊김은 «Space 활동» 분류가 아니므로 그 토글을 보지 않는다(전체 푸시 끄기만 따른다).
+      const isCouple = row.type === 'couple_nudge' || row.type === 'couple_ended';
       if (
         !user ||
         !user.push_token ||
