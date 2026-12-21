@@ -46,7 +46,7 @@ export function QuestionCard({ view, state, partnerName, hasPartner, nudging, nu
           badge={view.kind === 'answer' && view.partnerAnswered ? 1 : 0}
         />
         <View style={styles.body}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={styles.title} numberOfLines={2}>
             {text.title}
           </Text>
           <Text style={styles.line} numberOfLines={2}>{nudgeNotice ?? line}</Text>
