@@ -642,6 +642,7 @@ export default function RootLayout() {
         useTodoStore.setState({ todos: [], notes: [] });
         useSpaceStore.setState({ spaces: [] });
         useSubscriptionStore.getState().setPlan('free');
+        useSubscriptionStore.getState().setPartnerPro(false);
         setUser(null); // also sets isLoading = false
       }
     });

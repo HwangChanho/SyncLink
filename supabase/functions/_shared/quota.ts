@@ -79,12 +79,18 @@ const LIMITS: Record<string, { freeDaily: number; proHourly: number; proDaily?: 
 };
 
 /**
- * Resolve the caller's subscription_plan from public.users. Returns 'free'
- * when the row is missing — the trigger introduced in migration 016 only
- * lets server roles change the column, so a missing row is the same as
- * "default tier".
+ * 호출자의 실제 요금제 — 본인 또는 «연결 중인 커플 상대»가 Pro 면 'pro'(2.0 «한 명이 결제하면 둘 다»).
+ * 판정은 DB 함수 couple_effective_plan(083) 한 곳에 둔다 — 콕 찌르기와 같은 기준.
+ * @param adminClient - service_role 클라이언트(이 함수는 본인 아니면 service_role 만 부를 수 있다)
+ * @param userId      - 호출자 id
+ * @returns 'pro' | 'free'. DB 함수가 실패하면 본인 구독만 보고, 행이 없으면 'free'
  */
 async function getPlan(adminClient: SupabaseLike, userId: string): Promise<SubscriptionPlan> {
+  const { data: effective, error } = await adminClient.rpc('couple_effective_plan', { p_user: userId });
+  if (!error) return effective === 'pro' ? 'pro' : 'free';
+
+  // 함수 호출 실패 — 결제한 본인까지 Free 로 떨어지지 않게 예전 방식(본인 구독)으로 판정한다
+  console.warn(`[quota] couple_effective_plan failed: ${error.message}`);
   const { data } = await adminClient
     .from('users')
     .select('subscription_plan')

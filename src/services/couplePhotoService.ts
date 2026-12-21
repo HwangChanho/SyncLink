@@ -4,7 +4,8 @@
  *   - 파일 = 비공개 버킷 couple-media 의 `<space>/photos/<id>.jpg`(083 — 커플 구성원만 읽기, 올린 사람만 지우기)
  *   - 기록 = couple_photos(찍은 날 taken_on · 경로 · 올린 사람)
  *   - 보기 = 서명 URL(1시간). 돌려준 url 은 «표시 전용» — DB 에 다시 저장하지 말 것.
- * 크기: 긴 변 2048px·JPEG 0.82 로 줄여 올린다(무료·Pro 차등은 결제 단계에서 정한다 — 지금은 모두 같다).
+ * 크기: 긴 변 2048px·JPEG 0.82 로 줄여 올린다(무료·Pro 같음).
+ * 장수: 무료 커플은 둘이 합쳐 100장(LEAD 12-21) — DB 트리거(087)가 막고, 여기서는 그 오류를 알아본다.
  */
 import { manipulateAsync, SaveFormat, type Action } from 'expo-image-manipulator';
 import { supabase, getCurrentUserId } from '@/lib/supabase';
@@ -17,6 +18,16 @@ const BUCKET = 'couple-media';
 const SIGNED_URL_TTL = 60 * 60;
 /** 올릴 때 긴 변 최대(px) */
 const MAX_EDGE = 2048;
+/** 무료 커플이 둘이 합쳐 둘 수 있는 사진 수 — DB 트리거 enforce_couple_photo_limit(087)와 같은 값 */
+export const COUPLE_PHOTO_FREE_LIMIT = 100;
+
+/**
+ * 올리기 실패가 «무료 100장이 참» 때문인지.
+ * @param error - uploadPhoto 가 던진 값(087 트리거는 메시지를 couple_photo_limit 으로 준다)
+ */
+export function isPhotoLimitError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { message?: unknown }).message === 'couple_photo_limit';
+}
 
 /** 사진 한 장 */
 export interface CouplePhoto {

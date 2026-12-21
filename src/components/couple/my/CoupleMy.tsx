@@ -6,23 +6,24 @@
  *   2. 두 사람 동그라미(나 = 버터 · 상대 = 하늘, 사이에 하트) + «2026. 2. 11.부터 · 312일째»
  *      - 내 동그라미를 누르면 «내 이름» 한 줄 시트(상대에게 보이는 이름)
  *   3. 카드: 사귄 날(누르면 날짜 고르기)
- *   4. Pro 카드(버터색): Free → 결제 화면 · Pro → 스토어 구독 관리(Apple 3.1.2 — 앱 안에 관리 진입 필수)
+ *   4. Pro 카드(버터색): Free → 결제 화면 · 내가 결제 → 스토어 구독 관리(Apple 3.1.2 — 앱 안에 관리 진입 필수) ·
+ *      상대가 결제 → «○○님 덕분에»(내가 관리할 구독이 없으니 혜택 화면을 연다)
  *   5. 카드: 알림 · 언어 · 문의하기
  *   6. 카드: 계정(로그아웃·탈퇴 — 스토어 필수) · 앱 잠금(앱만) · 국가
  *   7. 아래 작은 글: 별점 남기기 · 오픈소스 라이선스 · 앱 버전
  *
  * 시안에 있지만 아직 안 넣은 줄(보고에 적음): 기념일(관리 화면 없음) · 위치 공유(2.0 위치 단계) ·
- *   연결 관리(연결 끊기 흐름 미구현) · «상대 덕분에 Pro»(Pro 공유 앱 쪽 미연결 — 지금은 내 플랜만 본다).
+ *   연결 관리(연결 끊기 흐름 미구현).
  * 옛 마이(사진 올리기·이름 자동 저장·다크 모드 토글·분류·노트·운동 통계)는 12-21 에 빠졌다 — git 기록에 있다.
  */
 import { useState, useCallback } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
+import { HeartMark, Seat } from '@/components/couple/CoupleArt';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonInputSheet } from '@/components/couple/CrayonInputSheet';
 import { StartedOnPicker } from '@/components/couple/home/StartedOnPicker';
@@ -55,6 +56,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const plan = useSubscriptionStore((s) => s.plan);
+  const ownPlan = useSubscriptionStore((s) => s.ownPlan);
   const refreshCouple = useCoupleStore((s) => s.refresh);
 
   const [nameOpen, setNameOpen] = useState(false);
@@ -88,14 +90,19 @@ export function CoupleMy({ couple }: CoupleMyProps) {
     }
   }, [couple.spaceId, refreshCouple, t]);
 
-  // ── Pro 카드 누름: Free → 결제 화면 · Pro → 스토어 구독 관리 ────────────────────────────
+  // ── Pro 카드 누름: 내가 결제(앱) → 스토어 구독 관리 · 그 밖 → 결제·혜택 화면 ─────────────────
   const openPro = useCallback(() => {
-    if (plan === 'pro') {
+    if (ownPlan === 'pro' && Platform.OS !== 'web') {
       manageSubscriptions().catch((error: unknown) => logError({ context: 'manageSubscriptions', error }));
     } else {
       router.push('/subscription/paywall');
     }
-  }, [plan]);
+  }, [ownPlan]);
+
+  /** Pro 줄 작은 글 — Free 는 권유 한 줄, 상대가 결제했으면 고마움 한 줄 */
+  const partnerName = couple.partner?.nickname ?? null;
+  const proSub = plan !== 'pro' ? t('couple.my_pro_free_sub')
+    : ownPlan !== 'pro' && partnerName ? t('couple.my_pro_thanks', { name: partnerName }) : undefined;
 
   const days = couple.startedOn ? daysTogether(couple.startedOn) : null;
   const sinceLine = couple.startedOn
@@ -117,10 +124,12 @@ export function CoupleMy({ couple }: CoupleMyProps) {
             accessibilityLabel={t('couple.my_name')}
             testID="couple-my-me"
           >
-            <Seat name={myName} fill={CRAYON.butter} />
+            <Seat label={myName || t('couple.me')} size={SEAT_SIZE} />
           </Pressable>
-          <Ionicons name="heart" size={18} color={CRAYON.coral} />
-          <Seat name={couple.partner?.nickname ?? null} fill={CRAYON.sky} />
+          <HeartMark />
+          {partnerName
+            ? <Seat label={partnerName} color={CRAYON.sky} size={SEAT_SIZE} />
+            : <Seat label="?" empty size={SEAT_SIZE} />}
         </View>
         {sinceLine && <Text style={styles.since} testID="couple-my-since">{sinceLine}</Text>}
 
@@ -140,7 +149,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
         <CrayonBox seed={43} fill={PRO_FILL} style={styles.card}>
           <Row
             label="Pro"
-            sub={plan === 'pro' ? undefined : t('couple.my_pro_free_sub')}
+            sub={proSub}
             value={plan === 'pro' ? t('couple.my_pro_active') : undefined}
             onPress={openPro}
             testID="couple-my-pro"
@@ -199,21 +208,8 @@ export function CoupleMy({ couple }: CoupleMyProps) {
 
 /** Pro 카드 바탕 — 시안의 옅은 버터색 */
 const PRO_FILL = '#FFF4D2';
-
-/**
- * Seat — 사람 동그라미 하나(이름이 안에). 상대가 아직 없으면 점선 빈 동그라미.
- * @param name - 보일 이름(null = 아직 없음)
- * @param fill - 동그라미 색
- */
-function Seat({ name, fill }: { name: string | null; fill: string }) {
-  if (name === null) return <View style={[styles.seat, styles.seatEmpty]} />;
-  return (
-    <View style={[styles.seat, { backgroundColor: fill }]}>
-      {/* 동그라미가 작아 긴 이름은 두 줄까지(그 뒤는 …) */}
-      <Text style={styles.seatName} numberOfLines={2}>{name}</Text>
-    </View>
-  );
-}
+/** 두 사람 동그라미 지름 */
+const SEAT_SIZE = 72;
 
 interface RowProps {
   label: string;
@@ -253,9 +249,6 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
   title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 28, color: CRAYON.ink, paddingTop: 12 },
   people: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, paddingTop: 4 },
-  seat: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  seatEmpty: { borderWidth: 2, borderStyle: 'dashed', borderColor: CRAYON.inkSub },
-  seatName: { fontSize: 13, lineHeight: 16, color: CRAYON.ink, textAlign: 'center' },
   since: { textAlign: 'center', fontSize: 13, color: CRAYON.inkSub, marginTop: -4 },
   card: { paddingHorizontal: 16, paddingVertical: 2 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingVertical: 10, gap: 8 },

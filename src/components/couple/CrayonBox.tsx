@@ -24,8 +24,10 @@ const generator = rough.generator();
 function roundedRectPath(w: number, h: number, r: number, inset: number): string {
   const x0 = inset, y0 = inset, x1 = w - inset, y1 = h - inset;
   const rr = Math.max(0, Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2));
-  return `M${x0 + rr} ${y0} H${x1 - rr} Q${x1} ${y0} ${x1} ${y0 + rr} V${y1 - rr} Q${x1} ${y1} ${x1 - rr} ${y1}`
-    + ` H${x0 + rr} Q${x0} ${y1} ${x0} ${y1 - rr} V${y0 + rr} Q${x0} ${y0} ${x0 + rr} ${y0} Z`;
+  // 모서리는 진짜 호(A) — 바탕의 borderRadius 와 겹쳐야 한다(2차 곡선이면 동그라미·알약에서 네모지게 어긋난다)
+  const corner = (x: number, y: number) => `A${rr} ${rr} 0 0 1 ${x} ${y}`;
+  return `M${x0 + rr} ${y0} H${x1 - rr} ${corner(x1, y0 + rr)} V${y1 - rr} ${corner(x1 - rr, y1)}`
+    + ` H${x0 + rr} ${corner(x0, y1 - rr)} V${y0 + rr} ${corner(x0 + rr, y0)} Z`;
 }
 
 export interface CrayonBoxProps {

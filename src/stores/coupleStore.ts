@@ -7,6 +7,7 @@
  */
 import { create } from 'zustand';
 import * as coupleService from '@/services/coupleService';
+import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import type { CoupleSummary } from '@/services/coupleService';
 import { clearPendingInvite, readPendingInvite, savePendingInvite } from '@/lib/coupleInvite';
 
@@ -33,6 +34,18 @@ interface CoupleState {
   reset: () => void;
 }
 
+/**
+ * 커플 값이 바뀔 때 «상대 덕분에 Pro» 도 맞춘다 — 상대가 있으면 서버에 묻고, 없으면 끈다.
+ * 커플을 다시 읽는 길(로그인·앱이 앞으로 옴·홈 당겨서 새로고침)과 같은 때에 움직이므로 따로 부를 곳이 없다.
+ * 로그아웃 때는 _layout 이 내 구독과 함께 끈다(reset 은 앱을 켤 때도 불려, 여기서 끄면 저장본이 지워진다).
+ * @param couple - 방금 확정된 커플(null = 없음)
+ */
+function syncPartnerPro(couple: CoupleSummary | null): void {
+  const subscription = useSubscriptionStore.getState();
+  if (couple?.partner) void subscription.refreshPartnerPro();
+  else subscription.setPartnerPro(false);
+}
+
 export const useCoupleStore = create<CoupleState>((set) => ({
   couple: null,
   state: 'idle',
@@ -42,13 +55,17 @@ export const useCoupleStore = create<CoupleState>((set) => ({
     try {
       const couple = await coupleService.getMyCouple();
       set({ couple, state: 'ready' });
+      syncPartnerPro(couple);
       return couple;
     } catch {
       set({ state: 'error' });
       return null;
     }
   },
-  setCouple: (couple) => set({ couple, state: 'ready' }),
+  setCouple: (couple) => {
+    set({ couple, state: 'ready' });
+    syncPartnerPro(couple);
+  },
   loadPendingInvite: async () => {
     try {
       set({ pendingInvite: await readPendingInvite() });

@@ -27,6 +27,7 @@ import {
   consumeAdCreditRemote,
   fetchAdCreditBalance,
 } from '@/services/creditService';
+import { getPartnerIsPro } from '@/services/couplePlanService';
 import {
   FREE_REC_MONTHLY_LIMIT,
   PRO_REC_WEEKLY_LIMIT,
@@ -66,8 +67,17 @@ export interface CanUseAIResult {
 }
 
 interface SubscriptionState {
-  /** Current user plan. */
+  /**
+   * 화면이 보는 실제 요금제 — 내 구독 또는 커플 상대 구독 중 하나라도 Pro 면 'pro'
+   * (2.0 «한 명이 결제하면 둘 다»). 광고·AI 한도·결제 화면은 모두 이 값을 본다.
+   */
   plan: SubscriptionPlan;
+
+  /** 내 구독만(스토어 결제·운영자 승급). plan 을 다시 셈할 때 쓴다. */
+  ownPlan: SubscriptionPlan;
+
+  /** 커플 상대가 Pro 인가 — «○○님 덕분에 Pro» 를 가르는 값 */
+  partnerPro: boolean;
 
   /**
    * Number of AI fallback calls made today.
@@ -178,12 +188,18 @@ interface SubscriptionState {
   consumeWeeklyReview: () => void;
 
   /**
-   * Upgrade or downgrade the subscription plan.
+   * 내 구독(ownPlan)을 바꾼다. 상대가 Pro 면 plan 은 그대로 'pro' 다.
    * In v1.1, this will be called by the RevenueCat webhook listener.
    *
    * @param plan - New plan to apply
    */
   setPlan: (plan: SubscriptionPlan) => void;
+
+  /** 상대 Pro 여부를 바꾼다(로그아웃·커플 없음 = false). plan 도 함께 다시 셈한다. */
+  setPartnerPro: (partnerPro: boolean) => void;
+
+  /** 상대 Pro 여부를 서버에서 다시 읽는다. 실패하면 옛 값을 유지한다(오프라인에서 Pro 가 풀리지 않게). */
+  refreshPartnerPro: () => Promise<void>;
 
   // ── Free Time Recommendation 쿼터 액션 (PRD 4.2 Tier 3) ──────────────────
 
@@ -280,10 +296,21 @@ function persistRecQuota(
 //  rejects client-side writes to subscription_plan / is_admin /
 //  ai_ad_credits anyway, so calling it would only generate noise.)
 
+/**
+ * 실제 요금제 셈 — 둘 중 하나라도 Pro 면 Pro.
+ * @param ownPlan    - 내 구독
+ * @param partnerPro - 상대가 Pro 인가
+ */
+function effectivePlan(ownPlan: SubscriptionPlan, partnerPro: boolean): SubscriptionPlan {
+  return ownPlan === 'pro' || partnerPro ? 'pro' : 'free';
+}
+
 // ─── Store ────────────────────────────────────────────────────────────────────
 
 export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   plan: 'free',
+  ownPlan: 'free',
+  partnerPro: false,
   aiUsageToday: 0,
   lastResetDate: todayString(),
   weeklyReviewUsedThisMonth: 0,
@@ -403,8 +430,8 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   },
 
   setPlan: (plan: SubscriptionPlan) => {
-    set({ plan });
-    persist({ ...get(), plan });
+    set({ ownPlan: plan, plan: effectivePlan(plan, get().partnerPro) });
+    persist(get());
     // NOTE: we used to mirror this into users.subscription_plan from the
     // client. That path is now blocked by the
     // protect_user_privileged_columns trigger (migration 016) — the
@@ -413,6 +440,20 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
     // The local plan flag is still useful for instant UX after a
     // RevenueCat purchase; the next session refresh from the server
     // reconciles authoritative state.
+  },
+
+  setPartnerPro: (partnerPro: boolean) => {
+    if (get().partnerPro === partnerPro) return;
+    set({ partnerPro, plan: effectivePlan(get().ownPlan, partnerPro) });
+    persist(get());
+  },
+
+  refreshPartnerPro: async () => {
+    try {
+      get().setPartnerPro(await getPartnerIsPro());
+    } catch {
+      // 못 읽음(오프라인 등) — 옛 값 유지. 서버 한도가 최종 판정이라 여기서 틀려도 새는 것은 없다.
+    }
   },
 
   // ── Free Time Recommendation 쿼터 구현 (PRD 4.2 Tier 3) ─────────────────
@@ -486,8 +527,14 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
         : 0;
       const lastReviewResetMonth = month;
 
+      // 2.0 전 저장본에는 ownPlan 이 없다 — 그때 plan 은 곧 내 구독이었다
+      const ownPlan = saved.ownPlan ?? saved.plan ?? 'free';
+      const partnerPro = saved.partnerPro ?? false;
+
       set({
-        plan: saved.plan ?? 'free',
+        ownPlan,
+        partnerPro,
+        plan: effectivePlan(ownPlan, partnerPro),
         aiUsageToday,
         lastResetDate,
         weeklyReviewUsedThisMonth,

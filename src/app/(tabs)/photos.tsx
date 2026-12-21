@@ -6,12 +6,13 @@
  *   - 누르면 크게 보기(PhotoViewer) — 내가 올린 사진만 지울 수 있다(083 정책).
  *   - 시안의 «달력 | 모아보기» 전환은 넣지 않았다 — 달력 보기는 캘린더 탭 날짜 칸이 맡는다(같은 사진을 두 곳에 두지 않음).
  *   - 손글씨 «그림» 칸(LEAD 12-20 낙서장 자리)은 손글씨 기능(D-2, 네이티브)과 함께 넣는다.
+ *   - 무료는 둘이 합쳐 100장(087): 장수를 «12 / 100장»으로 보이고, 차면 «+» 가 결제 화면으로 간다. Pro 는 장수만.
  * 화면 원칙: 제목 한 줄 · 그림(사진)이 전부 · 주 버튼 하나(+).
  */
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
@@ -22,9 +23,12 @@ import { Polaroid } from '@/components/couple/Polaroid';
 import { PhotoViewer } from '@/components/couple/PhotoViewer';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { firstOfDayIndexes, groupByMonth } from '@/lib/couplePhotoDates';
-import { deletePhoto, listPhotos, uploadPhoto, type CouplePhoto } from '@/services/couplePhotoService';
+import {
+  COUPLE_PHOTO_FREE_LIMIT, deletePhoto, isPhotoLimitError, listPhotos, uploadPhoto, type CouplePhoto,
+} from '@/services/couplePhotoService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { CoupleRetry } from '@/components/couple/CoupleRetry';
 import { PhotosDemo } from '@/components/couple/demo/PhotosDemo';
 
@@ -34,6 +38,9 @@ const SIDE = 20;
 const GAP = 6;
 /** 한 번에 고를 수 있는 사진 수 */
 const PICK_LIMIT = 10;
+
+/** 무료 사진이 찼을 때 — 결제 화면(까닭 한 줄과 함께) */
+const openPhotoPaywall = () => router.push('/subscription/paywall?from=photos');
 
 /** 격자 한 줄(최대 3칸) */
 interface Cell { photo: CouplePhoto; showDate: boolean }
@@ -68,6 +75,7 @@ function PhotosScreen() {
   const { t, i18n } = useTranslation();
   const spaceId = useCoupleStore((s) => s.couple?.spaceId ?? null);
   const myId = useAuthStore((s) => s.user?.id ?? null);
+  const isPro = useSubscriptionStore((s) => s.plan === 'pro');
   const { width } = useWindowDimensions();
   // 칸 크기 — 렌더 때마다 창 폭으로 잰다(모듈 최상단에서 재면 폴더블·Split View 에서 굳는다)
   const cell = Math.floor((Math.min(width, COLUMN_MAX) - SIDE * 2 - GAP * 2) / 3);
@@ -93,31 +101,45 @@ function PhotosScreen() {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  /** 사진 고르기 → 차례로 올리기 → 다시 읽기 */
+  /** 더 올릴 수 있는 장수(Pro 는 제한 없음) */
+  const room = isPro ? Infinity : Math.max(0, COUPLE_PHOTO_FREE_LIMIT - photos.length);
+
+  /** 사진 고르기 → 차례로 올리기 → 다시 읽기. 무료 100장이 차면 결제 화면으로 */
   const handleAdd = useCallback(async () => {
     if (!spaceId || uploading) return;
     setNotice(null);
+    if (room === 0) {
+      openPhotoPaywall();
+      return;
+    }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsMultipleSelection: true,
-      selectionLimit: PICK_LIMIT,
+      selectionLimit: Math.min(PICK_LIMIT, room),
       quality: 1,      // 줄이기·압축은 서비스가 한 번만 한다
       exif: true,      // 찍은 날
     });
     if (result.canceled || result.assets.length === 0) return;
     setUploading(true);
     let failed = 0;
+    let full = false;
     for (const asset of result.assets) {
       try {
         await uploadPhoto(spaceId, { uri: asset.uri, width: asset.width, height: asset.height, exif: asset.exif ?? null });
-      } catch {
+      } catch (error) {
+        // 한도가 찼으면 남은 사진도 같은 결과라 멈춘다(그사이 상대가 채운 경우 포함)
+        if (isPhotoLimitError(error)) {
+          full = true;
+          break;
+        }
         failed += 1;
       }
     }
     setUploading(false);
     if (failed > 0) setNotice(t('couple.err_unknown'));
     await load();
-  }, [spaceId, uploading, load, t]);
+    if (full) openPhotoPaywall();
+  }, [spaceId, uploading, room, load, t]);
 
   /** 지우기(크게 보기에서 두 번 누름) */
   const handleDelete = useCallback(async (photo: CouplePhoto) => {
@@ -147,7 +169,13 @@ function PhotosScreen() {
   const header = (
     <View style={styles.header}>
       <Text style={styles.title} accessibilityRole="header">{t('couple.p_title')}</Text>
-      {photos.length > 0 && <Text style={styles.sub}>{t('couple.p_count', { count: photos.length })}</Text>}
+      {photos.length > 0 && (
+        <Text style={styles.count} testID="couple-photos-count">
+          {isPro
+            ? t('couple.p_count', { count: photos.length })
+            : t('couple.p_count_free', { count: photos.length, limit: COUPLE_PHOTO_FREE_LIMIT })}
+        </Text>
+      )}
       {notice && <Text style={styles.notice}>{notice}</Text>}
     </View>
   );
@@ -254,6 +282,7 @@ const styles = StyleSheet.create({
   header: { paddingTop: 12, paddingBottom: 4, gap: 2 },
   title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 32, color: CRAYON.ink },
   sub: { fontSize: 14, color: CRAYON.inkSub, textAlign: 'center' },
+  count: { fontSize: 14, color: CRAYON.inkSub },
   notice: { fontSize: 13, color: CRAYON.danger },
   loader: { marginTop: 48 },
   center: { alignItems: 'center', gap: 18, marginTop: 64 },

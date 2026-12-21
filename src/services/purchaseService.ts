@@ -123,6 +123,15 @@ export async function restorePurchases(): Promise<boolean> {
 }
 
 /**
+ * 결제 오류가 «사용자가 스스로 닫음»인지. 이때는 오류로 알리지 않는다.
+ * RevenueCat 이 붙여 주는 userCancelled 칸만 본다(메시지 글자로 짐작하면 진짜 실패를 삼킨다).
+ * @param error - purchasePackage/restorePurchases 가 던진 값
+ */
+export function isPurchaseCancelled(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { userCancelled?: unknown }).userCancelled === true;
+}
+
+/**
  * Check the current Pro entitlement status without triggering a purchase.
  * Used at app startup to sync the local subscription plan with RevenueCat's
  * server-side entitlement state.

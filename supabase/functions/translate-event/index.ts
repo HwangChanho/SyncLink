@@ -8,7 +8,7 @@
  * Security model:
  *  - ANTHROPIC_API_KEY lives ONLY here (Supabase Secrets), never on clients.
  *  - The caller must present a valid user JWT in Authorization: Bearer ...
- *  - Subscription gating is enforced here (users.subscription_plan === 'pro').
+ *  - Subscription gating is enforced by _shared/quota.ts (본인 또는 커플 상대가 Pro).
  *  - Only the service-role client writes to event_translations.
  *
  * Request body:
@@ -191,24 +191,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const userId = userData.user.id as string;
 
   try {
-    // ── Pro gating ─────────────────────────────────────────────────────────
-    // subscription_plan lives on the public.users row — service role bypasses
-    // RLS, but the JWT-scoped client is also allowed to read its own row.
-    const { data: profile, error: profileErr } = await userClient
-      .from('users')
-      .select('subscription_plan')
-      .eq('id', userId)
-      .maybeSingle();
-
-    if (profileErr) throw profileErr;
-    if (profile?.subscription_plan !== 'pro') {
-      return json(403, { error: 'pro_required' });
-    }
-
-    // ── Quota gate ─────────────────────────────────────────────────────────
-    // Pro hourly cap of 60 calls per user. The shared helper also rejects
-    // non-Pro accounts; the explicit check above stays as defense in depth
-    // and produces the friendlier error code.
+    // ── Pro 관문 + 한도 ─────────────────────────────────────────────────────
+    // Pro 전용(proRequiresPaid)·시간당 60회 판정은 _shared/quota.ts 한 곳에서 한다.
+    // 본인 구독만 보던 앞쪽 관문은 뺐다 — 커플 상대가 Pro 여도 막혔다(2.0 «한 명이 결제하면 둘 다»).
     const adminClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',

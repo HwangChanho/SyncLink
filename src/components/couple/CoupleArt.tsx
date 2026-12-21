@@ -45,8 +45,8 @@ export function Seat({ label, color = CRAYON.butter, empty = false, size = 96 }:
           <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={color} />
         )}
       </Svg>
-      {/* 긴 이름은 동그라미 안에서 말줄임(폭 = 지름 - 16) */}
-      <Text style={{ fontSize, fontWeight: '700', color: empty ? CRAYON.coral : CRAYON.ink, maxWidth: size - 16, textAlign: 'center' }} numberOfLines={1}>
+      {/* 긴 이름은 동그라미 안에서 두 줄까지, 그 뒤는 말줄임(폭 = 지름 - 16) */}
+      <Text style={{ fontSize, fontWeight: '700', color: empty ? CRAYON.coral : CRAYON.ink, maxWidth: size - 16, textAlign: 'center' }} numberOfLines={2}>
         {label}
       </Text>
     </View>
