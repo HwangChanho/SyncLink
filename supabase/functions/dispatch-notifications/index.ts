@@ -95,12 +95,11 @@ interface ExpoPushResponse {
  * 커플 2.0 콕 찌르기 알림 문구(085 nudge_couple_partner 가 큐에 넣는다).
  * 앱 문구(src/locales 의 couple.nudge_push_*)와 같은 뜻으로 맞춘다 — 서버는 앱 번역 파일을 읽지 못해 여기 따로 둔다.
  *
- * @param actor  - 보낸 사람 별명(비면 언어별 기본 호칭)
+ * @param name   - 보낸 사람 별명(비면 언어별 기본 호칭)
  * @param locale - 받는 사람 앱 언어
  * @returns 알림 제목·본문
  */
-function buildCoupleNudge(actor: string | undefined, locale: PushLocale): { title: string; body: string } {
-  const name = actor?.trim();
+function buildCoupleNudge(name: string | undefined, locale: PushLocale): { title: string; body: string } {
   switch (locale) {
     case 'en':
       return { title: `${name || 'Your partner'} nudged you 💌`, body: "Today's question is waiting for your answer" };
@@ -109,56 +108,49 @@ function buildCoupleNudge(actor: string | undefined, locale: PushLocale): { titl
     case 'zh':
       return { title: `${name || '对方'} 戳了戳你 💌`, body: '今天的问题在等你的回答' };
     default:
-      return { title: `${name ? name + '님' : '상대'}이 콕 찔렀어요 💌`, body: '오늘의 질문이 답을 기다려요' };
+      return { title: `${name ? `${name}님이` : '상대가'} 콕 찔렀어요 💌`, body: '오늘의 질문이 답을 기다려요' };
   }
 }
 
+/** 일정 알림 한 줄 — «누가 · 무엇을 했다». 본문에는 일정 제목만 둔다. */
+const EVENT_PUSH: Record<PushLocale, {
+  /** 별명 → 주어(비면 기본 호칭). 띄어쓰기까지 담는다 — 일본어는 붙여 쓴다 */
+  who: (name: string | undefined) => string;
+  event_added: string;
+  event_updated: string;
+  event_deleted: string;
+}> = {
+  ko: { who: (n) => (n ? `${n}님이 ` : '상대가 '), event_added: '일정을 넣었어요', event_updated: '일정을 바꿨어요', event_deleted: '일정을 지웠어요' },
+  en: { who: (n) => `${n || 'Your partner'} `, event_added: 'added a plan', event_updated: 'changed a plan', event_deleted: 'removed a plan' },
+  ja: { who: (n) => `${n ? `${n}さん` : '相手'}が`, event_added: '予定を入れました', event_updated: '予定を変えました', event_deleted: '予定を消しました' },
+  zh: { who: (n) => `${n || '对方'} `, event_added: '添加了日程', event_updated: '修改了日程', event_deleted: '删除了日程' },
+};
+
 /**
- * Build a localized push title + body for one queue row.
- *
- * NOTE: Server-side i18n is hard-coded to Korean here because the user's
- * preferred locale is not stored in the DB (only auto-detected on the client).
- * If/when we add `users.locale`, switch on that here. For now, ko default
- * matches the app's primary market and the existing string in
- * src/locales/ko.ts (`notification.space_activity`).
+ * 큐 한 줄의 알림 제목·본문을 받는 사람 언어로 만든다.
+ * @param row    - 보낼 줄
+ * @param locale - 받는 사람 앱 언어
  */
 function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body: string } {
-  const actor = row.payload.actor_nickname?.trim() || '멤버';
-  const eventTitle = row.payload.title?.trim();
+  const name = row.payload.actor_nickname?.trim() || undefined;
   // v1.2.0 메신저용 payload 키.
   const spaceName = (row.payload as { space_name?: string }).space_name?.trim();
   const preview   = (row.payload as { preview?: string }).preview?.trim();
 
   switch (row.type) {
     case 'event_added':
-      return {
-        title: 'Space 활동',
-        body: eventTitle
-          ? `${actor}님이 새 일정 "${eventTitle}"을(를) 공유했어요`
-          : `${actor}님이 새 일정을 공유했어요`,
-      };
     case 'event_updated':
-      return {
-        title: 'Space 활동',
-        body: eventTitle
-          ? `${actor}님이 일정 "${eventTitle}"을(를) 수정했어요`
-          : `${actor}님이 일정을 수정했어요`,
-      };
-    case 'event_deleted':
-      return {
-        title: 'Space 활동',
-        body: eventTitle
-          ? `${actor}님이 일정 "${eventTitle}"을(를) 삭제했어요`
-          : `${actor}님이 일정을 삭제했어요`,
-      };
+    case 'event_deleted': {
+      const text = EVENT_PUSH[locale];
+      return { title: text.who(name) + text[row.type], body: row.payload.title?.trim() || '우리하루' };
+    }
     case 'message_received':
       return {
-        title: spaceName ? `${spaceName} · ${actor}` : actor,
+        title: spaceName ? `${spaceName} · ${name ?? '멤버'}` : (name ?? '멤버'),
         body:  preview && preview.length > 0 ? preview : '새 메시지',
       };
     case 'couple_nudge':
-      // 기본 호칭(«멤버»)은 그룹 공간용이라 쓰지 않고 별명 원문을 넘긴다
-      return buildCoupleNudge(row.payload.actor_nickname, locale);
+      return buildCoupleNudge(name, locale);
   }
 }
 
