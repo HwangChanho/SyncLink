@@ -32,7 +32,9 @@ import { createClient, type Session, type SupabaseClient } from '@supabase/supab
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase';
 import { logError } from '@/lib/errorLogger';
 import { captureMessage } from '@/lib/sentry';
+import { forgetLiveDrawingDevice } from '@/lib/liveDrawingDevice';
 import { classifyProfileResponse, PROFILE_FETCH_TIMEOUT_MS, type ProfileLookup } from '@/lib/bootConnection';
+import { releasePushToken } from './notificationService';
 import type { UserRow } from '@/types';
 
 // ─── Notification preferences types ──────────────────────────────────────────
@@ -1143,6 +1145,8 @@ export async function signOut(): Promise<void> {
     // GoogleSignin may fail if never signed in with Google — safe to ignore
   }
 
+  // 이 기기로는 더 알리지 않는다 — 로그인 정보가 있는 동안에만 지울 수 있다
+  await Promise.all([releasePushToken(), forgetLiveDrawingDevice()]);
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
 }

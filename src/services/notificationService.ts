@@ -110,6 +110,7 @@ export async function registerPushToken(): Promise<PushTokenInfo | null> {
     if (user) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- supabase-js v2 type workaround
       await (supabase as any).from('users').update({ push_token: token }).eq('id', user.id);
+      registered = { userId: user.id, token };
     }
 
     return { token, platform };
@@ -118,6 +119,22 @@ export async function registerPushToken(): Promise<PushTokenInfo | null> {
     console.warn('[notificationService] Failed to get push token:', err);
     return null;
   }
+}
+
+/** 이번 실행에서 서버에 올린 토큰 */
+let registered: { userId: string; token: string } | null = null;
+
+/**
+ * 로그아웃 직전 — 이 폰으로는 더 보내지 않게 토큰을 지운다(로그아웃한 폰에 상대의 그림·콕 찌르기가 뜨지 않게).
+ * 다른 폰에서 새로 로그인해 토큰이 바뀌었으면 건드리지 않는다. 실패해도 로그아웃을 막지 않는다.
+ */
+export async function releasePushToken(): Promise<void> {
+  if (!registered) return;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- supabase-js v2 type workaround
+  const { error } = await (supabase as any).from('users').update({ push_token: null })
+    .eq('id', registered.userId).eq('push_token', registered.token);
+  if (error) console.warn('[notificationService] releasePushToken failed:', error.message);
+  registered = null;
 }
 
 /**

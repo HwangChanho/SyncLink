@@ -637,6 +637,7 @@ const ko = {
     d_width_1: '보통',
     d_width_2: '굵게',
     d_full: '종이가 가득 찼어요',
+    d_live: '실시간으로 보이는 중',
   },
 } as const;
 

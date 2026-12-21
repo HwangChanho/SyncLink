@@ -633,6 +633,7 @@ const en = {
     d_width_1: 'Medium',
     d_width_2: 'Thick',
     d_full: 'The paper is full',
+    d_live: 'Showing live',
   },
 } as const;
 

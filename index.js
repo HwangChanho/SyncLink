@@ -27,6 +27,11 @@ if (Platform.OS === 'android') {
   registerWidgetTaskHandler(widgetTaskHandler);
 }
 
+if (Platform.OS === 'ios') {
+  // 상대가 그리기 시작하면 iOS 가 앱을 화면 없이 깨워 실시간 현황의 토큰을 준다
+  require('./src/lib/liveDrawingDevice').watchLiveDrawingTokens();
+}
+
 if (Platform.OS !== 'web') {
   // 상대가 그림을 보내면 앱이 꺼져 있어도 깨어나 위젯을 새로 그린다 — 화면보다 먼저 등록해야 한다
   require('./src/lib/drawingPushTask').registerDrawingPushTask();

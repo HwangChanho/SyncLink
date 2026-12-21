@@ -22,6 +22,7 @@ import { DRAW_COLORS, DRAW_WIDTHS, LOCK_BAND, isOverLimit, type Stroke } from '@
 import { logError } from '@/lib/errorLogger';
 import { showAlert } from '@/lib/webAlert';
 import { sendDrawing } from '@/services/coupleDrawingService';
+import { useLiveDrawing } from '@/hooks/useLiveDrawing';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 
@@ -66,6 +67,8 @@ function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: stri
   /** 아래 한 줄 알림 — 보내기 실패 · 종이가 가득 참 */
   const [notice, setNotice] = useState<string | null>(null);
 
+  const { live, finish } = useLiveDrawing(spaceId, strokes);
+
   const handleStroke = useCallback((stroke: Stroke) => {
     const next = [...strokes, stroke];
     if (isOverLimit(next)) {
@@ -95,6 +98,7 @@ function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: stri
     setNotice(null);
     try {
       await sendDrawing(spaceId, strokes);
+      finish();
       // 보낸 그림이 놓이는 곳(낙서장)으로 — 갔다는 것을 눈으로 본다
       router.dismissTo('/(tabs)/photos?tab=drawings');
     } catch (error) {
@@ -102,7 +106,7 @@ function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: stri
       setNotice(t('couple.err_unknown'));
       setSending(false);
     }
-  }, [spaceId, strokes, t]);
+  }, [spaceId, strokes, finish, t]);
 
   const leave = useCallback(() => {
     if (strokes.length === 0) {
@@ -135,6 +139,16 @@ function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: stri
           >
             <Ionicons name="arrow-undo-outline" size={24} color={CRAYON.ink} />
           </Pressable>
+        </View>
+
+        {/* 상대 iPhone 에 실시간으로 보이는 중(받을 수 있을 때만). 자리를 늘 비워 둬 종이가 들썩이지 않는다 */}
+        <View style={styles.liveRow}>
+          {live && (
+            <View style={styles.live} testID="couple-draw-live">
+              <View style={styles.liveDot} />
+              <Text style={styles.liveText} numberOfLines={1}>{t('couple.d_live')}</Text>
+            </View>
+          )}
         </View>
 
         {/* 종이 — 남는 자리에 들어가는 가장 큰 정사각형 */}
@@ -225,6 +239,10 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', marginHorizontal: -12 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, textAlign: 'center', fontFamily: CRAYON_DISPLAY_FONT, fontSize: 26, color: CRAYON.ink },
+  liveRow: { height: 30, alignItems: 'center' },
+  live: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 30, paddingHorizontal: 14, borderRadius: 15, backgroundColor: CRAYON.ink },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: CRAYON.coral },
+  liveText: { fontSize: 13, color: CRAYON.card },
   area: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   band: {
     position: 'absolute', left: 8, right: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: CRAYON.divider, borderRadius: 14,

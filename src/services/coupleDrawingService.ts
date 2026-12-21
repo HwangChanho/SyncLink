@@ -3,7 +3,7 @@
  *
  * 보내면 서버 트리거가 상대에게 알림을 바로 보내고, 상대 폰이 뒤에서 깨어나 위젯을 새로 그린다.
  */
-import { getCurrentUserId } from '@/lib/supabase';
+import { getCurrentUserId, supabase } from '@/lib/supabase';
 import type { Stroke } from '@/lib/drawing';
 import { supa } from './space/_internals';
 
@@ -67,6 +67,21 @@ export async function sendDrawing(spaceId: string, strokes: Stroke[]): Promise<v
   if (!me) throw new Error('로그인이 필요합니다.');
   const { error } = await supa.from('couple_drawings').insert({ space_id: spaceId, sender_id: me, strokes }) as { error: Error | null };
   if (error) throw error;
+}
+
+/**
+ * 그리는 중인 그림을 상대 iPhone 의 실시간 현황에 더한다(Edge Function live-drawing).
+ * @param phase   - draw 그리는 중 · sent 보냄 · cancel 그만둠
+ * @param strokes - encodeLive 로 줄인 획 글
+ * @returns 상대 화면에 보이는 중인가. false 면 받을 수 있는 기기가 없다
+ * @throws 네트워크·서버 오류
+ */
+export async function sendLiveDrawing(spaceId: string, phase: 'draw' | 'sent' | 'cancel', strokes: string): Promise<boolean> {
+  const { data, error } = await supabase.functions.invoke<{ live: boolean }>('live-drawing', {
+    body: { space_id: spaceId, phase, strokes },
+  });
+  if (error) throw error;
+  return data?.live ?? false;
 }
 
 /** 내가 보낸 그림을 지운다(상대 낙서장에서도 사라진다) */

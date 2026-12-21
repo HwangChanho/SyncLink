@@ -629,6 +629,7 @@ const ja = {
     d_width_1: 'ふつう',
     d_width_2: '太い',
     d_full: '紙がいっぱいです',
+    d_live: 'リアルタイムで表示中',
   },
 } as const;
 

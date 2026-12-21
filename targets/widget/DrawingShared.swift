@@ -48,6 +48,17 @@ enum Drawing {
     return path
   }
 
+  /// 실시간 현황의 획 글을 푼다 — src/lib/liveDrawing.ts 의 encodeLive 와 짝.
+  /// 획들을 «.» 로 잇고, 획 = 색 한 글자 + 굵기 한 글자 + 좌표마다 36진 두 글자.
+  static func decode(_ text: String) -> [DrawStroke] {
+    text.split(separator: ".").compactMap { part in
+      let chars = Array(part)
+      guard chars.count >= 6, let c = chars[0].wholeNumberValue, let w = chars[1].wholeNumberValue else { return nil }
+      let points = stride(from: 2, to: chars.count - 1, by: 2).compactMap { Int(String(chars[$0...($0 + 1)]), radix: 36).map(Double.init) }
+      return DrawStroke(c: c, w: w, p: points)
+    }
+  }
+
   /// 잠금 화면 띠 안에 그은 것이 있나 — 하나도 없으면 띠 대신 그림 전체를 작게 보인다(빈 칸이 뜨지 않게)
   static func touchesLockBand(_ strokes: [DrawStroke]) -> Bool {
     strokes.contains { s in

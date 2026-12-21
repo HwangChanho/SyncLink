@@ -632,6 +632,7 @@ const zh = {
     d_width_1: '中',
     d_width_2: '粗',
     d_full: '纸已经画满了',
+    d_live: '正在实时显示',
   },
 } as const;
 

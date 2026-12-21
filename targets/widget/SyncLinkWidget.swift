@@ -373,7 +373,7 @@ private func hand(_ size: CGFloat) -> Font { .custom("Gaegu-Bold", fixedSize: si
 
 // MARK: - 그림 조각
 
-private struct HeartShape: Shape {
+struct HeartShape: Shape {
   func path(in r: CGRect) -> Path {
     // 앱의 HeartMark(24×22 격자)와 같은 모양
     func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x / 24 * r.width, y: r.minY + y / 22 * r.height) }
@@ -949,5 +949,6 @@ struct SyncLinkWidgetBundle: WidgetBundle {
     SyncLinkCheckWidget()
     SyncLinkLockScreenWidget()
     SyncLinkDrawingWidget()
+    if #available(iOS 16.2, *) { LiveDrawing() }
   }
 }
