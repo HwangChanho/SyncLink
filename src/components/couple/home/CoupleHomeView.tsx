@@ -7,7 +7,8 @@
  *  ├ MilestoneCard 다음 기념일 D-N + 막대
  *  ├ QuestionCard  오늘의 질문 상태 + 콕 찌르기
  *  ├ TodayCard     오늘 일정·할 일(누가)
- *  └ PhotoPair     최근 사진 두 장
+ *  ├ PhotoPair     최근 사진 두 장
+ *  └ DrawFab       오른쪽 아래 연필 — 그림 그려 보내기(상대가 있을 때만)
  * 데이터·누름 처리는 모두 밖에서 받는다 — 실제 홈(CoupleHome)과 둘러보기 예시(CoupleHomeDemo)가 같은 모습을 쓴다.
  * 폭 480 기둥(다른 커플 화면과 같다) · 종이 바탕 고정(다크 모드는 아직 정하지 않음).
  */
@@ -19,6 +20,7 @@ import { CRAYON } from '@/constants/coupleTheme';
 import type { Milestone } from '@/lib/coupleMilestones';
 import type { CoupleQuestionState, QuestionView } from '@/lib/coupleQuestionDay';
 import type { CouplePhoto } from '@/services/couplePhotoService';
+import { DrawFab } from '@/components/couple/draw/DrawFab';
 import { HomeHero } from './HomeHero';
 import { MilestoneCard } from './MilestoneCard';
 import { PhotoPair } from './PhotoPair';
@@ -59,13 +61,15 @@ export interface CoupleHomeViewProps {
   onOpenToday: () => void;
   onCompleteTodo: (todoId: string) => void;
   onOpenPhotos: () => void;
+  /** 그림 그리기 — 없으면 연필을 숨긴다(상대가 없음 · 둘러보기) */
+  onDraw?: (() => void) | undefined;
 }
 
 export function CoupleHomeView(props: CoupleHomeViewProps) {
   const {
     myName, partnerName, startedOn, milestone, questionView, questionState, nudging, nudgeNotice,
     todayItems, photos, savingDate, notice, badge, afterHero, refreshing, onRefresh,
-    onPickDate, onCall, onNudge, onOpenQuestion, onOpenToday, onCompleteTodo, onOpenPhotos,
+    onPickDate, onCall, onNudge, onOpenQuestion, onOpenToday, onCompleteTodo, onOpenPhotos, onDraw,
   } = props;
 
   return (
@@ -104,6 +108,7 @@ export function CoupleHomeView(props: CoupleHomeViewProps) {
         <PhotoPair photos={photos} onOpen={onOpenPhotos} />
         <View style={styles.bottom} />
       </ScrollView>
+      {onDraw && <DrawFab onPress={onDraw} />}
     </SafeAreaView>
   );
 }
@@ -112,5 +117,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: CRAYON.paper },
   column: { width: '100%', maxWidth: COLUMN_MAX, alignSelf: 'center', paddingHorizontal: SIDE, gap: 16 },
   notice: { fontSize: 13, color: CRAYON.danger, textAlign: 'center' },
-  bottom: { height: 24 },
+  // 마지막 사진이 연필에 가리지 않을 만큼
+  bottom: { height: 84 },
 });

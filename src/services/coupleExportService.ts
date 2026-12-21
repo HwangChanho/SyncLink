@@ -1,5 +1,5 @@
 /**
- * coupleExportService — 커플 기록 내보내기: 사진은 앨범에, 답·일정은 파일 하나로(LEAD 12-21).
+ * coupleExportService — 커플 기록 내보내기: 사진은 앨범에, 답·그림·일정은 파일 하나로(LEAD 12-21).
  * 끊기 전(먼저 내보내기)에도, 끊긴 뒤 보관 중에도 같은 길을 쓴다.
  */
 import type { TFunction } from 'i18next';
@@ -57,8 +57,8 @@ export async function exportCouple(input: {
     input.onProgress(photos.length, photos.length);
   }
 
-  // 2) 답·일정 → 파일 하나
-  if (data.answers.length > 0 || data.events.length > 0) {
+  // 2) 답·그림·일정 → 파일 하나
+  if (data.answers.length > 0 || data.drawings.length > 0 || data.events.length > 0) {
     await shareHtmlFile(
       `uriharu-${formatLocalDate(new Date())}.html`,
       buildArchiveHtml(data, input.myName, input.locale, input.t),

@@ -1,0 +1,76 @@
+/**
+ * coupleDrawingService — 손글씨 그림의 서버 호출만 담당한다(2.0 단계 D-2 · 표 083, 알림 092).
+ *
+ * 보내면 서버 트리거가 상대에게 알림을 바로 보내고, 상대 폰이 뒤에서 깨어나 위젯을 새로 그린다.
+ */
+import { getCurrentUserId } from '@/lib/supabase';
+import type { Stroke } from '@/lib/drawing';
+import { supa } from './space/_internals';
+
+/** 그림 한 장 */
+export interface CoupleDrawing {
+  id: string;
+  senderId: string;
+  strokes: Stroke[];
+  createdAt: string;
+}
+
+/** couple_drawings 한 행 */
+interface DrawingRow {
+  id: string;
+  sender_id: string;
+  strokes: Stroke[];
+  created_at: string;
+}
+
+const COLUMNS = 'id, sender_id, strokes, created_at';
+/** 낙서장이 한 번에 읽는 수 */
+const PAGE = 100;
+
+const toDrawing = (r: DrawingRow): CoupleDrawing => ({ id: r.id, senderId: r.sender_id, strokes: r.strokes, createdAt: r.created_at });
+
+/**
+ * 낙서장 — 주고받은 그림, 최신순.
+ * @param spaceId - 커플 공간 id
+ * @param before  - 이 시각보다 앞의 것(다음 쪽). 생략하면 처음부터
+ * @returns 최대 100장
+ */
+export async function listDrawings(spaceId: string, before?: string): Promise<CoupleDrawing[]> {
+  let query = supa.from('couple_drawings').select(COLUMNS).eq('space_id', spaceId)
+    .order('created_at', { ascending: false }).limit(PAGE);
+  if (before) query = query.lt('created_at', before);
+  const { data, error } = await query as { data: DrawingRow[] | null; error: Error | null };
+  if (error) throw error;
+  return (data ?? []).map(toDrawing);
+}
+
+/**
+ * 상대가 나에게 보낸 가장 새 그림 — 위젯에 띄울 것.
+ * @returns 없으면 null
+ */
+export async function latestDrawingForMe(spaceId: string): Promise<CoupleDrawing | null> {
+  const me = await getCurrentUserId();
+  if (!me) return null;
+  const { data, error } = await supa.from('couple_drawings').select(COLUMNS).eq('space_id', spaceId).neq('sender_id', me)
+    .order('created_at', { ascending: false }).limit(1) as { data: DrawingRow[] | null; error: Error | null };
+  if (error) throw error;
+  const row = data?.[0];
+  return row ? toDrawing(row) : null;
+}
+
+/**
+ * 그림을 보낸다.
+ * @throws 로그인 안 됨 · 서버 오류(끊긴 커플 포함)
+ */
+export async function sendDrawing(spaceId: string, strokes: Stroke[]): Promise<void> {
+  const me = await getCurrentUserId();
+  if (!me) throw new Error('로그인이 필요합니다.');
+  const { error } = await supa.from('couple_drawings').insert({ space_id: spaceId, sender_id: me, strokes }) as { error: Error | null };
+  if (error) throw error;
+}
+
+/** 내가 보낸 그림을 지운다(상대 낙서장에서도 사라진다) */
+export async function deleteDrawing(id: string): Promise<void> {
+  const { error } = await supa.from('couple_drawings').delete().eq('id', id) as { error: Error | null };
+  if (error) throw error;
+}

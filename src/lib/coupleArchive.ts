@@ -1,12 +1,13 @@
 /**
  * coupleArchive — 커플 기록 내보내기의 «글 파일»과 보관 기한 계산(2.0 · 연결 끊기, LEAD 12-21).
  *
- * 내보내기 = 사진은 폰 앨범에, 답·일정은 이 HTML 파일 하나에. HTML 로 만드는 까닭: 어느 폰·컴퓨터에서나
+ * 내보내기 = 사진은 폰 앨범에, 답·그림·일정은 이 HTML 파일 하나에. HTML 로 만드는 까닭: 어느 폰·컴퓨터에서나
  * 바로 열리고, 글자 깨짐이 없고(문자표를 파일 안에 적는다), 앱을 지운 뒤에도 읽을 수 있다.
  */
 import type { TFunction } from 'i18next';
 import { CRAYON } from '@/constants/coupleTheme';
 import { formatDotDate, formatLocalDate } from './coupleDays';
+import { drawingSvg, type Stroke } from './drawing';
 import type { SupportedLocale } from './i18n';
 
 /** 끊긴 뒤 보관하는 날수 — 서버(090 my_ended_couples · purge-ended-couples)와 같은 값 */
@@ -25,6 +26,7 @@ export interface CoupleArchive {
     /** 상대가 아직 답하지 않았으면 null */
     partner: string | null;
   }[];
+  drawings: { strokes: Stroke[]; at: string; mine: boolean }[];
   events: {
     title: string;
     start_at: string;
@@ -55,7 +57,7 @@ function esc(text: string): string {
 }
 
 /**
- * 답·일정을 한 장짜리 HTML 로 만든다.
+ * 답·그림·일정을 한 장짜리 HTML 로 만든다.
  *
  * @param archive - 서버가 준 묶음
  * @param myName  - 내 이름
@@ -74,6 +76,9 @@ export function buildArchiveHtml(archive: CoupleArchive, myName: string, locale:
       <p><b class="me">${me}</b>${esc(a.mine)}</p>
       ${a.partner != null ? `<p><b class="you">${partner}</b>${esc(a.partner)}</p>` : ''}
     </section>`).join('');
+
+  const drawings = archive.drawings.map((d) => `
+    <figure class="card">${drawingSvg(d.strokes)}<figcaption><b class="${d.mine ? 'me' : 'you'}">${d.mine ? me : partner}</b>${formatDotDate(formatLocalDate(new Date(d.at)))}</figcaption></figure>`).join('');
 
   const events = archive.events.map((e) => {
     const start = new Date(e.start_at);
@@ -94,12 +99,14 @@ h2{font-size:20px;margin:36px 0 12px}h3{font-size:17px;margin:0 0 8px}
 .card{background:${CRAYON.card};border:2px solid ${CRAYON.ink};border-radius:18px;padding:16px 18px;margin:0 0 12px;break-inside:avoid}
 p{margin:6px 0}b{display:inline-block;margin-right:8px;padding:0 8px;border-radius:9px;font-size:13px}
 .me{background:${CRAYON.butter}}.you{background:${CRAYON.sky}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}figure{margin:0!important}figcaption{font-size:13px;color:${CRAYON.inkSub}}
 ul{list-style:none;margin:0;padding:0}li{padding:10px 0;border-bottom:1px dashed ${CRAYON.divider}}
 li span{display:block;font-size:13px;color:${CRAYON.inkSub}}small{display:block;color:${CRAYON.inkSub}}
 </style></head><body><main>
 <h1>${me} <i>♥</i> ${partner}</h1>
 ${archive.started_on ? `<p class="since">${esc(t('couple.h_since', { date: formatDotDate(archive.started_on) }))}</p>` : ''}
 ${answers ? `<h2>${esc(t('couple.x_answers'))}</h2>${answers}` : ''}
+${drawings ? `<h2>${esc(t('couple.d_album'))}</h2><div class="grid">${drawings}</div>` : ''}
 ${events ? `<h2>${esc(t('couple.x_events'))}</h2><ul>${events}</ul>` : ''}
 </main></body></html>
 `;

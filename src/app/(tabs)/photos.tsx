@@ -5,14 +5,14 @@
  *   - 날짜 = 찍은 날(사진 정보) — 모르면 올린 날(lib/couplePhotoDates). 같은 날 첫 장에만 «12/20» 표시.
  *   - 누르면 크게 보기(PhotoViewer) — 내가 올린 사진만 지울 수 있다(083 정책).
  *   - 시안의 «달력 | 모아보기» 전환은 넣지 않았다 — 달력 보기는 캘린더 탭 날짜 칸이 맡는다(같은 사진을 두 곳에 두지 않음).
- *   - 손글씨 «그림» 칸(LEAD 12-20 낙서장 자리)은 손글씨 기능(D-2, 네이티브)과 함께 넣는다.
+ *   - 머리줄의 «사진 | 그림» 으로 우리 낙서장(손글씨, CoupleDrawings)과 오간다. 알림·보내기 뒤에는 ?tab=drawings 로 바로 연다.
  *   - 무료는 둘이 합쳐 100장(087): 장수를 «12 / 100장»으로 보이고, 차면 «+» 가 결제 화면으로 간다. Pro 는 장수만.
  * 화면 원칙: 제목 한 줄 · 그림(사진)이 전부 · 주 버튼 하나(+).
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
@@ -21,6 +21,8 @@ import { Text } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { Polaroid } from '@/components/couple/Polaroid';
 import { PhotoViewer } from '@/components/couple/PhotoViewer';
+import { AlbumTitle, type AlbumTab } from '@/components/couple/draw/AlbumTitle';
+import { CoupleDrawings } from '@/components/couple/draw/CoupleDrawings';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { firstOfDayIndexes, groupByMonth } from '@/lib/couplePhotoDates';
 import {
@@ -68,10 +70,29 @@ export default function PhotosScreenEntry() {
   const hasCouple = useCoupleStore((s) => s.couple != null);
   if (!isAuthenticated) return <PhotosDemo />;
   if (!hasCouple) return <CoupleRetry />;
-  return <PhotosScreen />;
+  return <Album />;
 }
 
-function PhotosScreen() {
+/** 사진과 그림(낙서장) 중 하나 */
+function Album() {
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<AlbumTab>('photos');
+  // 그림 알림·보내기 뒤에 들어오면 그림 칸으로. 읽은 뒤 지워야 다음에 같은 알림을 눌러도 다시 움직인다
+  useEffect(() => {
+    if (params.tab !== 'drawings') return;
+    setTab('drawings');
+    router.setParams({ tab: undefined });
+  }, [params.tab]);
+
+  const title = <AlbumTitle tab={tab} onChange={setTab} />;
+  return (
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      {tab === 'photos' ? <PhotosScreen title={title} /> : <CoupleDrawings header={title} />}
+    </SafeAreaView>
+  );
+}
+
+function PhotosScreen({ title }: { title: ReactNode }) {
   const { t, i18n } = useTranslation();
   const spaceId = useCoupleStore((s) => s.couple?.spaceId ?? null);
   const myId = useAuthStore((s) => s.user?.id ?? null);
@@ -168,7 +189,7 @@ function PhotosScreen() {
 
   const header = (
     <View style={styles.header}>
-      <Text style={styles.title} accessibilityRole="header">{t('couple.p_title')}</Text>
+      {title}
       {photos.length > 0 && (
         <Text style={styles.count} testID="couple-photos-count">
           {isPro
@@ -181,7 +202,7 @@ function PhotosScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+    <>
       {phase === 'loading' && <View style={styles.column}>{header}<ActivityIndicator color={CRAYON.coral} style={styles.loader} /></View>}
 
       {phase === 'error' && (
@@ -271,7 +292,7 @@ function PhotosScreen() {
         onClose={() => setViewing(null)}
         onDelete={(p) => { void handleDelete(p); }}
       />
-    </SafeAreaView>
+    </>
   );
 }
 
@@ -280,7 +301,6 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: COLUMN_MAX, alignSelf: 'center', paddingHorizontal: SIDE },
   listPad: { paddingBottom: 100 },
   header: { paddingTop: 12, paddingBottom: 4, gap: 2 },
-  title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 32, color: CRAYON.ink },
   sub: { fontSize: 14, color: CRAYON.inkSub, textAlign: 'center' },
   count: { fontSize: 14, color: CRAYON.inkSub },
   notice: { fontSize: 13, color: CRAYON.danger },

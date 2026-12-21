@@ -140,6 +140,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       onOpenToday={() => router.push('/(tabs)/calendar')}
       onCompleteTodo={(id) => { void toggleTodo(id); }}
       onOpenPhotos={() => router.push('/(tabs)/photos')}
+      onDraw={couple.partner ? () => router.push('/couple/draw') : undefined}
     />
   );
 }

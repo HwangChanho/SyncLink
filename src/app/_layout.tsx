@@ -691,6 +691,9 @@ export default function RootLayout() {
         } else if (data['type'] === 'couple_nudge') {
           // 2.0 콕 찌르기(085 → dispatch-notifications) — 오늘의 질문으로
           router.push('/(tabs)/question');
+        } else if (data['type'] === 'couple_drawing') {
+          // 상대가 그림을 보냄(092) — 낙서장으로
+          router.push('/(tabs)/photos?tab=drawings');
         } else if (data['type'] === 'couple_ended') {
           // 상대가 연결을 끊음(090) — 다시 읽으면 이동 규칙이 지난 기록 화면을 보여 준다
           void useCoupleStore.getState().refresh();

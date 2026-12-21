@@ -21,7 +21,7 @@ beforeEach(() => {
   jest.mocked(signPhotoPaths).mockImplementation((paths) => Promise.resolve(new Map(paths.map((p) => [p, `https://x/${p}`]))));
   jest.mocked(savePhoto).mockResolvedValue(undefined);
 });
-const archive = (over: object) => rpc.mockResolvedValue({ data: { partner: null, started_on: null, photos: [], answers: [], events: [], ...over }, error: null });
+const archive = (over: object) => rpc.mockResolvedValue({ data: { partner: null, started_on: null, photos: [], answers: [], drawings: [], events: [], ...over }, error: null });
 
 describe('exportCouple', () => {
   it('사진을 모두 저장하고 글 파일을 한 번 보낸다', async () => {
