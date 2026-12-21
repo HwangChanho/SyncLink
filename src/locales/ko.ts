@@ -88,7 +88,7 @@ const ko = {
       error: '로그인 중 오류가 발생했습니다.',
     },
     logout: {
-      confirm: '로그아웃 하시겠습니까?',
+      confirm: '로그아웃할까요?',
       button: '로그아웃',
       failed: '로그아웃에 실패했습니다.',
     },
