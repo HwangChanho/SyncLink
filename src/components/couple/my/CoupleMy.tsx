@@ -26,9 +26,10 @@ import { Text } from '@/components/common/AppText';
 import { HeartMark, Seat } from '@/components/couple/CoupleArt';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonInputSheet } from '@/components/couple/CrayonInputSheet';
+import { CrayonRow } from '@/components/couple/CrayonRow';
 import { StartedOnPicker } from '@/components/couple/home/StartedOnPicker';
 import { DevDashboard } from '@/components/DevDashboard';
-import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
+import { CRAYON, CRAYON_DISPLAY_FONT, SETTINGS_CARD } from '@/constants/coupleTheme';
 import { daysTogether, formatDotDate } from '@/lib/coupleDays';
 import { logError } from '@/lib/errorLogger';
 import * as authService from '@/services/authService';
@@ -136,7 +137,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
         {/* 사귄 날 */}
         <CrayonBox seed={41} style={styles.card}>
           <StartedOnPicker value={couple.startedOn} saving={savingDate} onPick={(v) => { void pickDate(v); }} testID="couple-my-started-on">
-            <Row
+            <CrayonRow
               label={t('couple.my_started_on')}
               value={couple.startedOn ? formatDotDate(couple.startedOn) : t('couple.my_set')}
               last
@@ -147,7 +148,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
 
         {/* Pro — 한 명이 결제하면 둘 다 */}
         <CrayonBox seed={43} fill={PRO_FILL} style={styles.card}>
-          <Row
+          <CrayonRow
             label="Pro"
             sub={proSub}
             value={plan === 'pro' ? t('couple.my_pro_active') : undefined}
@@ -159,18 +160,18 @@ export function CoupleMy({ couple }: CoupleMyProps) {
 
         {/* 알림 · 언어 · 문의하기 */}
         <CrayonBox seed={47} style={styles.card}>
-          <Row label={t('couple.my_notifications')} onPress={() => router.push('/settings/notifications')} testID="couple-my-notifications" />
-          <Row label={t('couple.my_language')} value={LANGUAGE_NAME[lang] ?? lang} onPress={() => router.push('/settings/language')} testID="couple-my-language" />
-          <Row label={t('couple.my_support')} onPress={() => router.push('/settings/support')} testID="couple-my-support" last />
+          <CrayonRow label={t('couple.my_notifications')} onPress={() => router.push('/settings/notifications')} testID="couple-my-notifications" />
+          <CrayonRow label={t('couple.my_language')} value={LANGUAGE_NAME[lang] ?? lang} onPress={() => router.push('/settings/language')} testID="couple-my-language" />
+          <CrayonRow label={t('couple.my_support')} onPress={() => router.push('/settings/support')} testID="couple-my-support" last />
         </CrayonBox>
 
         {/* 계정 · 앱 잠금(앱만 — 브라우저엔 생체 인증이 없다) · 국가 */}
         <CrayonBox seed={53} style={styles.card}>
-          <Row label={t('couple.my_account')} onPress={() => router.push('/settings/account')} testID="couple-my-account" />
+          <CrayonRow label={t('couple.my_account')} onPress={() => router.push('/settings/account')} testID="couple-my-account" />
           {Platform.OS !== 'web' && (
-            <Row label={t('couple.my_app_lock')} onPress={() => router.push('/settings/app-lock')} testID="couple-my-app-lock" />
+            <CrayonRow label={t('couple.my_app_lock')} onPress={() => router.push('/settings/app-lock')} testID="couple-my-app-lock" />
           )}
-          <Row label={t('couple.my_country')} onPress={() => router.push('/settings/country')} testID="couple-my-country" last />
+          <CrayonRow label={t('couple.my_country')} onPress={() => router.push('/settings/country')} testID="couple-my-country" last />
         </CrayonBox>
 
         {/* 작은 글 — 별점 · 라이선스 · 버전 */}
@@ -211,54 +212,13 @@ const PRO_FILL = '#FFF4D2';
 /** 두 사람 동그라미 지름 */
 const SEAT_SIZE = 72;
 
-interface RowProps {
-  label: string;
-  /** 이름 아래 작은 글(선택) */
-  sub?: string | undefined;
-  /** 오른쪽 값(선택) */
-  value?: string | undefined;
-  /** 누름 — 없으면 겉모습만(부모가 누름을 맡을 때 · 웹 날짜 입력칸 겹침) */
-  onPress?: (() => void) | undefined;
-  /** 카드 마지막 줄이면 아래 점선을 안 긋는다 */
-  last?: boolean | undefined;
-  testID?: string | undefined;
-}
-
-/** Row — 카드 안 한 줄: 이름(·작은 글) … 값 › */
-function Row({ label, sub, value, onPress, last, testID }: RowProps) {
-  const body = (
-    <View style={[styles.row, !last && styles.rowDivider]}>
-      <View style={styles.rowText}>
-        <Text style={styles.rowLabel}>{label}</Text>
-        {sub && <Text style={styles.rowSub}>{sub}</Text>}
-      </View>
-      {value && <Text style={styles.rowValue}>{value}</Text>}
-      <Text style={styles.chevron}>›</Text>
-    </View>
-  );
-  if (!onPress) return body;
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" testID={testID}>
-      {({ pressed }) => <View style={pressed && styles.pressed}>{body}</View>}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: CRAYON.paper },
   column: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
   title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 28, color: CRAYON.ink, paddingTop: 12 },
   people: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, paddingTop: 4 },
   since: { textAlign: 'center', fontSize: 13, color: CRAYON.inkSub, marginTop: -4 },
-  card: { paddingHorizontal: 16, paddingVertical: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingVertical: 10, gap: 8 },
-  rowDivider: { borderBottomWidth: 1, borderStyle: 'dashed', borderBottomColor: CRAYON.divider },
-  rowText: { flex: 1, gap: 2 },
-  rowLabel: { fontSize: 16, color: CRAYON.ink },
-  rowSub: { fontSize: 12, color: CRAYON.inkSub },
-  rowValue: { fontSize: 14, color: CRAYON.inkSub },
-  chevron: { fontSize: 18, color: CRAYON.inkSub },
-  pressed: { opacity: 0.6 },
+  card: SETTINGS_CARD,
   notice: { fontSize: 13, color: CRAYON.danger, textAlign: 'center' },
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14, paddingTop: 4 },
   footerLink: { fontSize: 12, color: CRAYON.inkSub, textDecorationLine: 'underline' },

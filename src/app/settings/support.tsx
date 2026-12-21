@@ -5,26 +5,18 @@
  * 아무 일도 일어나지 않았고(사용자는 보낸 줄 안다), 메일 앱이 없는 기기엔 경로가
  * 아예 없었다. 이제 여기서 받아 서버에 저장하고 관리자 메일로 알린다.
  *
- * My 탭 → 서비스 정보 → "버그 제보 · 문의" 에서 진입.
+ * 마이 → «문의하기» 에서 진입.
  */
 
 import { useState } from 'react';
-import {
-  ScrollView,
-  View,
-  Pressable,
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useColors, type ColorTokens } from '@/hooks/useColors';
-import { spacing, radius } from '@/constants/spacing';
-import { textStyles } from '@/constants/typography';
+import { Text, TextInput } from '@/components/common/AppText';
+import { CrayonBox } from '@/components/couple/CrayonBox';
+import { CrayonButton } from '@/components/couple/CrayonButton';
+import { CrayonScreen } from '@/components/couple/CrayonScreen';
+import { CRAYON } from '@/constants/coupleTheme';
 import { showAlert } from '@/lib/webAlert';
 import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
@@ -34,11 +26,8 @@ import {
   SUPPORT_MSG_MIN,
   type SupportKind,
 } from '@/services/supportService';
-import { Text, TextInput } from '@/components/common/AppText';
 
 export default function SupportScreen() {
-  const colors = useColors();
-  const styles = makeStyles(colors);
   const { t } = useTranslation();
 
   const user = useAuthStore((s) => s.user);
@@ -80,181 +69,75 @@ export default function SupportScreen() {
     }
   };
 
-  const KINDS: { value: SupportKind; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-    { value: 'bug', label: t('support.kind_bug'), icon: 'bug-outline' },
-    { value: 'inquiry', label: t('support.kind_inquiry'), icon: 'chatbubble-ellipses-outline' },
+  const KINDS: { value: SupportKind; label: string }[] = [
+    { value: 'bug', label: t('support.kind_bug') },
+    { value: 'inquiry', label: t('support.kind_inquiry') },
   ];
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()} hitSlop={8}>
-          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t('support.title')}</Text>
-        <View style={styles.back} />
+    <CrayonScreen title={t('couple.my_support')}>
+      {/* 종류 — 고른 쪽이 버터색 */}
+      <View style={styles.kinds}>
+        {KINDS.map(({ value, label }, i) => (
+          <Pressable
+            key={value}
+            style={styles.kind}
+            onPress={() => setKind(value)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: kind === value }}
+            testID={`support-kind-${value}`}
+          >
+            <CrayonBox seed={83 + i} radius={24} strokeWidth={2} fill={kind === value ? CRAYON.butter : CRAYON.card} style={styles.kindBox}>
+              <Text style={styles.kindText}>{label}</Text>
+            </CrayonBox>
+          </Pressable>
+        ))}
       </View>
 
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
-      >
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Text style={styles.intro}>{t('support.intro')}</Text>
+      {/* 본문 — 입력칸 바탕은 상자가 그린다 */}
+      <CrayonBox seed={89}>
+        <TextInput
+          style={styles.message}
+          value={message}
+          onChangeText={setMessage}
+          placeholder={kind === 'bug' ? t('support.placeholder_bug') : t('support.placeholder_inquiry')}
+          placeholderTextColor={CRAYON.inkSub}
+          multiline
+          textAlignVertical="top"
+          maxLength={SUPPORT_MSG_MAX}
+          editable={!sending}
+          testID="support-message"
+        />
+      </CrayonBox>
 
-          {/* 종류 선택 */}
-          <View style={styles.kindRow}>
-            {KINDS.map((k) => {
-              const active = kind === k.value;
-              return (
-                <Pressable
-                  key={k.value}
-                  style={[styles.kindChip, active && styles.kindChipActive]}
-                  onPress={() => setKind(k.value)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
-                >
-                  <Ionicons
-                    name={k.icon}
-                    size={18}
-                    color={active ? colors.primary : colors.textSecondary}
-                  />
-                  <Text style={[styles.kindText, active && styles.kindTextActive]}>{k.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* 본문 */}
+      {/* 비로그인 사용자만 회신 주소를 묻는다 — 로그인 상태면 계정 메일을 쓴다. */}
+      {!user && (
+        <CrayonBox seed={97} radius={24}>
           <TextInput
-            style={styles.input}
-            value={message}
-            onChangeText={setMessage}
-            placeholder={
-              kind === 'bug' ? t('support.placeholder_bug') : t('support.placeholder_inquiry')
-            }
-            placeholderTextColor={colors.textTertiary}
-            multiline
-            textAlignVertical="top"
-            maxLength={SUPPORT_MSG_MAX}
+            style={styles.email}
+            value={replyEmail}
+            onChangeText={setReplyEmail}
+            placeholder={t('support.reply_email_label')}
+            placeholderTextColor={CRAYON.inkSub}
+            autoCapitalize="none"
+            keyboardType="email-address"
             editable={!sending}
           />
-          <Text style={styles.counter}>
-            {trimmed.length} / {SUPPORT_MSG_MAX}
-          </Text>
+        </CrayonBox>
+      )}
 
-          {/* 비로그인 사용자만 회신 주소를 묻는다 — 로그인 상태면 계정 메일을 쓴다. */}
-          {!user && (
-            <>
-              <Text style={styles.label}>{t('support.reply_email_label')}</Text>
-              <TextInput
-                style={styles.emailInput}
-                value={replyEmail}
-                onChangeText={setReplyEmail}
-                placeholder={t('support.reply_email_placeholder')}
-                placeholderTextColor={colors.textTertiary}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                editable={!sending}
-              />
-            </>
-          )}
-
-          <Text style={styles.note}>{t('support.diagnostics_note')}</Text>
-
-          <Pressable
-            style={[styles.submit, !canSubmit && styles.submitDisabled]}
-            onPress={handleSubmit}
-            disabled={!canSubmit}
-          >
-            {sending
-              ? <ActivityIndicator color="#fff" />
-              : <Text style={styles.submitText}>{t('support.submit')}</Text>}
-          </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      <CrayonButton label={t('support.submit')} onPress={() => { void handleSubmit(); }} disabled={!canSubmit} loading={sending} testID="support-submit" />
+      <Text style={styles.note}>{t('support.diagnostics_note')}</Text>
+    </CrayonScreen>
   );
 }
 
-function makeStyles(colors: ColorTokens) {
-  return StyleSheet.create({
-    safe: { flex: 1, backgroundColor: colors.background },
-    flex: { flex: 1 },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: spacing[3],
-      paddingVertical: spacing[2],
-    },
-    back: { width: 32, alignItems: 'flex-start' },
-    headerTitle: { ...textStyles.labelLg, color: colors.textPrimary },
-    content: { padding: spacing[4], paddingBottom: spacing[6] * 2 },
-    intro: { ...textStyles.body, color: colors.textSecondary, marginBottom: spacing[4] },
-    kindRow: { flexDirection: 'row', gap: spacing[2], marginBottom: spacing[4] },
-    kindChip: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingVertical: spacing[3],
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-    },
-    kindChipActive: { borderColor: colors.primary, backgroundColor: colors.primary + '18' },
-    kindText: { ...textStyles.body, color: colors.textSecondary },
-    kindTextActive: { color: colors.primary, fontWeight: '600' },
-    input: {
-      minHeight: 160,
-      padding: spacing[3],
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-      color: colors.textPrimary,
-      ...textStyles.body,
-    },
-    counter: {
-      ...textStyles.caption,
-      color: colors.textTertiary,
-      textAlign: 'right',
-      marginTop: 4,
-    },
-    label: { ...textStyles.bodySm, color: colors.textPrimary, marginTop: spacing[4], marginBottom: 6 },
-    emailInput: {
-      padding: spacing[3],
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-      color: colors.textPrimary,
-      ...textStyles.body,
-    },
-    note: {
-      ...textStyles.caption,
-      color: colors.textTertiary,
-      marginTop: spacing[4],
-      lineHeight: 18,
-    },
-    submit: {
-      marginTop: spacing[4],
-      paddingVertical: spacing[3],
-      borderRadius: radius.md,
-      backgroundColor: colors.primary,
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: 50,
-    },
-    submitDisabled: { opacity: 0.45 },
-    submitText: { ...textStyles.body, color: '#fff', fontWeight: '600' },
-  });
-}
+const styles = StyleSheet.create({
+  kinds: { flexDirection: 'row', gap: 10 },
+  kind: { flex: 1 },
+  kindBox: { height: 48, alignItems: 'center', justifyContent: 'center' },
+  kindText: { fontSize: 15, color: CRAYON.ink, fontWeight: '700' },
+  message: { minHeight: 170, padding: 16, fontSize: 16, lineHeight: 23, color: CRAYON.ink },
+  email: { height: 48, paddingHorizontal: 18, fontSize: 16, color: CRAYON.ink },
+  note: { fontSize: 12, lineHeight: 18, color: CRAYON.inkSub, textAlign: 'center' },
+});

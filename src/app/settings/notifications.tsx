@@ -1,100 +1,49 @@
 /**
- * Notification settings screen.
+ * 알림 설정 — 스위치 하나: 상대가 일정을 넣거나 고치면 알림.
  *
- * Displays toggles for user-facing notification preferences:
- *  - 일정 리마인더 (event_reminder): receive reminder 30 min before events
- *  - Space 활동 알림 (space_activity): push when a Space member changes an event
- *  - 공유 일정 알림 (event_share): push when an event is shared to your Space
- *
- * Settings are persisted to users.notification_preferences JSONB
- * via authService.updateNotificationPreferences().
+ * 저장: users.notification_preferences.space_activity (authService.updateNotificationPreferences)
+ * 🔴 옛 화면의 «일정 리마인더»(event_reminder)·«공유 일정 알림»(event_share) 스위치는 뺐다(12-21) —
+ *    그 값을 읽는 코드가 앱·서버 어디에도 없어 눌러도 아무 일이 없었다. 서버(dispatch-notifications)는
+ *    space_activity 만 본다. 콕 찌르기는 이 스위치와 상관없이 온다.
+ * 웹에서는 브라우저 알림을 켜는 버튼이 더 보인다(브라우저는 누름 없이 권한을 물을 수 없다).
  *
  * Route: /settings/notifications
- * Entry: My 탭 → 설정 → 알림 설정
- *
- * TASK-501 (Sprint 5)
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  StyleSheet,
-  Switch,
-  ActivityIndicator,
-  Alert,
-  Platform,
-  ScrollView,
-  TouchableOpacity,
-} from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { Text } from '@/components/common/AppText';
+import { CrayonBox } from '@/components/couple/CrayonBox';
+import { CrayonButton } from '@/components/couple/CrayonButton';
+import { CrayonRow } from '@/components/couple/CrayonRow';
+import { CrayonScreen } from '@/components/couple/CrayonScreen';
+import { CrayonSwitch } from '@/components/couple/CrayonSwitch';
+import { APP_BRAND } from '@/constants/config';
+import { CRAYON, SETTINGS_CARD } from '@/constants/coupleTheme';
 import {
   requestWebPushPermission,
   getWebPushPermission,
   type WebPushRegistrationResult,
 } from '@/hooks/useWebPush';
 import { showAlert } from '@/lib/webAlert';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
-import { useColors } from '@/hooks/useColors';
-import { spacing, radius } from '@/constants/spacing';
-import { APP_BRAND } from '@/constants/config';
-import { textStyles } from '@/constants/typography';
 import {
   updateNotificationPreferences,
   DEFAULT_NOTIFICATION_PREFERENCES,
   type NotificationPreferences,
 } from '@/services/authService';
 import { useAuthStore } from '@/stores/authStore';
-import { Text } from '@/components/common/AppText';
-
-// ─── Toggle row config ────────────────────────────────────────────────────────
-
-interface ToggleConfig {
-  key: keyof NotificationPreferences;
-  label: string;
-  description: string;
-}
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 export default function NotificationsSettingsScreen() {
-  // Resolve active theme colors for dark mode support (TASK-700)
   const { t } = useTranslation();
-  const colors = useColors();
-  const styles = makeStyles(colors);
-  const router = useRouter();
-
-  /** Toggles built from i18n to respond to locale changes. */
-  const TOGGLES: ToggleConfig[] = [
-    {
-      key:         'event_reminder',
-      label:       t('notification.event_reminder'),
-      description: t('notification.event_reminder_desc'),
-    },
-    {
-      key:         'space_activity',
-      label:       t('notification.space_activity'),
-      description: t('notification.space_activity_desc'),
-    },
-    {
-      key:         'event_share',
-      label:       t('notification.event_share'),
-      description: t('notification.event_share_desc'),
-    },
-  ];
-
   const { user, setUser } = useAuthStore();
 
-  // Read initial preferences from user profile (fall back to defaults)
-  const [prefs, setPrefs] = useState<NotificationPreferences>(() => ({
-    ...DEFAULT_NOTIFICATION_PREFERENCES,
-    ...(user as (typeof user & { notification_preferences?: NotificationPreferences }) | null)
-      ?.notification_preferences,
-  }));
-
-  /** True while saving a preference change to the server. */
-  const [savingKey, setSavingKey] = useState<keyof NotificationPreferences | null>(null);
+  /** 서버에 저장된 값(없으면 기본 = 켬) */
+  const saved = (user as (typeof user & { notification_preferences?: NotificationPreferences }) | null)
+    ?.notification_preferences?.space_activity ?? DEFAULT_NOTIFICATION_PREFERENCES.space_activity;
+  /** 저장하는 동안 먼저 보여 줄 값(null = 저장 중 아님) */
+  const [pending, setPending] = useState<boolean | null>(null);
+  const [failed, setFailed] = useState(false);
 
   // ── Web push permission state ────────────────────────────────────────────
   // On web only: track whether the browser has granted notification access.
@@ -141,259 +90,45 @@ export default function NotificationsSettingsScreen() {
     }
   }, []);
 
-  // Keep local state in sync if user profile is updated externally
-  useEffect(() => {
-    const userWithPrefs = user as (typeof user & {
-      notification_preferences?: NotificationPreferences;
-    }) | null;
-    if (userWithPrefs?.notification_preferences) {
-      setPrefs(prev => ({
-        ...prev,
-        ...userWithPrefs.notification_preferences,
-      }));
-    }
-  }, [user]);
-
-  // ── Toggle handler ────────────────────────────────────────────────────────
-
-  /**
-   * Toggle a single notification preference.
-   * Optimistically updates local state, then persists to DB.
-   * Reverts on failure with an error alert.
-   *
-   * @param key   - Which preference to toggle
-   * @param value - New value (true = enabled)
-   */
-  const handleToggle = useCallback(async (
-    key: keyof NotificationPreferences,
-    value: boolean,
-  ) => {
-    // Optimistic update
-    const prev = prefs[key];
-    setPrefs(p => ({ ...p, [key]: value }));
-    setSavingKey(key);
-
+  /** 스위치 — 먼저 바꿔 보이고 저장한다. 실패하면 되돌아가고 한 줄로 알린다 */
+  const toggle = useCallback(async (value: boolean) => {
+    setPending(value);
+    setFailed(false);
     try {
-      const updated = await updateNotificationPreferences({ [key]: value });
-      setUser(updated);
-    } catch (err) {
-      // Revert optimistic change
-      setPrefs(p => ({ ...p, [key]: prev }));
-      Alert.alert(t('common.error'), err instanceof Error ? err.message : t('notification.save_failed'));
+      setUser(await updateNotificationPreferences({ space_activity: value }));
+    } catch {
+      setFailed(true);
     } finally {
-      setSavingKey(null);
+      setPending(null);
     }
-  }, [prefs, setUser, t]);
+  }, [setUser]);
 
-  // ── Render ────────────────────────────────────────────────────────────────
-
+  const label = t('notification.partner_change');
   return (
-    <SafeAreaView style={styles.safeArea}>
-      {/* ── Navigation header with back button ── */}
-      <View style={styles.navHeader}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backButton}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityLabel={t('common.back')}
-        >
-          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.navTitle}>{t('settings.notif_title')}</Text>
-        {/* Spacer to keep title centered */}
-        <View style={styles.backButton} />
-      </View>
+    <CrayonScreen title={t('couple.my_notifications')}>
+      <CrayonBox seed={79} style={SETTINGS_CARD}>
+        <CrayonRow
+          label={label}
+          right={<CrayonSwitch value={pending ?? saved} onChange={(v) => { void toggle(v); }} disabled={pending !== null} label={label} testID="notif-partner-change" />}
+          last
+        />
+      </CrayonBox>
+      {failed && <Text style={styles.error}>{t('notification.save_failed')}</Text>}
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Section header */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{t('settings.notif_title')}</Text>
-          <Text style={styles.sectionSubtitle}>{t('settings.notif_subtitle')}</Text>
-        </View>
-
-        {/* Toggle card */}
-        <View style={styles.card}>
-          {TOGGLES.map((toggle, index) => (
-            <View key={toggle.key}>
-              {/* Separator between items */}
-              {index > 0 && <View style={styles.separator} />}
-
-              <View style={styles.toggleRow}>
-                {/* Label + description */}
-                <View style={styles.toggleInfo}>
-                  <Text style={styles.toggleLabel}>{toggle.label}</Text>
-                  <Text style={styles.toggleDescription}>{toggle.description}</Text>
-                </View>
-
-                {/* Switch / loading indicator */}
-                {savingKey === toggle.key ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <Switch
-                    value={prefs[toggle.key]}
-                    onValueChange={v => { void handleToggle(toggle.key, v); }}
-                    trackColor={{ false: colors.border, true: colors.primary }}
-                    thumbColor={colors.surface}
-                    ios_backgroundColor={colors.border}
-                    disabled={savingKey !== null}
-                  />
-                )}
-              </View>
-            </View>
-          ))}
-        </View>
-
-        {/*
-          Web-only: explicit "알림 활성화" CTA. Browsers (especially Safari)
-          reject Notification.requestPermission() unless triggered from a
-          user gesture, so we can't auto-prompt on mount — the user has to
-          tap this button.
-        */}
-        {Platform.OS === 'web' && webPushPerm !== 'unsupported' && webPushPerm !== 'granted' && (
-          <TouchableOpacity
-            style={styles.webPushCta}
-            onPress={() => { void handleEnableWebPush(); }}
-            disabled={webPushBusy}
-            activeOpacity={0.85}
-          >
-            {webPushBusy
-              ? <ActivityIndicator color={colors.textInverse} />
-              : (
-                <Text style={styles.webPushCtaText}>
-                  {webPushPerm === 'denied'
-                    ? t('settings.notif_web_blocked')
-                    : t('settings.notif_web_enable')}
-                </Text>
-              )}
-          </TouchableOpacity>
-        )}
-        {Platform.OS === 'web' && webPushPerm === 'granted' && (
-          <Text style={[styles.note, { color: colors.success ?? colors.primary }]}>
-            {t('settings.notif_web_enabled')}
-          </Text>
-        )}
-
-        {/* Info note */}
-        <Text style={styles.note}>{t('settings.notif_device_note')}</Text>
-      </ScrollView>
-    </SafeAreaView>
+      {Platform.OS === 'web' && webPushPerm !== 'unsupported' && webPushPerm !== 'granted' && (
+        <CrayonButton
+          label={webPushPerm === 'denied' ? t('settings.notif_web_blocked') : t('settings.notif_web_enable')}
+          onPress={() => { void handleEnableWebPush(); }}
+          loading={webPushBusy}
+          testID="notif-web-enable"
+        />
+      )}
+      {Platform.OS !== 'web' && <Text style={styles.note}>{t('settings.notif_device_note')}</Text>}
+    </CrayonScreen>
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-/**
- * Dynamic styles factory — receives current theme color tokens.
- * Must be called inside the component to react to theme changes.
- *
- * @param colors - Active theme color tokens from useColors()
- */
-function makeStyles(colors: ReturnType<typeof useColors>) {
-  return StyleSheet.create({
-  safeArea: {
-    flex:            1,
-    backgroundColor: colors.backgroundAlt,
-  },
-
-  // ── Navigation header ────────────────────────────────────────────────────
-  navHeader: {
-    flexDirection:     'row',
-    alignItems:        'center',
-    justifyContent:    'space-between',
-    paddingHorizontal: spacing[2],
-    paddingVertical:   spacing[3],
-    backgroundColor:   colors.backgroundAlt,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  navTitle: {
-    ...textStyles.labelLg,
-    color: colors.textPrimary,
-    flex:  1,
-    textAlign: 'center',
-  },
-  backButton: {
-    width:  40,
-    height: 40,
-    alignItems:      'center',
-    justifyContent:  'center',
-  },
-
-  content: {
-    padding: spacing[4],
-    gap:     spacing[4],
-  },
-
-  // ── Section header ───────────────────────────────────────────────────────
-  sectionHeader: {
-    gap: spacing[1],
-    paddingBottom: spacing[2],
-  },
-  sectionTitle: {
-    ...textStyles.h3,
-    color: colors.textPrimary,
-  },
-  sectionSubtitle: {
-    ...textStyles.bodySm,
-    color: colors.textSecondary,
-  },
-
-  // ── Toggle card ──────────────────────────────────────────────────────────
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius:    radius.xl,
-    borderWidth:     1,
-    borderColor:     colors.border,
-    overflow:        'hidden',
-  },
-  separator: {
-    height:          1,
-    backgroundColor: colors.border,
-    marginHorizontal: spacing[4],
-  },
-  toggleRow: {
-    flexDirection:  'row',
-    alignItems:     'center',
-    paddingHorizontal: spacing[4],
-    paddingVertical:   spacing[4],
-    gap:            spacing[3],
-  },
-  toggleInfo: {
-    flex: 1,
-    gap:  spacing[0.5],
-  },
-  toggleLabel: {
-    ...textStyles.labelLg,
-    color: colors.textPrimary,
-  },
-  toggleDescription: {
-    ...textStyles.caption,
-    color: colors.textTertiary,
-  },
-
-  // ── Note ─────────────────────────────────────────────────────────────────
-  note: {
-    ...textStyles.caption,
-    color:     colors.textTertiary,
-    textAlign: 'center',
-    paddingHorizontal: spacing[2],
-  },
-
-  // ── Web push CTA ─────────────────────────────────────────────────────────
-  webPushCta: {
-    backgroundColor: colors.primary,
-    paddingVertical: spacing[3],
-    borderRadius: radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  webPushCtaText: {
-    ...textStyles.labelLg,
-    color: colors.textInverse,
-    fontWeight: '600',
-  },
-  });
-}
+const styles = StyleSheet.create({
+  note: { fontSize: 12, lineHeight: 18, color: CRAYON.inkSub, textAlign: 'center' },
+  error: { fontSize: 13, color: CRAYON.danger, textAlign: 'center' },
+});

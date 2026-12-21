@@ -4,9 +4,9 @@
  * or has failed.
  *
  * Storage layout:
- *   - `@synclink/pin_salt` — 32-byte hex salt kept in `expo-secure-store`
+ *   - `synclink.pin_salt` — 32-byte hex salt kept in `expo-secure-store`
  *     (iOS Keychain / Android Keystore). Survives app reinstall on iOS.
- *   - `@synclink/pin_hash` — SHA-256 hex digest of (pin || salt), stored in
+ *   - `synclink.pin_hash` — SHA-256 hex digest of (pin || salt), stored in
  *     `expo-secure-store` alongside the salt. Both values are required to
  *     verify; missing either means no PIN has been set yet.
  *
@@ -24,8 +24,9 @@ import * as Crypto from 'expo-crypto';
 
 // ─── Storage keys ─────────────────────────────────────────────────────────────
 
-const PIN_SALT_KEY = '@synclink/pin_salt';
-const PIN_HASH_KEY = '@synclink/pin_hash';
+// 🔴 SecureStore 키는 영숫자·. - _ 만 된다('@'·'/' 를 쓰면 읽기·쓰기가 전부 오류 — 12-21 까지 그랬다)
+const PIN_SALT_KEY = 'synclink.pin_salt';
+const PIN_HASH_KEY = 'synclink.pin_hash';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 

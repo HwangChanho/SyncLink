@@ -11,18 +11,16 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { View, Alert, StyleSheet, Pressable } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert } from 'react-native';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { useColors } from '@/hooks/useColors';
-import { spacing, radius } from '@/constants/spacing';
-import { textStyles } from '@/constants/typography';
+import { CrayonBox } from '@/components/couple/CrayonBox';
+import { CrayonRow } from '@/components/couple/CrayonRow';
+import { CrayonScreen } from '@/components/couple/CrayonScreen';
+import { SETTINGS_CARD } from '@/constants/coupleTheme';
 import { useAppLockStore } from '@/stores/appLockStore';
 import { clearPin, hasPin, setPin, verifyPin } from '@/services/pinLockService';
 import { PinPad } from '@/components/common/PinPad';
-import { Text } from '@/components/common/AppText';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -42,10 +40,7 @@ type Step =
 
 export default function PinSettingsScreen() {
   const { t } = useTranslation();
-  const colors = useColors();
-  const styles = makeStyles(colors);
 
-  const pinEnabled     = useAppLockStore((s) => s.pinEnabled);
   const setPinEnabled  = useAppLockStore((s) => s.setPinEnabled);
 
   /** True once we know whether a PIN has ever been set on this device. */
@@ -126,30 +121,12 @@ export default function PinSettingsScreen() {
   const renderStep = () => {
     switch (step) {
       case 'menu':
-        // Simple list of actions for users who already have a PIN.
+        // 이미 비밀번호가 있을 때 — 바꾸기 · 끄기 두 줄
         return (
-          <View style={styles.menu}>
-            <Text style={styles.menuTitle}>{t('pin_lock.title')}</Text>
-            <Text style={styles.menuDescription}>{t('pin_lock.description')}</Text>
-
-            <Pressable
-              style={styles.menuButton}
-              onPress={() => { setDraftPin(null); setStep('change_new'); bumpReset(); }}
-            >
-              <Ionicons name="key-outline" size={20} color={colors.primary} />
-              <Text style={styles.menuButtonText}>{t('pin_lock.change')}</Text>
-            </Pressable>
-
-            <Pressable
-              style={[styles.menuButton, styles.menuButtonDestructive]}
-              onPress={() => { setStep('verify_current'); bumpReset(); }}
-            >
-              <Ionicons name="lock-open-outline" size={20} color={colors.error} />
-              <Text style={[styles.menuButtonText, { color: colors.error }]}>
-                {t('pin_lock.disable')}
-              </Text>
-            </Pressable>
-          </View>
+          <CrayonBox seed={103} style={SETTINGS_CARD}>
+            <CrayonRow label={t('pin_lock.change')} onPress={() => { setDraftPin(null); setStep('change_new'); bumpReset(); }} testID="pin-change" />
+            <CrayonRow label={t('pin_lock.disable')} onPress={() => { setStep('verify_current'); bumpReset(); }} danger last testID="pin-disable" />
+          </CrayonBox>
         );
 
       case 'enter_new':
@@ -219,114 +196,8 @@ export default function PinSettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable
-          style={styles.backButton}
-          onPress={() => router.back()}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t('pin_lock.title')}</Text>
-        <View style={styles.headerRight} />
-      </View>
-
-      {/* Content */}
-      <View style={styles.content}>
-        {hasSaved === null ? null : renderStep()}
-      </View>
-
-      {/* Enable/disable summary strip */}
-      {hasSaved && (
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>
-            {pinEnabled ? t('pin_lock.enable') : t('pin_lock.disable')}
-          </Text>
-        </View>
-      )}
-    </SafeAreaView>
+    <CrayonScreen title={t('settings.lock_pin')}>
+      {hasSaved === null ? null : renderStep()}
+    </CrayonScreen>
   );
-}
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-function makeStyles(colors: ReturnType<typeof useColors>) {
-  return StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colors.backgroundAlt,
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems:    'center',
-      height:        56,
-      paddingHorizontal: spacing[4],
-      backgroundColor:   colors.surface,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
-    backButton: {
-      width: 40,
-      alignItems: 'flex-start',
-    },
-    headerTitle: {
-      ...textStyles.labelLg,
-      color:     colors.textPrimary,
-      flex:      1,
-      textAlign: 'center',
-    },
-    headerRight: { width: 40 },
-    content: {
-      flex: 1,
-      paddingTop: spacing[8],
-      alignItems: 'center',
-    },
-    footer: {
-      padding: spacing[4],
-      alignItems: 'center',
-    },
-    footerText: {
-      ...textStyles.caption,
-      color: colors.textSecondary,
-    },
-
-    // Menu (existing PIN)
-    menu: {
-      width: '100%',
-      padding: spacing[5],
-      gap: spacing[3],
-      alignItems: 'stretch',
-    },
-    menuTitle: {
-      ...textStyles.h3,
-      color: colors.textPrimary,
-      textAlign: 'center',
-    },
-    menuDescription: {
-      ...textStyles.bodySm,
-      color: colors.textSecondary,
-      textAlign: 'center',
-      marginBottom: spacing[4],
-    },
-    menuButton: {
-      flexDirection: 'row',
-      alignItems:    'center',
-      gap:           spacing[3],
-      paddingVertical:   spacing[4],
-      paddingHorizontal: spacing[4],
-      backgroundColor: colors.surface,
-      borderRadius:    radius.lg,
-      borderWidth:     1,
-      borderColor:     colors.border,
-    },
-    menuButtonDestructive: {
-      borderColor: colors.error,
-    },
-    menuButtonText: {
-      ...textStyles.labelLg,
-      color: colors.textPrimary,
-    },
-  });
 }

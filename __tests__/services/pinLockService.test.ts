@@ -25,8 +25,8 @@ describe('pinLockService', () => {
       await setPin('1234');
 
       const store = (SecureStore as unknown as { _store: Map<string, string> })._store;
-      const salt = store.get('@synclink/pin_salt');
-      const hash = store.get('@synclink/pin_hash');
+      const salt = store.get('synclink.pin_salt');
+      const hash = store.get('synclink.pin_hash');
       expect(salt).toMatch(/^[0-9a-f]+$/);
       expect(hash).toMatch(/^[0-9a-f]+$/);
       // The hash must not equal the PIN — we are storing a digest.
@@ -42,14 +42,14 @@ describe('pinLockService', () => {
     it('reuses an existing salt when rotating the PIN', async () => {
       await setPin('1234');
       const store = (SecureStore as unknown as { _store: Map<string, string> })._store;
-      const salt1 = store.get('@synclink/pin_salt');
+      const salt1 = store.get('synclink.pin_salt');
 
       await setPin('9999');
-      const salt2 = store.get('@synclink/pin_salt');
+      const salt2 = store.get('synclink.pin_salt');
 
       expect(salt2).toBe(salt1);
       // But the hash should have rotated.
-      const hash2 = store.get('@synclink/pin_hash');
+      const hash2 = store.get('synclink.pin_hash');
       expect(hash2).toBeDefined();
     });
   });
@@ -86,12 +86,12 @@ describe('pinLockService', () => {
     it('clearPin removes the hash but keeps the salt for consistency', async () => {
       await setPin('1234');
       const store = (SecureStore as unknown as { _store: Map<string, string> })._store;
-      const saltBefore = store.get('@synclink/pin_salt');
+      const saltBefore = store.get('synclink.pin_salt');
 
       await clearPin();
 
       await expect(hasPin()).resolves.toBe(false);
-      const saltAfter = store.get('@synclink/pin_salt');
+      const saltAfter = store.get('synclink.pin_salt');
       expect(saltAfter).toBe(saltBefore);
     });
 

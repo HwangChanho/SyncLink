@@ -112,10 +112,10 @@ const en = {
       banner_desc: 'Sign in to save your schedule and share it with family and friends',
       banner_cta: 'Sign in',
       gate_title: 'Sign in required',
-      gate_my: 'Your profile and settings are available after signing in',
+      gate_my: 'Sign in to see your info',
       gate_spaces: 'Space sharing is available after signing in',
       gate_analytics: 'Schedule analytics is available after signing in',
-      gate_cta: 'Sign in to continue',
+      gate_cta: 'Sign in',
       demo_badge: 'Example',
       demo_meeting: 'Team meeting',
       demo_dinner: 'Dinner plans',
@@ -131,7 +131,7 @@ const en = {
       sheet_later: 'Maybe later',
     },
     login: {
-      tagline: 'Your schedule, together — powered by AI',
+      tagline: 'Our day, just the two of us',
       google: 'Continue with Google',
       kakao: 'Continue with Kakao',
       apple: 'Continue with Apple',
@@ -154,7 +154,7 @@ const en = {
     },
     delete_account: {
       button: 'Delete Account',
-      confirm: 'All your data (events, todos, Spaces) will be permanently deleted.\nAre you sure?',
+      confirm: 'Your events, to-dos, photos and answers will all be erased for good.\nDelete your account?',
       failed: 'Failed to delete account.',
     },
   },
@@ -551,6 +551,7 @@ const en = {
   },
 
   notification: {
+    partner_change: 'When your partner adds or edits an event',
     permission_required: 'Permission Required',
     permission_desc: 'Notification permission is required to receive alerts.',
     event_reminder: 'Event Reminder',
@@ -659,6 +660,15 @@ const en = {
   },
 
   settings: {
+    country_hint: 'Holidays from this country show on your calendar',
+    country_KR: 'South Korea',
+    country_US: 'United States',
+    country_JP: 'Japan',
+    country_other: 'Other',
+    lock_bio: 'Unlock with face or fingerprint',
+    lock_bio_none: 'Not available on this device',
+    lock_pin: 'Unlock with 4 digits',
+    lock_on: 'On',
     app_lock: 'App Lock',
     app_lock_desc: 'Lock the app with Face ID or Touch ID. Authentication is required when returning from background.',
     authenticate: 'Authenticate',
@@ -670,7 +680,7 @@ const en = {
     notif_web_enable: 'Enable notifications in this browser',
     notif_web_blocked: 'Notifications blocked by browser',
     notif_web_enabled: '✓ Notifications are enabled in this browser.',
-    notif_device_note: 'Device-level notification permission must be granted.\nAllow 우리하루 notifications in the system Settings app.',
+    notif_device_note: 'Not getting alerts? Turn them on for this app in your device settings.',
     licenses_title: 'Open-source licenses',
     licenses_intro: 'This app uses the following open-source and third-party libraries. Full license texts are available in each project repository.',
     cat_color_label: 'Color',

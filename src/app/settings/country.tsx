@@ -1,125 +1,67 @@
 /**
- * Country settings — v1.2.0.
- *
- * 사용자가 거주 국가를 선택. 캘린더 공휴일/지역 포맷에 사용. default 'KR'.
- * 변경 즉시 DB persist + authStore 갱신 (다음 캘린더 fetch 부터 새 공휴일 적용).
+ * 국가 설정 — 고른 나라의 공휴일이 캘린더에 보인다. 누르면 바로 저장하고, 고른 나라에 하트.
  */
-
-import { ScrollView, View, Pressable, StyleSheet, Alert } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { useColors, type ColorTokens } from '@/hooks/useColors';
-import { useAuthStore } from '@/stores/authStore';
-import { setUserCountry } from '@/services/userProfileService';
-import { SUPPORTED_COUNTRIES, type CountryCode } from '@/services/holidayService';
-import { spacing, radius } from '@/constants/spacing';
-import { textStyles } from '@/constants/typography';
+import { ActivityIndicator, StyleSheet } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
+import { HeartMark } from '@/components/couple/CoupleArt';
+import { CrayonBox } from '@/components/couple/CrayonBox';
+import { CrayonRow } from '@/components/couple/CrayonRow';
+import { CrayonScreen } from '@/components/couple/CrayonScreen';
+import { CRAYON, SETTINGS_CARD } from '@/constants/coupleTheme';
+import { logError } from '@/lib/errorLogger';
+import { SUPPORTED_COUNTRIES, type CountryCode } from '@/services/holidayService';
+import { setUserCountry } from '@/services/userProfileService';
+import { useAuthStore } from '@/stores/authStore';
 
 export default function CountrySettingsScreen() {
-  const colors = useColors();
-  const styles = makeStyles(colors);
+  const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const current = (user?.country_code ?? 'KR') as CountryCode;
+  /** 저장 중인 나라(그 줄에 도는 표시) */
   const [saving, setSaving] = useState<CountryCode | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const handlePick = useCallback(async (code: CountryCode) => {
+  const pick = useCallback(async (code: CountryCode) => {
     if (code === current || !user) return;
     setSaving(code);
+    setFailed(false);
     try {
       await setUserCountry(code);
-      // authStore 도 즉시 갱신 → 다른 화면이 reactive 하게 새 country 사용.
-      setUser({ ...user, country_code: code });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '국가 변경 실패';
-      Alert.alert('오류', msg);
+      setUser({ ...user, country_code: code }); // 캘린더가 바로 새 공휴일을 쓰게
+    } catch (error) {
+      void logError({ context: 'settings.country', error });
+      setFailed(true);
     } finally {
       setSaving(null);
     }
   }, [current, user, setUser]);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
-        </Pressable>
-        <Text style={styles.headerTitle}>국가</Text>
-        <View style={styles.back} />
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.intro}>
-          선택한 국가의 공휴일이 캘린더에 자동으로 표시됩니다.
-        </Text>
-
-        {SUPPORTED_COUNTRIES.map((opt) => {
-          const active = opt.code === current;
-          return (
-            <Pressable
-              key={opt.code}
-              onPress={() => handlePick(opt.code)}
-              disabled={saving !== null}
-              style={[styles.row, active && styles.rowActive]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-            >
-              <Text style={[styles.rowLabel, active && styles.rowLabelActive]}>
-                {opt.label}
-              </Text>
-              {active && (
-                <Ionicons name="checkmark" size={20} color={colors.primary} />
-              )}
-              {saving === opt.code && !active && (
-                <Text style={styles.savingText}>저장 중…</Text>
-              )}
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </SafeAreaView>
+    <CrayonScreen title={t('couple.my_country')}>
+      <Text style={styles.hint}>{t('settings.country_hint')}</Text>
+      <CrayonBox seed={67} style={SETTINGS_CARD}>
+        {SUPPORTED_COUNTRIES.map(({ code }, i) => (
+          <CrayonRow
+            key={code}
+            label={t(`settings.country_${code}`)}
+            selected={code === current}
+            right={saving === code ? <ActivityIndicator size="small" color={CRAYON.coral} /> : code === current ? <HeartMark /> : null}
+            onPress={() => { void pick(code); }}
+            disabled={saving !== null}
+            last={i === SUPPORTED_COUNTRIES.length - 1}
+            testID={`settings-country-row-${code}`}
+          />
+        ))}
+      </CrayonBox>
+      {failed && <Text style={styles.error}>{t('couple.err_unknown')}</Text>}
+    </CrayonScreen>
   );
 }
 
-function makeStyles(colors: ColorTokens) {
-  return StyleSheet.create({
-    safe: { flex: 1, backgroundColor: colors.background },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: spacing[3],
-      paddingVertical: spacing[2],
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
-    back: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-    headerTitle: { ...textStyles.h3, color: colors.textPrimary },
-    scroll: { padding: spacing[4], gap: spacing[2] },
-    intro: {
-      ...textStyles.bodySm,
-      color: colors.textSecondary,
-      marginBottom: spacing[3],
-    },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      padding: spacing[4],
-      borderRadius: radius.lg,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-    },
-    rowActive: {
-      borderColor: colors.primary,
-      backgroundColor: colors.surface,
-    },
-    rowLabel: { ...textStyles.body, color: colors.textPrimary },
-    rowLabelActive: { color: colors.primary, fontWeight: '600' },
-    savingText: { ...textStyles.caption, color: colors.textTertiary },
-  });
-}
+const styles = StyleSheet.create({
+  hint: { fontSize: 13, color: CRAYON.inkSub, textAlign: 'center' },
+  error: { fontSize: 13, color: CRAYON.danger, textAlign: 'center' },
+});

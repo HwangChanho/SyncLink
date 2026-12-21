@@ -20,7 +20,7 @@ export default function MyScreen() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const couple = useCoupleStore((s) => s.couple);
   if (!isAuthenticated) {
-    return <GuestGate description={t('auth.guest.gate_my')} icon="person-outline" testID="guest-gate-my" />;
+    return <GuestGate description={t('auth.guest.gate_my')} testID="guest-gate-my" />;
   }
   if (!couple) return <CoupleRetry />;
   return <CoupleMy couple={couple} />;

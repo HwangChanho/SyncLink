@@ -1,46 +1,38 @@
 /**
- * GuestGate — full-screen "sign in to use this" placeholder shown in place
- * of a login-required tab's real content while the user is browsing as a
- * guest (Part A of the 2026-06-04 guest-entry plan). Built on EmptyState so
- * it matches the app's other empty states. The CTA opens the login screen.
- *
- * Used by the My / Spaces / Analytics tabs, which are inherently tied to a
- * signed-in account.
+ * GuestGate — 로그인해야 쓰는 탭을 둘러보는 중에 열었을 때의 안내: 그림 · 한 줄 · 로그인 버튼.
+ * 마이 탭과 (단계 I 에서 없앨) 스페이스 탭이 쓴다.
  */
-
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useColors } from '@/hooks/useColors';
-import { EmptyState } from '@/components/common/EmptyState';
+import { Text } from '@/components/common/AppText';
+import { LoveLetter } from '@/components/couple/CoupleArt';
+import { CrayonButton } from '@/components/couple/CrayonButton';
+import { CRAYON } from '@/constants/coupleTheme';
 
-interface GuestGateProps {
-  /** Context-specific subtitle, e.g. t('auth.guest.gate_my'). */
+export interface GuestGateProps {
+  /** 한 줄 안내, 예: t('auth.guest.gate_my') */
   description: string;
-  /** Glyph for the badge (defaults to a lock). */
-  icon?: keyof typeof Ionicons.glyphMap;
   testID?: string;
 }
 
-export function GuestGate({ description, icon = 'lock-closed-outline', testID }: GuestGateProps) {
+export function GuestGate({ description, testID }: GuestGateProps) {
   const { t } = useTranslation();
-  const colors = useColors();
   const router = useRouter();
-
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} edges={['bottom', 'left', 'right']}>
-      <EmptyState
-        icon={icon}
-        title={t('auth.guest.gate_title')}
-        description={description}
-        actionLabel={t('auth.guest.gate_cta')}
-        onAction={() => router.push('/auth/login')}
-        {...(testID ? { testID } : {})}
-      />
+    <SafeAreaView style={styles.fill} testID={testID}>
+      <LoveLetter width={112} />
+      <Text style={styles.text}>{description}</Text>
+      <View style={styles.button}>
+        <CrayonButton label={t('auth.guest.gate_cta')} onPress={() => router.push('/auth/login')} testID="guest-gate-login" />
+      </View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({
+  fill: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingHorizontal: 32, backgroundColor: CRAYON.paper },
+  text: { fontSize: 16, color: CRAYON.ink, textAlign: 'center' },
+  button: { width: '100%', maxWidth: 280 },
+});

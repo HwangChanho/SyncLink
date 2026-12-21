@@ -117,10 +117,10 @@ const ko = {
       banner_desc: '로그인하면 일정을 저장하고 가족·친구와 공유할 수 있어요',
       banner_cta: '로그인',
       gate_title: '로그인이 필요해요',
-      gate_my: '내 정보와 설정은 로그인 후 이용할 수 있어요',
+      gate_my: '로그인하면 내 정보를 볼 수 있어요',
       gate_spaces: 'Space 공유는 로그인 후 이용할 수 있어요',
       gate_analytics: '일정 분석은 로그인 후 이용할 수 있어요',
-      gate_cta: '로그인하고 이용하기',
+      gate_cta: '로그인',
       demo_badge: '예시',
       demo_meeting: '팀 회의',
       demo_dinner: '저녁 약속',
@@ -136,7 +136,7 @@ const ko = {
       sheet_later: '다음에',
     },
     login: {
-      tagline: '함께하는 일정, AI가 챙겨드려요',
+      tagline: '둘만의 하루를 함께',
       google: 'Google로 시작하기',
       kakao: '카카오로 시작하기',
       apple: 'Apple로 시작하기',
@@ -159,7 +159,7 @@ const ko = {
     },
     delete_account: {
       button: '회원 탈퇴',
-      confirm: '탈퇴 시 모든 데이터(일정, 할일, Space)가 영구적으로 삭제됩니다.\n정말 탈퇴하시겠습니까?',
+      confirm: '일정·할 일·사진·질문 답이 모두 지워지고 되돌릴 수 없어요.\n탈퇴할까요?',
       failed: '계정 삭제에 실패했습니다.',
     },
   },
@@ -568,6 +568,7 @@ const ko = {
   },
 
   notification: {
+    partner_change: '상대가 일정을 넣거나 고치면',
     permission_required: '권한 필요',
     permission_desc: '알림을 받으려면 권한이 필요합니다.',
     event_reminder: '일정 리마인더',
@@ -676,6 +677,15 @@ const ko = {
   },
 
   settings: {
+    country_hint: '고른 나라의 공휴일이 캘린더에 보여요',
+    country_KR: '대한민국',
+    country_US: '미국',
+    country_JP: '일본',
+    country_other: '그 밖의 나라',
+    lock_bio: '얼굴·지문으로 열기',
+    lock_bio_none: '이 기기에서는 쓸 수 없어요',
+    lock_pin: '숫자 4자리로 열기',
+    lock_on: '켜짐',
     app_lock: '앱 잠금',
     app_lock_desc: 'Face ID 또는 Touch ID로 앱을 잠급니다. 백그라운드에서 돌아올 때 인증이 필요합니다.',
     authenticate: '인증하기',
@@ -688,7 +698,7 @@ const ko = {
     notif_web_enable: '이 브라우저에 알림 활성화',
     notif_web_blocked: '브라우저에서 알림 차단됨',
     notif_web_enabled: '✓ 이 브라우저는 알림이 활성화되어 있습니다.',
-    notif_device_note: '알림을 받으려면 기기의 알림 권한이 허용되어 있어야 합니다.\n설정 앱에서 우리하루의 알림을 허용해 주세요.',
+    notif_device_note: '알림이 안 오면 기기 설정에서 우리하루 알림을 켜 주세요.',
     licenses_title: '오픈소스 라이선스',
     licenses_intro: '이 앱은 다음 오픈소스 및 외부 라이브러리를 사용합니다. 각 라이선스의 전문은 해당 프로젝트 저장소에서 확인할 수 있습니다.',
     cat_color_label: '색상',

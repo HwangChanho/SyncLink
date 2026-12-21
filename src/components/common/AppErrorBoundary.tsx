@@ -19,6 +19,7 @@ import { View, Pressable, StyleSheet } from 'react-native';
 import { logError } from '@/lib/errorLogger';
 import { spacing, radius } from '@/constants/spacing';
 import { textStyles } from '@/constants/typography';
+import { CRAYON } from '@/constants/coupleTheme';
 import { Text } from '@/components/common/AppText';
 
 interface Props {
@@ -81,6 +82,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing[6],
+    backgroundColor: CRAYON.paper,
   },
   title: {
     ...(textStyles.h2 as object),
@@ -88,7 +90,7 @@ const styles = StyleSheet.create({
   },
   body: {
     ...(textStyles.body as object),
-    color: '#888',
+    color: CRAYON.inkSub,
     textAlign: 'center',
     marginBottom: spacing[5],
   },
@@ -96,10 +98,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[3],
     paddingHorizontal: spacing[6],
     borderRadius: radius.full,
-    backgroundColor: '#4A6CF7',
+    backgroundColor: CRAYON.coral,
   },
   retryText: {
     ...(textStyles.label as object),
-    color: '#fff',
+    color: CRAYON.onCoral,
   },
 });

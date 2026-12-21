@@ -64,3 +64,6 @@ export const CRAYON_PALETTE: ThemePalette = {
   inputBorder: CRAYON.divider,
   inputFocus: CRAYON.coral,
 };
+
+/** 줄(CrayonRow)이 든 카드의 안쪽 여백 — 마이·설정 화면 공용 */
+export const SETTINGS_CARD = { paddingHorizontal: 16, paddingVertical: 2 } as const;

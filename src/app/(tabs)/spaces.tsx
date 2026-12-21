@@ -41,7 +41,6 @@ export default function SpacesScreen() {
     return (
       <GuestGate
         description={t('auth.guest.gate_spaces')}
-        icon="people-outline"
         testID="guest-gate-spaces"
       />
     );

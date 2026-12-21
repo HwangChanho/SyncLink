@@ -15,9 +15,8 @@
 import { memo, useCallback, useState, useEffect } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useColors } from '@/hooks/useColors';
-import { spacing, radius } from '@/constants/spacing';
-import { textStyles } from '@/constants/typography';
+import { HeartMark } from '@/components/couple/CoupleArt';
+import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { Text } from '@/components/common/AppText';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -59,8 +58,6 @@ function PinPadImpl({
   onChange,
   resetKey,
 }: PinPadProps) {
-  const colors = useColors();
-  const styles = makeStyles(colors);
   const [pin, setPin] = useState<string>('');
 
   // Clear in-progress input when the container requests a reset.
@@ -95,16 +92,10 @@ function PinPadImpl({
         </Text>
       ) : null}
 
-      {/* Dot indicators showing how many digits have been entered so far. */}
+      {/* 넣은 자릿수만큼 하트가 채워진다 */}
       <View style={styles.dotsRow}>
         {[0, 1, 2, 3].map((i) => (
-          <View
-            key={i}
-            style={[
-              styles.dot,
-              i < pin.length ? styles.dotFilled : styles.dotEmpty,
-            ]}
-          />
+          <HeartMark key={i} size={26} color={i < pin.length ? CRAYON.coral : CRAYON.divider} />
         ))}
       </View>
 
@@ -121,7 +112,6 @@ function PinPadImpl({
                   key={colIdx}
                   style={({ pressed }) => [
                     styles.key,
-                    styles.keyActive,
                     pressed && styles.keyPressed,
                   ]}
                   onPress={() => handlePress(key)}
@@ -129,7 +119,7 @@ function PinPadImpl({
                   accessibilityLabel={key === 'back' ? 'backspace' : key}
                 >
                   {key === 'back' ? (
-                    <Ionicons name="backspace-outline" size={24} color={colors.textPrimary} />
+                    <Ionicons name="backspace-outline" size={24} color={CRAYON.ink} />
                   ) : (
                     <Text style={styles.keyText}>{key}</Text>
                   )}
@@ -147,72 +137,15 @@ export const PinPad = memo(PinPadImpl);
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-function makeStyles(colors: ReturnType<typeof useColors>) {
-  return StyleSheet.create({
-    container: {
-      alignItems: 'center',
-      gap:        spacing[5],
-      paddingHorizontal: spacing[5],
-    },
-    label: {
-      ...textStyles.h3,
-      color: colors.textPrimary,
-      textAlign: 'center',
-    },
-    subLabel: {
-      ...textStyles.bodySm,
-      color: colors.textSecondary,
-      textAlign: 'center',
-    },
-    subLabelError: {
-      color: colors.error,
-    },
-    dotsRow: {
-      flexDirection: 'row',
-      gap: spacing[3],
-      marginVertical: spacing[2],
-    },
-    dot: {
-      width:        16,
-      height:       16,
-      borderRadius: radius.full,
-      borderWidth:  1,
-      borderColor:  colors.border,
-    },
-    dotEmpty: {
-      backgroundColor: 'transparent',
-    },
-    dotFilled: {
-      backgroundColor: colors.primary,
-      borderColor:     colors.primary,
-    },
-    keypad: {
-      width: '100%',
-      maxWidth: 320,
-      gap: spacing[2],
-    },
-    keypadRow: {
-      flexDirection: 'row',
-      gap:           spacing[2],
-    },
-    key: {
-      flex:         1,
-      aspectRatio:  1,
-      alignItems:     'center',
-      justifyContent: 'center',
-    },
-    keyActive: {
-      backgroundColor: colors.surface,
-      borderRadius:    radius.full,
-      borderWidth:     1,
-      borderColor:     colors.border,
-    },
-    keyPressed: {
-      backgroundColor: colors.primaryLight,
-    },
-    keyText: {
-      ...textStyles.h2,
-      color: colors.textPrimary,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  container: { width: '100%', alignItems: 'center', gap: 18, paddingHorizontal: 20 },
+  label: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 26, color: CRAYON.ink, textAlign: 'center' },
+  subLabel: { fontSize: 14, color: CRAYON.inkSub, textAlign: 'center' },
+  subLabelError: { color: CRAYON.danger },
+  dotsRow: { flexDirection: 'row', gap: 14, marginVertical: 8 },
+  keypad: { width: '100%', maxWidth: 300, gap: 6 },
+  keypadRow: { flexDirection: 'row', gap: 6 },
+  key: { flex: 1, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
+  keyPressed: { backgroundColor: CRAYON.butter },
+  keyText: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 34, color: CRAYON.ink },
+});

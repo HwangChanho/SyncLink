@@ -3,6 +3,7 @@
  *   - HeartMark : 코랄 하트
  *   - Seat      : 사람 자리 동그라미(실선 = 들어옴 · 점선 = 아직 비어 있음)
  *   - Envelope  : 오늘의 질문 봉투(숫자 배지 · 자물쇠 선택)
+ *   - LoveLetter: 하트로 봉한 편지(앱 아이콘과 같은 그림) — 로그인·시작·잠금·안내 화면
  * 얼굴·캐릭터는 그리지 않는다(LEAD 기각 이력 — 메모리 project_cute_diary_mascot).
  */
 import { StyleSheet, View } from 'react-native';
@@ -101,6 +102,19 @@ export function Envelope({ width = 64, badge = 0, locked = false }: EnvelopeProp
           <Text style={[envStyles.badgeText, { fontSize: Math.round(badgeSize * 0.55) }]}>{badge > 9 ? '9+' : String(badge)}</Text>
         </View>
       )}
+    </View>
+  );
+}
+
+/** 하트로 봉한 편지 — 봉투의 봉인 동그라미(64×44 격자의 32,25) 위에 하트를 얹는다 */
+export function LoveLetter({ width = 128 }: { width?: number }) {
+  const heart = width * (10 / 64);
+  return (
+    <View style={{ width, height: width * (44 / 64) }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Envelope width={width} />
+      <View style={{ position: 'absolute', left: width / 2 - heart / 2, top: width * (25 / 64) - heart * (11 / 24) }}>
+        <HeartMark size={heart} color={CRAYON.card} />
+      </View>
     </View>
   );
 }

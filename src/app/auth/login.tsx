@@ -17,10 +17,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons, FontAwesome } from '@expo/vector-icons';
-import { useColors } from '@/hooks/useColors';
-import { spacing, radius, componentHeight } from '@/constants/spacing';
+import { LoveLetter } from '@/components/couple/CoupleArt';
 import { APP_BRAND } from '@/constants/config';
-import { textStyles } from '@/constants/typography';
+import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { trackFunnel } from '@/services/funnelService';
 import {
   signInWithGoogle,
@@ -56,8 +55,6 @@ export default function LoginScreen() {
   useEffect(() => { void trackFunnel('login_view'); }, []);
 
   const { t } = useTranslation();
-  const colors = useColors();
-  const styles = makeStyles(colors);
   const [loading, setLoading] = useState<Provider | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -122,7 +119,9 @@ export default function LoginScreen() {
       >
       <View style={styles.content}>
 
+        {/* 그림(하트로 봉한 편지 = 앱 아이콘) · 이름 · 한 줄 */}
         <View style={styles.hero}>
+          <LoveLetter width={132} />
           <Text style={styles.logo}>{APP_BRAND}</Text>
           <Text style={styles.tagline}>{t('auth.login.tagline')}</Text>
         </View>
@@ -237,7 +236,7 @@ export default function LoginScreen() {
               // Build-80 LEAD ISSUE-019: i18n 미준비 race 에서 'undefined'
               // 노출 방지. fallback 한국어 명시.
               placeholder={t('auth.login.email_placeholder', '이메일')}
-              placeholderTextColor={colors.textTertiary}
+              placeholderTextColor={CRAYON.inkSub}
               value={devEmail}
               onChangeText={setDevEmail}
               autoCapitalize="none"
@@ -276,7 +275,7 @@ export default function LoginScreen() {
               testID="login-dev-password"
               style={styles.devInput}
               placeholder={t('auth.login.password_placeholder', '비밀번호')}
-              placeholderTextColor={colors.textTertiary}
+              placeholderTextColor={CRAYON.inkSub}
               value={devPassword}
               onChangeText={setDevPassword}
               // In __DEV__ builds, disable secureTextEntry so Maestro E2E can
@@ -342,93 +341,35 @@ function isCancelError(err: unknown): boolean {
   return msg === 'cancelled' || msg.includes('canceled') || msg.includes('user_cancelled');
 }
 
-/**
- * Dynamic styles factory — receives current theme color tokens.
- *
- * @param colors - Active theme color tokens from useColors()
- */
-function makeStyles(colors: ReturnType<typeof useColors>) {
-  return StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
+/** 로그인 회사 버튼 색은 각 회사 규정이라 크레용 색으로 바꾸지 않는다 — 모양(알약)만 맞춘다 */
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: CRAYON.paper },
   flex: { flex: 1 },
-  scrollContent: {
-    flexGrow: 1,
-  },
-  content: {
-    flex: 1, alignItems: 'center', justifyContent: 'center',
-    padding: spacing[6],
-  },
-  hero: { alignItems: 'center', marginBottom: spacing[12] },
-  logo: { ...textStyles.h1, color: colors.primary, marginBottom: spacing[2] },
-  tagline: { ...textStyles.bodyLg, color: colors.textSecondary, textAlign: 'center' },
-  buttons: { width: '100%', gap: spacing[3] },
-  button: {
-    width: '100%', height: componentHeight.button,
-    borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center',
-  },
+  scrollContent: { flexGrow: 1 },
+  // 넓은 화면(태블릿·웹)에서 버튼이 화면 끝까지 늘어나지 않게 폭을 묶는다
+  content: { flex: 1, width: '100%', maxWidth: 400, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  hero: { alignItems: 'center', marginBottom: 48 },
+  logo: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 44, color: CRAYON.ink, marginTop: 18 },
+  tagline: { fontSize: 16, color: CRAYON.inkSub, textAlign: 'center', marginTop: 4 },
+  buttons: { width: '100%', gap: 12 },
+  button: { width: '100%', height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.6 },
-  /**
-   * Row container for icon + label. Fills the parent button and centres the
-   * label text. The icon is absolutely positioned via `buttonIcon` so it does
-   * not shift the label's centre-of-mass — this keeps the three provider
-   * buttons visually aligned with one another.
-   */
-  buttonRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    height: '100%',
-  },
-  /** Left-anchored brand icon inside a provider button. */
-  buttonIcon: {
-    position: 'absolute',
-    left: spacing[4],
-  },
-  buttonText: { ...textStyles.labelLg },
+  /** 글자는 가운데, 회사 그림은 왼쪽에 붙인다(그림 폭이 글자 자리를 밀지 않게) */
+  buttonRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' },
+  buttonIcon: { position: 'absolute', left: 22 },
+  buttonText: { fontSize: 16, fontWeight: '700' },
   googleButton: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DADCE0' },
   googleText: { color: '#3C4043' },
   kakaoButton: { backgroundColor: '#FEE500' },
   kakaoText: { color: '#3A1D1D' },
   appleButton: { backgroundColor: '#000000' },
   appleText: { color: '#FFFFFF' },
-  /** Shown on web in place of the Kakao login button (TASK-1305). */
-  kakaoWebNotice: {
-    width: '100%',
-    paddingVertical: spacing[3],
-    alignItems: 'center',
-  },
-  kakaoWebNoticeText: {
-    ...textStyles.bodySm,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  errorBox: {
-    marginTop: spacing[4], width: '100%',
-    padding: spacing[3], borderRadius: radius.md,
-    backgroundColor: colors.primaryLight,
-  },
-  errorText: { ...textStyles.bodySm, color: colors.error, textAlign: 'center' },
-  devSection: {
-    width: '100%', marginTop: spacing[6],
-    padding: spacing[4], borderRadius: radius.lg,
-    borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border,
-    gap: spacing[3],
-  },
-  devLabel: { ...textStyles.label, color: colors.textSecondary, textAlign: 'center' },
-  devInput: {
-    width: '100%', height: 44,
-    borderWidth: 1, borderColor: colors.border,
-    borderRadius: radius.md, paddingHorizontal: spacing[3],
-    ...textStyles.body, color: colors.textPrimary,
-    backgroundColor: colors.surface,
-  },
-  // Dev-only shortcut button — uses surfaceAlt for neutral "dev tool" visual
-  devButton: { backgroundColor: colors.surfaceAlt },
-  devButtonText: { ...textStyles.labelLg, color: colors.textPrimary },
-  legal: {
-    ...textStyles.caption, color: colors.textTertiary,
-    textAlign: 'center', marginTop: spacing[8], paddingHorizontal: spacing[4],
-  },
-  });
-}
+  errorBox: { marginTop: 16, width: '100%' },
+  errorText: { fontSize: 14, color: CRAYON.danger, textAlign: 'center' },
+  devSection: { width: '100%', marginTop: 24, padding: 16, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: CRAYON.divider, gap: 12 },
+  devLabel: { fontSize: 13, color: CRAYON.inkSub, textAlign: 'center' },
+  devInput: { width: '100%', height: 44, borderWidth: 1, borderColor: CRAYON.divider, borderRadius: 12, paddingHorizontal: 12, fontSize: 16, color: CRAYON.ink, backgroundColor: CRAYON.card },
+  devButton: { backgroundColor: CRAYON.envelopeFlap },
+  devButtonText: { fontSize: 16, fontWeight: '700', color: CRAYON.ink },
+  legal: { fontSize: 12, lineHeight: 18, color: CRAYON.inkSub, textAlign: 'center', marginTop: 32, paddingHorizontal: 16 },
+});

@@ -330,11 +330,14 @@ process.env.EXPO_PUBLIC_KAKAO_REST_API_KEY =
 // call SecureStore._store.clear() in their own beforeEach.
 jest.mock('expo-secure-store', () => {
   const store = new Map();
+  // 진짜 SecureStore 와 같은 키 규칙(영숫자·. - _). 이 검사가 없어서 '@synclink/pin_hash' 같은 잘못된 키가
+  // 시험은 통과하고 폰에서는 늘 오류였다(12-21).
+  const check = (key) => { if (!/^[\w.-]+$/.test(key)) throw new Error(`Invalid key provided to SecureStore: ${key}`); };
   return {
     _store: store,
-    getItemAsync: jest.fn((key) => Promise.resolve(store.get(key) ?? null)),
-    setItemAsync: jest.fn((key, value) => { store.set(key, value); return Promise.resolve(); }),
-    deleteItemAsync: jest.fn((key) => { store.delete(key); return Promise.resolve(); }),
+    getItemAsync: jest.fn(async (key) => { check(key); return store.get(key) ?? null; }),
+    setItemAsync: jest.fn(async (key, value) => { check(key); store.set(key, value); }),
+    deleteItemAsync: jest.fn(async (key) => { check(key); store.delete(key); }),
     // 접근성 상수(실제 값은 숫자) — secureSessionStorage 가 어떤 접근성으로 저장하는지 검증할 수 있게 둔다.
     AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 'AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY',
   };

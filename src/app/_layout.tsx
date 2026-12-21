@@ -14,7 +14,7 @@ import '@/lib/i18n'; // initialize i18n before any component renders (synchronou
 import { initSentry } from '@/lib/sentry';
 import { LogBox } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, AppStateStatus, Platform, View, StyleSheet, TouchableOpacity, ActivityIndicator, useWindowDimensions } from 'react-native';
+import { AppState, AppStateStatus, Platform, View, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -51,6 +51,9 @@ import { OtaAutoUpdater } from '@/components/common/OtaAutoUpdater';
 import { LoginPromptSheet } from '@/components/common/LoginPromptSheet';
 import { useLoginPromptStore } from '@/stores/loginPromptStore';
 import { AppSplash } from '@/components/common/AppSplash';
+import { LoveLetter } from '@/components/couple/CoupleArt';
+import { CrayonButton } from '@/components/couple/CrayonButton';
+import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { BootConnectionNotice } from '@/components/common/BootConnectionNotice';
 import { useBootConnectionNotice } from '@/hooks/useBootConnectionNotice';
 import { reloadApp } from '@/services/appReloadService';
@@ -265,7 +268,6 @@ function useAuthGuard(): { routingReady: boolean } {
  */
 function LockOverlay({ onUnlock }: { onUnlock: () => void }) {
   const { t } = useTranslation();
-  const colors = useColors();
   const { isEnabled: bioEnabled, pinEnabled } = useAppLockStore();
 
   const [isAuthenticating, setIsAuthenticating] = useState(false);
@@ -320,11 +322,10 @@ function LockOverlay({ onUnlock }: { onUnlock: () => void }) {
     }
   };
 
-  // ── PIN keypad mode ─────────────────────────────────────────────────────────
+  // ── 숫자 4자리 ──
   if (showPinPad) {
     return (
-      <View style={[lockStyles.overlay, { backgroundColor: colors.background }]}>
-        <Text style={[lockStyles.title, { color: colors.textPrimary }]}>{APP_BRAND}</Text>
+      <View style={lockStyles.overlay}>
         <PinPad
           label={t('pin_lock.enter')}
           subLabel={pinError ?? undefined}
@@ -333,50 +334,27 @@ function LockOverlay({ onUnlock }: { onUnlock: () => void }) {
           onComplete={(pin) => void handlePinComplete(pin)}
           resetKey={pinResetKey}
         />
-        {/* Offer a way back to biometrics when both methods are enabled. */}
+        {/* 둘 다 켰으면 얼굴·지문으로 돌아갈 길 */}
         {bioEnabled && bioAvailable && (
-          <TouchableOpacity
-            style={lockStyles.linkButton}
-            onPress={() => { setShowPinPad(false); setPinError(null); }}
-          >
-            <Text style={[lockStyles.linkText, { color: colors.primary }]}>
-              {t('pin_lock.use_biometric')}
-            </Text>
+          <TouchableOpacity style={lockStyles.link} onPress={() => { setShowPinPad(false); setPinError(null); }}>
+            <Text style={lockStyles.linkText}>{t('pin_lock.use_biometric')}</Text>
           </TouchableOpacity>
         )}
       </View>
     );
   }
 
-  // ── Biometric mode (with optional "Use passcode" fallback link) ────────────
+  // ── 얼굴·지문(숫자도 켰으면 아래에 갈아타기 링크) ──
   return (
-    <View style={[lockStyles.overlay, { backgroundColor: colors.background }]}>
-      <Text style={[lockStyles.title, { color: colors.textPrimary }]}>{APP_BRAND}</Text>
-      <Text style={[lockStyles.subtitle, { color: colors.textSecondary }]}>
-        {t('settings.app_lock')}
-      </Text>
-      <TouchableOpacity
-        style={[lockStyles.button, { backgroundColor: colors.primary }]}
-        onPress={() => void handleAuthenticate()}
-        disabled={isAuthenticating}
-        activeOpacity={0.8}
-      >
-        {isAuthenticating ? (
-          // textInverse ensures contrast against the primary-colored button in both themes
-          <ActivityIndicator color={colors.textInverse} />
-        ) : (
-          // textInverse: white in light, gray-900 in dark — contrasts with primary background
-          <Text style={[lockStyles.buttonText, { color: colors.textInverse }]}>{t('settings.authenticate')}</Text>
-        )}
-      </TouchableOpacity>
+    <View style={lockStyles.overlay}>
+      <LoveLetter width={120} />
+      <Text style={lockStyles.title}>{APP_BRAND}</Text>
+      <View style={lockStyles.button}>
+        <CrayonButton label={t('settings.authenticate')} onPress={() => void handleAuthenticate()} loading={isAuthenticating} testID="lock-authenticate" />
+      </View>
       {pinEnabled && (
-        <TouchableOpacity
-          style={lockStyles.linkButton}
-          onPress={() => setShowPinPad(true)}
-        >
-          <Text style={[lockStyles.linkText, { color: colors.primary }]}>
-            {t('pin_lock.use_pin')}
-          </Text>
+        <TouchableOpacity style={lockStyles.link} onPress={() => setShowPinPad(true)}>
+          <Text style={lockStyles.linkText}>{t('pin_lock.use_pin')}</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -384,43 +362,11 @@ function LockOverlay({ onUnlock }: { onUnlock: () => void }) {
 }
 
 const lockStyles = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16,
-    paddingTop: 60,
-    zIndex: 9999,
-  },
-  linkButton: {
-    paddingHorizontal: 16,
-    paddingVertical:   8,
-  },
-  linkText: {
-    fontSize:   14,
-    fontWeight: '600',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    marginBottom: 16,
-  },
-  button: {
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 12,
-    minWidth: 180,
-    alignItems: 'center',
-  },
-  buttonText: {
-    // Color overridden inline via colors.textInverse — this placeholder is unused
-    fontSize: 16,
-    fontWeight: '600',
-  },
+  overlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: 18, backgroundColor: CRAYON.paper, zIndex: 9999 },
+  title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 40, color: CRAYON.ink },
+  button: { width: '80%', maxWidth: 280 },
+  link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  linkText: { fontSize: 14, color: CRAYON.inkSub, textDecorationLine: 'underline' },
 });
 
 export default function RootLayout() {
@@ -906,7 +852,6 @@ export default function RootLayout() {
         >
           <Stack.Screen name="auth/login" />
           <Stack.Screen name="auth/callback" />
-          <Stack.Screen name="auth/onboarding" />
           <Stack.Screen name="(tabs)" />
           {/* 2.0 커플 연결(단계 C) */}
           <Stack.Screen name="couple/start" options={{ gestureEnabled: false }} />

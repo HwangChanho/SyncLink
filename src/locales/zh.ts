@@ -112,10 +112,10 @@ const zh = {
       banner_desc: '登录后即可保存日程并与家人、朋友共享',
       banner_cta: '登录',
       gate_title: '需要登录',
-      gate_my: '登录后即可使用个人信息和设置',
+      gate_my: '登录后可查看我的信息',
       gate_spaces: '登录后即可使用 Space 共享',
       gate_analytics: '登录后即可使用日程分析',
-      gate_cta: '登录后使用',
+      gate_cta: '登录',
       demo_badge: '示例',
       demo_meeting: '团队会议',
       demo_dinner: '晚餐约会',
@@ -131,7 +131,7 @@ const zh = {
       sheet_later: '以后再说',
     },
     login: {
-      tagline: '共享日程，AI 为您管理',
+      tagline: '只属于我们俩的一天',
       google: '使用 Google 登录',
       kakao: '使用 Kakao 登录',
       apple: '使用 Apple 登录',
@@ -154,7 +154,7 @@ const zh = {
     },
     delete_account: {
       button: '注销账户',
-      confirm: '所有数据（日程、待办、Space）将被永久删除。\n确定要注销吗？',
+      confirm: '日程、待办、照片和回答都会被删除，且无法恢复。\n确定注销账号吗？',
       failed: '账户删除失败。',
     },
   },
@@ -551,6 +551,7 @@ const zh = {
   },
 
   notification: {
+    partner_change: '对方添加或修改日程时',
     permission_required: '需要权限',
     permission_desc: '需要通知权限才能接收提醒。',
     event_reminder: '日程提醒',
@@ -658,6 +659,15 @@ const zh = {
   },
 
   settings: {
+    country_hint: '日历会显示所选国家的节假日',
+    country_KR: '韩国',
+    country_US: '美国',
+    country_JP: '日本',
+    country_other: '其他国家',
+    lock_bio: '用面容或指纹打开',
+    lock_bio_none: '此设备不支持',
+    lock_pin: '用4位数字打开',
+    lock_on: '已开启',
     app_lock: '应用锁',
     app_lock_desc: '使用 Face ID 或 Touch ID 锁定应用。从后台返回时需要验证。',
     authenticate: '验证',
@@ -669,7 +679,7 @@ const zh = {
     notif_web_enable: '在此浏览器启用通知',
     notif_web_blocked: '此浏览器已阻止通知',
     notif_web_enabled: '✓ 此浏览器已启用通知。',
-    notif_device_note: '要接收通知，需要在设备端授予通知权限。\n请在系统设置中允许 우리하루 的通知。',
+    notif_device_note: '收不到通知？请在设备设置中开启本应用的通知。',
     licenses_title: '开源许可证',
     licenses_intro: '本应用使用以下开源和第三方库。各许可证全文可在对应项目仓库查看。',
     cat_color_label: '颜色',

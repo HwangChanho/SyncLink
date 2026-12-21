@@ -112,10 +112,10 @@ const ja = {
       banner_desc: 'ログインすると予定を保存し、家族や友だちと共有できます',
       banner_cta: 'ログイン',
       gate_title: 'ログインが必要です',
-      gate_my: 'プロフィールと設定はログイン後に利用できます',
+      gate_my: 'ログインすると自分の情報を見られます',
       gate_spaces: 'Space の共有はログイン後に利用できます',
       gate_analytics: '予定の分析はログイン後に利用できます',
-      gate_cta: 'ログインして利用',
+      gate_cta: 'ログイン',
       demo_badge: '例',
       demo_meeting: 'チーム会議',
       demo_dinner: '夕食の約束',
@@ -131,7 +131,7 @@ const ja = {
       sheet_later: '後で',
     },
     login: {
-      tagline: 'スケジュールを共有しよう — AI がサポート',
+      tagline: 'ふたりだけの一日を、いっしょに',
       google: 'Google で始める',
       kakao: 'Kakao で始める',
       apple: 'Apple で始める',
@@ -154,7 +154,7 @@ const ja = {
     },
     delete_account: {
       button: 'アカウント削除',
-      confirm: 'すべてのデータ（イベント、タスク、Space）が完全に削除されます。\n本当に削除しますか？',
+      confirm: '予定・やること・写真・質問の答えがすべて消え、元に戻せません。\n退会しますか？',
       failed: 'アカウントの削除に失敗しました。',
     },
   },
@@ -548,6 +548,7 @@ const ja = {
   },
 
   notification: {
+    partner_change: '相手が予定を追加・変更したとき',
     permission_required: '権限が必要です',
     permission_desc: '通知を受け取るには権限が必要です。',
     event_reminder: 'イベントリマインダー',
@@ -655,6 +656,15 @@ const ja = {
   },
 
   settings: {
+    country_hint: '選んだ国の祝日がカレンダーに表示されます',
+    country_KR: '韓国',
+    country_US: 'アメリカ',
+    country_JP: '日本',
+    country_other: 'その他の国',
+    lock_bio: '顔・指紋で開く',
+    lock_bio_none: 'この端末では使えません',
+    lock_pin: '数字4桁で開く',
+    lock_on: 'オン',
     app_lock: 'アプリロック',
     app_lock_desc: 'Face ID または Touch ID でアプリをロックします。バックグラウンドから戻るときに認証が必要です。',
     authenticate: '認証する',
@@ -666,7 +676,7 @@ const ja = {
     notif_web_enable: 'このブラウザで通知を有効化',
     notif_web_blocked: 'ブラウザで通知がブロックされています',
     notif_web_enabled: '✓ このブラウザで通知が有効になっています。',
-    notif_device_note: '通知を受け取るには端末の通知権限が許可されている必要があります。\n設定アプリで 우리하루 の通知を許可してください。',
+    notif_device_note: '通知が届かないときは、端末の設定でこのアプリの通知をオンにしてください。',
     licenses_title: 'オープンソースライセンス',
     licenses_intro: 'このアプリは以下のオープンソースおよび外部ライブラリを使用しています。各ライセンスの全文は該当プロジェクトのリポジトリで確認できます。',
     cat_color_label: 'カラー',

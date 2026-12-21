@@ -9,60 +9,36 @@
  *   of the Home tab. The splash sits in front of the Stack until routing
  *   is committed to the correct screen, killing that flash.
  *
- * Visual:
- *   Themed background + a few skeleton bars roughly matching the Home /
- *   login layout. Cheap to render — no images, no network calls.
- *
- * Sprint 19.
+ * 모양: 종이 바탕 가운데 하트로 봉한 편지(12-21 — 옛 회색 뼈대 막대를 대신한다). 이미지·네트워크 없음.
  */
 
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useColors } from '@/hooks/useColors';
-import { Skeleton } from './Skeleton';
-import { spacing } from '@/constants/spacing';
+import { LoveLetter } from '@/components/couple/CoupleArt';
+import { CRAYON } from '@/constants/coupleTheme';
 
 /**
- * @param children - 스켈레톤 아래에 덧붙일 내용(2026-11-27: 서버 연결 안내 카드). 없으면 스켈레톤만.
+ * @param children - 그림 아래에 덧붙일 내용(2026-11-27: 서버 연결 안내 카드). 없으면 그림만.
  */
 export function AppSplash({ children }: { children?: ReactNode }) {
-  const colors = useColors();
-
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.block}>
-        <Skeleton width="40%" height={28} radius={6} />
-        <Skeleton width="65%" height={18} radius={6} style={{ marginTop: spacing[3] }} />
-        <Skeleton width="30%" height={14} radius={6} style={{ marginTop: spacing[2] }} />
-      </View>
-      <View style={styles.block}>
-        <Skeleton width="100%" height={72} radius={12} />
-      </View>
-      <View style={styles.block}>
-        <Skeleton width="100%" height={120} radius={12} />
-      </View>
+    <View style={styles.container}>
+      <LoveLetter width={112} />
       {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Absolute fill so the splash overlays the Stack rather than pushing it
-  // down. zIndex/elevation ensures the Stack frame underneath is hidden
-  // even when the platform doesn't honour absolute stacking by paint order.
+  // 화면 전체를 덮는다 — 뒤의 스택이 한 프레임이라도 보이지 않게(zIndex·elevation 둘 다)
   container: {
-    position: 'absolute',
-    top:    0,
-    left:   0,
-    right:  0,
-    bottom: 0,
-    paddingTop: spacing[12],
-    paddingHorizontal: spacing[5],
-    gap: spacing[5],
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 24,
+    paddingHorizontal: 20,
+    backgroundColor: CRAYON.paper,
     zIndex: 100,
     elevation: 10,
-  },
-  block: {
-    gap: 0,
   },
 });
