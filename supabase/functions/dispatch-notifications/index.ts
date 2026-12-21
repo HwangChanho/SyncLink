@@ -44,7 +44,7 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing';
+type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest';
 
 /** 받는 사람 앱 언어(users.locale, 085) — null 이면 한국어 */
 type PushLocale = 'ko' | 'en' | 'ja' | 'zh';
@@ -60,6 +60,8 @@ interface QueueRow {
     title?: string;
     start_at?: string;
     actor_nickname?: string;
+    /** couple_location_digest — 위치를 준 횟수 */
+    times?: number;
   };
   retry_count: number;
 }
@@ -155,6 +157,24 @@ function buildCoupleDrawing(name: string | undefined, locale: PushLocale): { tit
   }
 }
 
+/**
+ * 위치 제공 내역 알림(095 couple_location_daily) — 30일마다 «누구에게 몇 번» 줬는지(위치정보법 제19조 ③④). 받는 사람 = 위치의 주인.
+ * @param name  - 위치를 받은 상대 별명
+ * @param times - 지난 30일 동안 준 횟수
+ */
+function buildLocationDigest(name: string | undefined, times: number, locale: PushLocale): { title: string; body: string } {
+  switch (locale) {
+    case 'en':
+      return { title: 'Your location sharing, last 30 days', body: `Shown to ${name || 'your partner'} ${times} times. Tap for details` };
+    case 'ja':
+      return { title: 'この30日間の位置共有', body: `${name ? name + 'さん' : '相手'}に${times}回表示しました。タップして見る` };
+    case 'zh':
+      return { title: '最近30天的位置共享', body: `已向${name || '对方'}显示${times}次，点击查看` };
+    default:
+      return { title: '지난 30일 위치 공유 내역', body: `${name ? `${name}님` : '상대'}에게 ${times}번 보냈어요. 눌러서 보기` };
+  }
+}
+
 /** 일정 알림 한 줄 — «누가 · 무엇을 했다». 본문에는 일정 제목만 둔다. */
 const EVENT_PUSH: Record<PushLocale, {
   /** 별명 → 주어(비면 기본 호칭). 띄어쓰기까지 담는다 — 일본어는 붙여 쓴다 */
@@ -198,6 +218,8 @@ function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body:
       return buildCoupleEnded(name, locale);
     case 'couple_drawing':
       return buildCoupleDrawing(name, locale);
+    case 'couple_location_digest':
+      return buildLocationDigest(name, row.payload.times ?? 0, locale);
   }
 }
 
