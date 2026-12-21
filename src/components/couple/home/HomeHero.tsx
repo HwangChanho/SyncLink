@@ -11,7 +11,7 @@ import { Text } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { HeartMark } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
-import { daysTogether, formatDotDate } from '@/lib/coupleDays';
+import { daysTogether, formatDay } from '@/lib/coupleDays';
 import { StartedOnPicker } from './StartedOnPicker';
 
 export interface HomeHeroProps {
@@ -26,7 +26,7 @@ export interface HomeHeroProps {
 }
 
 export function HomeHero({ myName, partnerName, startedOn, savingDate, onPickDate, onCall }: HomeHeroProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const count = startedOn ? daysTogether(startedOn) : null;
 
   return (
@@ -40,7 +40,7 @@ export function HomeHero({ myName, partnerName, startedOn, savingDate, onPickDat
       {count != null && startedOn ? (
         <>
           <Text style={styles.count} testID="couple-home-days">{t('couple.day_count', { count })}</Text>
-          <Text style={styles.since}>{t('couple.h_since', { date: formatDotDate(startedOn) })}</Text>
+          <Text style={styles.since}>{t('couple.h_since', { date: formatDay(startedOn, i18n.language) })}</Text>
         </>
       ) : (
         <View style={styles.pick}>

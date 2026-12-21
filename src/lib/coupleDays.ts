@@ -56,11 +56,14 @@ export function daysTogether(startedOn: string, now: Date = new Date()): number 
 }
 
 /**
- * 'YYYY-MM-DD' → '2026. 2. 11.'(시안 표기 — 숫자만이라 언어와 무관). 둘의 홈 카드에서 쓴다.
- * @param value - 'YYYY-MM-DD'
- * @returns 점 표기. 형식이 틀리면 받은 글자 그대로
+ * 'YYYY-MM-DD' → 화면에 보일 날짜. 한국어 '2026. 2. 11.' · 영어 'Feb 11, 2026' · 일본어·중국어 '2026/2/11'
+ * @param value  - 'YYYY-MM-DD'
+ * @param locale - 화면 언어. 영어만 달을 글자로 쓴다(숫자만이면 나라마다 월·일 순서가 달라 헷갈린다)
+ * @returns 그 언어의 날짜 표기. 형식이 틀리면 받은 글자 그대로
  */
-export function formatDotDate(value: string): string {
+export function formatDay(value: string, locale: string): string {
   const d = parseLocalDate(value);
-  return d ? `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.` : value;
+  if (!d) return value;
+  const month = locale.startsWith('en') ? 'short' : 'numeric';
+  return new Intl.DateTimeFormat(locale, { year: 'numeric', month, day: 'numeric' }).format(d);
 }

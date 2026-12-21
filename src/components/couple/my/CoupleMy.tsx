@@ -29,7 +29,7 @@ import { CrayonRow } from '@/components/couple/CrayonRow';
 import { StartedOnPicker } from '@/components/couple/home/StartedOnPicker';
 import { DevDashboard } from '@/components/DevDashboard';
 import { CRAYON, CRAYON_DISPLAY_FONT, SETTINGS_CARD } from '@/constants/coupleTheme';
-import { daysTogether, formatDotDate } from '@/lib/coupleDays';
+import { daysTogether, formatDay } from '@/lib/coupleDays';
 import { logError } from '@/lib/errorLogger';
 import * as authService from '@/services/authService';
 import * as coupleService from '@/services/coupleService';
@@ -107,7 +107,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
 
   const days = couple.startedOn ? daysTogether(couple.startedOn) : null;
   const sinceLine = couple.startedOn
-    ? `${t('couple.h_since', { date: formatDotDate(couple.startedOn) })}${days != null ? ` · ${t('couple.day_count', { count: days })}` : ''}`
+    ? `${t('couple.h_since', { date: formatDay(couple.startedOn, i18n.language) })}${days != null ? ` · ${t('couple.day_count', { count: days })}` : ''}`
     : null;
   const myName = user?.nickname ?? '';
   const lang = (i18n.language ?? 'ko').slice(0, 2);
@@ -139,7 +139,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
           <StartedOnPicker value={couple.startedOn} saving={savingDate} onPick={(v) => { void pickDate(v); }} testID="couple-my-started-on">
             <CrayonRow
               label={t('couple.my_started_on')}
-              value={couple.startedOn ? formatDotDate(couple.startedOn) : t('couple.my_set')}
+              value={couple.startedOn ? formatDay(couple.startedOn, i18n.language) : t('couple.my_set')}
               last
             />
           </StartedOnPicker>

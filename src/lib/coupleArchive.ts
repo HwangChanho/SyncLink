@@ -6,7 +6,7 @@
  */
 import type { TFunction } from 'i18next';
 import { CRAYON } from '@/constants/coupleTheme';
-import { formatDotDate, formatLocalDate } from './coupleDays';
+import { formatDay, formatLocalDate } from './coupleDays';
 import { drawingSvg, type Stroke } from './drawing';
 import type { SupportedLocale } from './i18n';
 
@@ -41,12 +41,13 @@ export interface CoupleArchive {
 /**
  * 보관이 끝나는 날.
  * @param endedAt - 끊긴 시각(ISO)
- * @returns '2027. 3. 20.' 형식(기기 지역 날짜)
+ * @param locale  - 화면 언어
+ * @returns 그 언어의 날짜 표기(기기 지역 날짜)
  */
-export function keepUntil(endedAt: string): string {
+export function keepUntil(endedAt: string, locale: string): string {
   const d = new Date(endedAt);
   d.setDate(d.getDate() + COUPLE_KEEP_DAYS);
-  return formatDotDate(formatLocalDate(d));
+  return formatDay(formatLocalDate(d), locale);
 }
 
 /** 회원이 쓴 글이 태그로 읽히지 않게 바꾼다(줄바꿈은 <br>) */
@@ -78,11 +79,11 @@ export function buildArchiveHtml(archive: CoupleArchive, myName: string, locale:
     </section>`).join('');
 
   const drawings = archive.drawings.map((d) => `
-    <figure class="card">${drawingSvg(d.strokes)}<figcaption><b class="${d.mine ? 'me' : 'you'}">${d.mine ? me : partner}</b>${formatDotDate(formatLocalDate(new Date(d.at)))}</figcaption></figure>`).join('');
+    <figure class="card">${drawingSvg(d.strokes)}<figcaption><b class="${d.mine ? 'me' : 'you'}">${d.mine ? me : partner}</b>${formatDay(formatLocalDate(new Date(d.at)), locale)}</figcaption></figure>`).join('');
 
   const events = archive.events.map((e) => {
     const start = new Date(e.start_at);
-    const when = `${formatDotDate(formatLocalDate(start))}${e.all_day ? '' : ` ${time.format(start)}`}`;
+    const when = `${formatDay(formatLocalDate(start), locale)}${e.all_day ? '' : ` ${time.format(start)}`}`;
     const extra = [e.location, e.memo].filter((s): s is string => !!s).map(esc).join('<br>');
     return `<li><span>${when}</span><b class="${e.mine ? 'me' : 'you'}">${e.mine ? me : partner}</b>${esc(e.title)}${extra ? `<small>${extra}</small>` : ''}</li>`;
   }).join('');
@@ -104,7 +105,7 @@ ul{list-style:none;margin:0;padding:0}li{padding:10px 0;border-bottom:1px dashed
 li span{display:block;font-size:13px;color:${CRAYON.inkSub}}small{display:block;color:${CRAYON.inkSub}}
 </style></head><body><main>
 <h1>${me} <i>♥</i> ${partner}</h1>
-${archive.started_on ? `<p class="since">${esc(t('couple.h_since', { date: formatDotDate(archive.started_on) }))}</p>` : ''}
+${archive.started_on ? `<p class="since">${esc(t('couple.h_since', { date: formatDay(archive.started_on, locale) }))}</p>` : ''}
 ${answers ? `<h2>${esc(t('couple.x_answers'))}</h2>${answers}` : ''}
 ${drawings ? `<h2>${esc(t('couple.d_album'))}</h2><div class="grid">${drawings}</div>` : ''}
 ${events ? `<h2>${esc(t('couple.x_events'))}</h2><ul>${events}</ul>` : ''}

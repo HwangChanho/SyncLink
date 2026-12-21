@@ -2,7 +2,7 @@
  * lib/coupleDays 시험 — 커플 «함께한 날»(사귄 날 = 1일, LEAD 12-20).
  * 지역 시간 달력 날짜 기준이라 «오늘»을 고정해 넣는다.
  */
-import { daysTogether, parseLocalDate, formatLocalDate } from '@/lib/coupleDays';
+import { daysTogether, formatDay, parseLocalDate, formatLocalDate } from '@/lib/coupleDays';
 
 describe('coupleDays', () => {
   describe('daysTogether', () => {
@@ -53,6 +53,18 @@ describe('coupleDays', () => {
   describe('formatLocalDate', () => {
     it('YYYY-MM-DD 로 되돌린다(왕복)', () => {
       expect(formatLocalDate(new Date(2026, 1, 11, 22, 30))).toBe('2026-02-11');
+    });
+  });
+
+  describe('formatDay', () => {
+    it('언어마다 그 나라 표기 — 영어는 달을 글자로', () => {
+      expect(formatDay('2026-02-11', 'ko')).toBe('2026. 2. 11.');
+      expect(formatDay('2026-02-11', 'en')).toBe('Feb 11, 2026');
+      expect(formatDay('2026-02-11', 'ja')).toBe('2026/2/11');
+    });
+
+    it('형식이 틀리면 받은 글자 그대로', () => {
+      expect(formatDay('??', 'ko')).toBe('??');
     });
   });
 });

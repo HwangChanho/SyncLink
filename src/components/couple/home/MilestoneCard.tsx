@@ -11,14 +11,14 @@ import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
-import { formatDotDate } from '@/lib/coupleDays';
+import { formatDay } from '@/lib/coupleDays';
 import type { Milestone } from '@/lib/coupleMilestones';
 
 /** 막대가 차오르는 시간(ms) */
 const FILL_MS = 700;
 
 export function MilestoneCard({ milestone }: { milestone: Milestone }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const label = milestone.kind === 'years' ? t('couple.h_years', { n: milestone.n })
     : milestone.kind === 'days' ? t('couple.h_days', { n: milestone.n })
       : milestone.title ?? '';
@@ -56,7 +56,7 @@ export function MilestoneCard({ milestone }: { milestone: Milestone }) {
           <Animated.View style={[styles.fill, fillStyle]} />
         </View>
       )}
-      <Text style={styles.date}>{formatDotDate(milestone.date)}</Text>
+      <Text style={styles.date}>{formatDay(milestone.date, i18n.language)}</Text>
     </CrayonBox>
   );
 }

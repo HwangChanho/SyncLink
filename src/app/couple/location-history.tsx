@@ -12,7 +12,7 @@ import { CrayonRow } from '@/components/couple/CrayonRow';
 import { CrayonScreen } from '@/components/couple/CrayonScreen';
 import { CrayonSwitch } from '@/components/couple/CrayonSwitch';
 import { CRAYON, SETTINGS_CARD } from '@/constants/coupleTheme';
-import { formatDotDate } from '@/lib/coupleDays';
+import { formatDay } from '@/lib/coupleDays';
 import { changeDigest, readDeviceShare } from '@/lib/locationShare';
 import { listHistory, type LocationHistoryDay } from '@/services/coupleLocationService';
 
@@ -56,7 +56,7 @@ export default function LocationHistoryScreen() {
           {days.map((d, i) => (
             <CrayonRow
               key={`${d.day}:${d.receiver ?? ''}`}
-              label={formatDotDate(d.day)}
+              label={formatDay(d.day, i18n.language)}
               sub={`${d.receiver ?? '—'} · ${time.format(new Date(d.firstAt))}–${time.format(new Date(d.lastAt))}`}
               value={t('couple.loc_history_times', { n: d.times })}
               right={null}

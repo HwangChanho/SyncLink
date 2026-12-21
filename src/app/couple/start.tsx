@@ -22,21 +22,15 @@ import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { SeatPair } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
-import { daysTogether, formatLocalDate, parseLocalDate } from '@/lib/coupleDays';
+import { daysTogether, formatDay, formatLocalDate, parseLocalDate } from '@/lib/coupleDays';
 import { buildCoupleInviteUrl, normalizeInviteCode } from '@/lib/coupleInvite';
 import { openShareSheet } from '@/lib/shareSheet';
 import * as coupleService from '@/services/coupleService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 
-/** '2026. 2. 11.' 형식(시안 표기 — 숫자만이라 언어와 무관) */
-function formatDots(value: string): string {
-  const d = parseLocalDate(value);
-  return d ? `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.` : value;
-}
-
 export default function CoupleStartScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const myNickname = useAuthStore((s) => s.user?.nickname ?? '');
   const existing = useCoupleStore((s) => s.couple);
   const setCouple = useCoupleStore((s) => s.setCouple);
@@ -120,7 +114,7 @@ export default function CoupleStartScreen() {
           ) : (
             <Pressable onPress={() => setPickerOpen(true)} accessibilityRole="button" accessibilityLabel={t('couple.date_pick')} testID="couple-start-date">
               <CrayonBox seed={11} style={styles.dateCard}>
-                <Text style={styles.date}>{startedOn ? formatDots(startedOn) : t('couple.date_pick')}</Text>
+                <Text style={styles.date}>{startedOn ? formatDay(startedOn, i18n.language) : t('couple.date_pick')}</Text>
                 {count != null && <Text style={styles.count}>{t('couple.day_count', { count })}</Text>}
               </CrayonBox>
             </Pressable>

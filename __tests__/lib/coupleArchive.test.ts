@@ -19,7 +19,7 @@ const ARCHIVE: CoupleArchive = {
 
 describe('coupleArchive', () => {
   it('끊긴 날에서 90일 뒤가 보관 기한이다', () => {
-    expect(keepUntil(new Date(2026, 11, 20, 15).toISOString())).toBe('2027. 3. 20.');
+    expect(keepUntil(new Date(2026, 11, 20, 15).toISOString(), 'ko')).toBe('2027. 3. 20.');
   });
 
   it('쓴 글의 태그를 글자로 바꾸고 줄바꿈은 지킨다', () => {

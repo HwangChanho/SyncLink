@@ -84,7 +84,7 @@ function AloneView({ ended }: { ended: EndedCouple[] }) {
  * @param showWho - 누가 끊었는지 제목으로 보일지(새 연결이 있으면 보이지 않는다 — 지난 일이다)
  */
 function Record({ record, showWho = false }: { record: EndedCouple; showWho?: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const myName = useAuthStore((s) => s.user?.nickname ?? '');
   const { run, progress, notice } = useCoupleExport(record.spaceId);
   const name = record.partnerName ?? t('couple.q_partner_default');
@@ -100,7 +100,7 @@ function Record({ record, showWho = false }: { record: EndedCouple; showWho?: bo
         <Seat label={record.partnerName ?? '?'} empty gone />
       </View>
       {showWho && <Text style={styles.title} accessibilityRole="header">{title}</Text>}
-      <Text style={styles.sub}>{t('couple.ended_until', { date: keepUntil(record.endedAt) })}</Text>
+      <Text style={styles.sub}>{t('couple.ended_until', { date: keepUntil(record.endedAt, i18n.language) })}</Text>
       <CrayonBox seed={83} style={styles.card}>
         <View style={styles.counts}>
           <View style={styles.count}>
