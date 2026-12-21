@@ -256,7 +256,7 @@ export default function LoginScreen() {
                   setLoading('dev');
                   setError(null);
                   signInWithEmail(devEmail.trim(), E2E_PASSWORD)
-                    .then(() => router.replace('/(tabs)'))
+                    .then(() => router.dismissTo('/(tabs)'))
                     .catch((err: unknown) => {
                       if (!isCancelError(err)) {
                         setError(err instanceof Error ? err.message : t('auth.login.error'));
@@ -297,7 +297,7 @@ export default function LoginScreen() {
                   setLoading('dev');
                   setError(null);
                   signInWithEmail(devEmail.trim(), E2E_PASSWORD)
-                    .then(() => router.replace('/(tabs)'))
+                    .then(() => router.dismissTo('/(tabs)'))
                     .catch((err: unknown) => {
                       if (!isCancelError(err)) {
                         setError(err instanceof Error ? err.message : t('auth.login.error'));

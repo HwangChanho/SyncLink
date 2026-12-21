@@ -8,9 +8,9 @@
  * 여는 곳: 홈의 연필 · 사진 탭 «그림» · 그림 위젯 · 받은 그림의 «답장».
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
@@ -118,6 +118,12 @@ function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: stri
       { text: t('couple.d_leave_ok'), style: 'destructive', onPress: close },
     ]);
   }, [strokes.length, t]);
+
+  // Android 의 뒤로 키·가장자리 밀기도 ✕ 와 같게 묻는다(iOS 의 밀어서 뒤로는 app/_layout 에서 껐다)
+  useFocusEffect(useCallback(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { leave(); return true; });
+    return () => sub.remove();
+  }, [leave]));
 
   return (
     <SafeAreaView style={styles.screen} testID="couple-draw">

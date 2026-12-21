@@ -198,7 +198,10 @@ function useAuthGuard(): { routingReady: boolean } {
     if (target) {
       if (lastGuardedSegRef.current !== segSig) {
         lastGuardedSegRef.current = segSig;
-        router.replace(target as '/(tabs)' | '/auth/login');
+        // 둘러보던 탭 위에 로그인 화면이 얹혀 있다 → 바꿔 끼우면 탭이 두 겹이 되어, 홈에서 «뒤로»를 누르면
+        // 앱이 닫히지 않고 홈이 또 나온다. 이미 있는 탭으로 돌아가고, 없으면(웹 콜백 등) 바꿔 끼운다.
+        if (target === '/(tabs)') router.dismissTo('/(tabs)');
+        else router.replace('/auth/login');
       }
     } else {
       // 올바른 route 에 도착 — 다음 이탈을 교정할 수 있도록 현재 위치를 기록.
@@ -865,6 +868,8 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           {/* 2.0 커플 연결(단계 C) */}
           <Stack.Screen name="couple/start" options={{ gestureEnabled: false }} />
+          {/* 왼쪽 가장자리에서 그은 획이 «밀어서 뒤로»가 되어 그림이 사라지지 않게 — 나가기는 ✕ */}
+          <Stack.Screen name="couple/draw" options={{ gestureEnabled: false }} />
           <Stack.Screen name="couple/accept/[code]" />
           <Stack.Screen name="event/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="event/create" options={{ presentation: 'modal' }} />
