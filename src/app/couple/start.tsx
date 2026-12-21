@@ -12,7 +12,7 @@
  * 화면 원칙: 제목 한 줄 · 큰 그림(두 자리) · 주 버튼 하나.
  */
 import { useCallback, useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -20,10 +20,11 @@ import { Text, TextInput } from '@/components/common/AppText';
 import { DateTimeModal } from '@/components/common/DateTimeModal';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
+import { CrayonSheet } from '@/components/couple/CrayonSheet';
 import { SeatPair } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { daysTogether, formatDay, formatLocalDate, parseLocalDate } from '@/lib/coupleDays';
-import { useAndroidKeyboardInset } from '@/hooks/useAndroidKeyboardInset';
+import { useSheetFocus } from '@/hooks/useSheetFocus';
 import { buildCoupleInviteUrl, normalizeInviteCode } from '@/lib/coupleInvite';
 import { openShareSheet } from '@/lib/shareSheet';
 import * as coupleService from '@/services/coupleService';
@@ -73,7 +74,7 @@ export default function CoupleStartScreen() {
       t('couple.share_message', { name: myNickname || t('couple.me'), link, code: couple.inviteCode }),
     );
     setBusy(null);
-    router.replace('/(tabs)');
+    router.dismissTo('/(tabs)');
   }, [ensureCouple, myNickname, t]);
 
   /** 나중에 — 공간만 준비하고 홈으로 */
@@ -82,7 +83,7 @@ export default function CoupleStartScreen() {
     setBusy('later');
     const couple = await ensureCouple();
     setBusy(null);
-    if (couple) router.replace('/(tabs)');
+    if (couple) router.dismissTo('/(tabs)');
   }, [ensureCouple]);
 
   return (
@@ -164,42 +165,35 @@ export default function CoupleStartScreen() {
 function CodeEntrySheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const [value, setValue] = useState('');
+  const focus = useSheetFocus();
   const code = normalizeInviteCode(value);
-  const keyboard = useAndroidKeyboardInset(true);
+  const open = () => {
+    if (!code) return;
+    onClose();
+    setValue('');
+    router.push(`/couple/accept/${code}`);
+  };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[sheetStyles.backdrop, { paddingBottom: keyboard + 24 }]} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('couple.close')}>
-        {/* 안쪽을 눌러도 닫히지 않게 이벤트를 막는다 */}
-        <Pressable onPress={() => undefined} style={sheetStyles.wrap}>
-          <CrayonBox seed={5} style={sheetStyles.sheet}>
-            <Text style={sheetStyles.title}>{t('couple.enter_code_title')}</Text>
-            <TextInput
-              value={value}
-              onChangeText={setValue}
-              placeholder={t('couple.enter_code_placeholder')}
-              placeholderTextColor={CRAYON.inkSub}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={8}
-              style={sheetStyles.input}
-              testID="couple-code-input"
-            />
-            <CrayonButton
-              label={t('couple.open')}
-              disabled={!code}
-              onPress={() => {
-                if (!code) return;
-                onClose();
-                setValue('');
-                router.push(`/couple/accept/${code}`);
-              }}
-              testID="couple-code-open"
-            />
-          </CrayonBox>
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <CrayonSheet visible={visible} onClose={onClose} onShown={focus.onShown}>
+      <Text style={sheetStyles.title}>{t('couple.enter_code_title')}</Text>
+      <TextInput
+        ref={focus.input}
+        autoFocus={focus.autoFocus}
+        value={value}
+        onChangeText={setValue}
+        placeholder={t('couple.enter_code_placeholder')}
+        placeholderTextColor={CRAYON.inkSub}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        maxLength={8}
+        returnKeyType="go"
+        onSubmitEditing={open}
+        style={sheetStyles.input}
+        testID="couple-code-input"
+      />
+      <CrayonButton label={t('couple.open')} disabled={!code} onPress={open} testID="couple-code-open" />
+    </CrayonSheet>
   );
 }
 
@@ -219,9 +213,6 @@ const styles = StyleSheet.create({
 });
 
 const sheetStyles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(62,54,49,0.35)', justifyContent: 'center', padding: 24 },
-  wrap: { width: '100%', maxWidth: 420, alignSelf: 'center' },
-  sheet: { padding: 20, gap: 14 },
   title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 28, color: CRAYON.ink, textAlign: 'center' },
   input: {
     fontSize: 24, letterSpacing: 4, textAlign: 'center', color: CRAYON.ink, paddingVertical: 10,

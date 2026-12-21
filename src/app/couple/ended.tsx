@@ -10,9 +10,10 @@
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { GoHome } from '@/components/common/GoHome';
 import { Text } from '@/components/common/AppText';
 import { Envelope, Seat } from '@/components/couple/CoupleArt';
 import { CrayonBox } from '@/components/couple/CrayonBox';
@@ -30,7 +31,7 @@ export default function CoupleEndedScreen() {
   const { t } = useTranslation();
   const couple = useCoupleStore((s) => s.couple);
   const ended = useCoupleStore((s) => s.ended);
-  if (ended.length === 0) return <Redirect href="/(tabs)" />;
+  if (ended.length === 0) return <GoHome />;
   if (!couple) return <AloneView ended={ended} />;
   return (
     <CrayonScreen title={t('couple.my_past')} testID="couple-ended">
@@ -52,7 +53,7 @@ function AloneView({ ended }: { ended: EndedCouple[] }) {
     setFailed(false);
     try {
       setCouple(await coupleService.startCouple({ name: t('couple.space_default_name'), startedOn: null }));
-      router.replace('/(tabs)');
+      router.dismissTo('/(tabs)');
     } catch {
       setFailed(true);
       setBusy(false);

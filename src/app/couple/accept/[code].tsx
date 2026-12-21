@@ -111,13 +111,13 @@ export default function CoupleAcceptScreen() {
     }
     await dropPendingInvite();
     await refresh();
-    router.replace('/(tabs)');
+    router.dismissTo('/(tabs)');
   }, [code, dropPendingInvite, refresh, showMessage]);
 
   /** 닫기 — 보관한 코드를 버리고 홈(또는 로그인 전이면 둘러보기)으로 */
   const handleClose = useCallback(async () => {
     await dropPendingInvite();
-    router.replace('/(tabs)');
+    router.dismissTo('/(tabs)');
   }, [dropPendingInvite]);
 
   return (

@@ -10,9 +10,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Redirect, router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { GoHome } from '@/components/common/GoHome';
 import { Text } from '@/components/common/AppText';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
@@ -50,7 +51,7 @@ export default function CoupleDrawScreen() {
   if (authLoading || (isAuthenticated && !couple && (state === 'idle' || state === 'loading'))) {
     return <View style={styles.screen} />;
   }
-  if (!couple?.partner) return <Redirect href="/(tabs)" />;
+  if (!couple?.partner) return <GoHome />;
   return <DrawView spaceId={couple.spaceId} partnerName={couple.partner.nickname} />;
 }
 

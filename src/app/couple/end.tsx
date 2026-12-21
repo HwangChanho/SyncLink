@@ -9,8 +9,9 @@
  */
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { GoHome } from '@/components/common/GoHome';
 import { Text } from '@/components/common/AppText';
 import { KeepBox } from '@/components/couple/CoupleArt';
 import { CrayonButton } from '@/components/couple/CrayonButton';
@@ -27,7 +28,7 @@ import { useCoupleStore } from '@/stores/coupleStore';
 
 export default function CoupleEndScreen() {
   const couple = useCoupleStore((s) => s.couple);
-  if (!couple?.partner) return <Redirect href="/(tabs)" />;
+  if (!couple?.partner) return <GoHome />;
   return <EndView spaceId={couple.spaceId} partnerName={couple.partner.nickname} />;
 }
 

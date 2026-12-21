@@ -5,20 +5,14 @@
  * 커플 화면 원칙(«글은 적게 · 한 번 누름»)에 맞춰 머리 한 줄 + 입력칸 + 저장 버튼만 둔다.
  * 저장이 끝나면 닫고, 실패하면 열린 채로 한 줄 알림(쓴 글은 그대로).
  */
-import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text, TextInput } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CrayonSheet } from '@/components/couple/CrayonSheet';
 import { CRAYON } from '@/constants/coupleTheme';
-
-/**
- * Android 는 시트 창이 초점을 받기 전에 커서를 주면(autoFocus) 커서만 깜빡이고 자판이 안 올라온다.
- * 초점을 받은 때를 알려 주는 이벤트가 없어, 시트가 다 올라올 만큼 기다렸다가 준다.
- */
-const IS_ANDROID = Platform.OS === 'android';
-const ANDROID_FOCUS_DELAY_MS = 400;
+import { useSheetFocus } from '@/hooks/useSheetFocus';
 
 export interface CrayonInputSheetProps {
   visible: boolean;
@@ -49,7 +43,7 @@ export function CrayonInputSheet({
   const [value, setValue] = useState(initialValue);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const input = useRef<TextInput>(null);
+  const focus = useSheetFocus();
 
   // 열 때마다 처음 값으로 되돌린다(닫았다 다시 열면 쓰다 만 글이 남지 않게)
   useEffect(() => {
@@ -67,16 +61,16 @@ export function CrayonInputSheet({
   };
 
   return (
-    <CrayonSheet visible={visible} onClose={onClose} onShown={IS_ANDROID ? () => setTimeout(() => input.current?.focus(), ANDROID_FOCUS_DELAY_MS) : undefined} testID={testID}>
+    <CrayonSheet visible={visible} onClose={onClose} onShown={focus.onShown} testID={testID}>
       <Text style={styles.head}>{title}</Text>
       <TextInput
-        ref={input}
+        ref={focus.input}
         value={value}
         onChangeText={setValue}
         placeholder={placeholder}
         placeholderTextColor={CRAYON.inkSub}
         style={styles.input}
-        autoFocus={!IS_ANDROID}
+        autoFocus={focus.autoFocus}
         returnKeyType="done"
         onSubmitEditing={() => { void save(); }}
         maxLength={maxLength}

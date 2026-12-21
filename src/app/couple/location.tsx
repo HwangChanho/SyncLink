@@ -7,11 +7,12 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { GoHome } from '@/components/common/GoHome';
 import { Text } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CrayonRow } from '@/components/couple/CrayonRow';
@@ -41,7 +42,7 @@ export default function CoupleLocationScreen() {
   if (couple?.partner) {
     return <LocationView spaceId={couple.spaceId} partnerName={couple.partner.nickname || t('couple.q_partner_default')} />;
   }
-  return state === 'ready' ? <Redirect href="/(tabs)" /> : <View style={styles.wait}><ActivityIndicator color={CRAYON.coral} /></View>;
+  return state === 'ready' ? <GoHome /> : <View style={styles.wait}><ActivityIndicator color={CRAYON.coral} /></View>;
 }
 
 function LocationView({ spaceId, partnerName }: { spaceId: string; partnerName: string }) {
