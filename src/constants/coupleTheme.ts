@@ -1,10 +1,6 @@
 /**
- * coupleTheme — 2.0 «크레용 다이어리» 색·글꼴(계획서 docs/plans/2026-12-20-couple-pivot.md «구현용 디자인 체계»).
- *
- * 지금은 커플 연결 화면(단계 C)만 쓴다. 단계 D 에서 앱 전체 색(src/constants/colors.ts)을 이 값으로 바꿀 때
- * 이 파일이 기준이 된다. 다크 모드 색은 아직 정하지 않았다 — 커플 화면은 종이(밝은) 바탕 고정.
+ * coupleTheme — 2.0 «크레용 다이어리» 색·글꼴. 앱 전체가 이 색 하나를 쓴다(다크 모드·강조색 고르기 없음, LEAD 12-21).
  */
-import { buildPalette, type ThemePalette } from '@/lib/themePalette';
 import { BRAND_FONT } from './fonts';
 
 export const CRAYON = {
@@ -38,16 +34,39 @@ export const CRAYON = {
 /** 손글씨 제목·큰 숫자 글꼴(Gaegu Bold) — 본문은 기존 브랜드 글꼴(나눔스퀘어라운드)이 자동으로 입혀진다 */
 export const CRAYON_DISPLAY_FONT = BRAND_FONT.display;
 
-/**
- * 크레용 색표 — 앱 공용 색 토큰(ThemePalette) 모양으로 맞춘 것.
- * 공용 부품(자연어 입력창 등)을 커플 화면 안에 둘 때 넘긴다: 다크 모드여도 종이 바탕 화면과 어긋나지 않게.
- * 밝은 기본 색표(민트 160)에서 바탕·글자·선·주 색만 크레용으로 바꾼다(성공·경고·오류 등은 그대로).
- */
+/** 공용 부품(useColors)이 읽는 색 이름표 */
+export interface ThemePalette {
+  primary: string;
+  primaryLight: string;
+  primaryDark: string;
+  accent: string;
+  background: string;
+  backgroundAlt: string;
+  surface: string;
+  surfaceAlt: string;
+  textPrimary: string;
+  textSecondary: string;
+  textTertiary: string;
+  textInverse: string;
+  textPlaceholder: string;
+  border: string;
+  borderStrong: string;
+  success: string;
+  warning: string;
+  error: string;
+  tabActive: string;
+  tabInactive: string;
+  inputBackground: string;
+  inputBorder: string;
+  inputFocus: string;
+}
+
+/** 크레용 색표 — 위 이름표에 크레용 색을 채운 것 */
 export const CRAYON_PALETTE: ThemePalette = {
-  ...buildPalette(160, false),
   primary: CRAYON.coral,
   primaryLight: '#FBE3DE',
   primaryDark: '#D96C5E',
+  accent: CRAYON.coral,
   background: CRAYON.paper,
   backgroundAlt: CRAYON.envelope,
   surface: CRAYON.card,
@@ -55,9 +74,13 @@ export const CRAYON_PALETTE: ThemePalette = {
   textPrimary: CRAYON.ink,
   textSecondary: CRAYON.inkSub,
   textTertiary: CRAYON.inkSub,
+  textInverse: CRAYON.onCoral,
   textPlaceholder: CRAYON.inkSub,
   border: CRAYON.divider,
   borderStrong: CRAYON.ink,
+  success: '#358D53',
+  warning: '#B08227',
+  error: CRAYON.danger,
   tabActive: CRAYON.ink,
   tabInactive: CRAYON.inkSub,
   inputBackground: CRAYON.card,

@@ -55,7 +55,7 @@ import { useCoupleStore } from '@/stores/coupleStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import type { NLParseResult, EventSummary } from '@/types';
 import { useColors } from '@/hooks/useColors';
-import type { ThemePalette } from '@/lib/themePalette';
+import type { ThemePalette } from '@/constants/coupleTheme';
 import { spacing, radius } from '@/constants/spacing';
 import { textStyles } from '@/constants/typography';
 import { Text, TextInput } from '@/components/common/AppText';

@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./images/UriharuLogo.png",
     "scheme": "synclink",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "splash": {
       "image": "./images/SplashScreen.png",
       "resizeMode": "contain",

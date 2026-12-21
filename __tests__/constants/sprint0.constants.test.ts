@@ -4,7 +4,6 @@
  * QA verification for TASK-005: 디자인 토큰 & 상수
  *
  * Acceptance Criteria 검증:
- * - [x] src/constants/colors.ts — 팔레트, 내/상대 일정 색상, 시멘틱 색상
  * - [x] src/constants/typography.ts — 폰트 크기, 굵기, 라인 높이
  * - [x] src/constants/spacing.ts — 간격 시스템 (4px base)
  * - [x] src/constants/config.ts — 비즈니스 상수 (FREE_AI_DAILY_LIMIT 등)
@@ -13,7 +12,6 @@
  * @verifiedBy QA
  */
 
-import { palette, light, dark, memberEventColors, categoryColors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
 import { textStyles } from '@/constants/typography';
 import {
@@ -29,100 +27,6 @@ import {
   EVENT_TITLE_MAX_LENGTH,
   REALTIME_MAX_RECONNECT_ATTEMPTS,
 } from '@/constants/config';
-
-// ─── 색상 검증 헬퍼 ───────────────────────────────────────────────────────────
-
-const HEX_COLOR_REGEX = /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
-
-function isHexColor(value: string): boolean {
-  return HEX_COLOR_REGEX.test(value);
-}
-
-// ─── TASK-005: colors.ts 검증 ─────────────────────────────────────────────────
-
-describe('TASK-005: colors.ts', () => {
-  describe('palette', () => {
-    it('all palette values are valid hex colors', () => {
-      for (const [name, value] of Object.entries(palette)) {
-        if (value === 'transparent') continue; // 예외 허용
-        expect(isHexColor(value)).toBe(true);
-        // 실패 시 어떤 색상인지 메시지에 포함
-        if (!isHexColor(value)) {
-          throw new Error(`palette.${name} = "${value}" is not a valid hex color`);
-        }
-      }
-    });
-
-    it('contains primary violet colors', () => {
-      expect(palette.violet600).toBeDefined();
-      expect(isHexColor(palette.violet600)).toBe(true);
-    });
-
-    it('contains accent rose colors', () => {
-      expect(palette.rose500).toBeDefined();
-    });
-  });
-
-  describe('light theme semantic colors', () => {
-    it('all semantic keys are defined', () => {
-      expect(light.primary).toBeDefined();
-      expect(light.background).toBeDefined();
-      expect(light.textPrimary).toBeDefined();
-      expect(light.border).toBeDefined();
-      expect(light.success).toBeDefined();
-      expect(light.error).toBeDefined();
-      expect(light.tabActive).toBeDefined();
-      expect(light.tabInactive).toBeDefined();
-    });
-
-    it('primary is the violet600 palette color', () => {
-      expect(light.primary).toBe(palette.violet600);
-    });
-
-    it('background is white', () => {
-      expect(light.background).toBe(palette.white);
-    });
-  });
-
-  describe('dark theme', () => {
-    it('has the same keys as light theme', () => {
-      const lightKeys = Object.keys(light).sort();
-      const darkKeys = Object.keys(dark).sort();
-      expect(darkKeys).toEqual(lightKeys);
-    });
-
-    it('background is gray900 in dark mode', () => {
-      expect(dark.background).toBe(palette.gray900);
-    });
-  });
-
-  describe('memberEventColors', () => {
-    it('has at least 2 colors (owner + one member)', () => {
-      expect(memberEventColors.length).toBeGreaterThanOrEqual(2);
-    });
-
-    it('all member event colors are valid hex colors', () => {
-      for (const color of memberEventColors) {
-        expect(isHexColor(color)).toBe(true);
-      }
-    });
-
-    it('first color is owner default (violet)', () => {
-      // 첫 번째 색상이 owner에 할당됨 — 보라 계열이어야 함
-      expect(memberEventColors[0]).toBeDefined();
-    });
-  });
-
-  describe('categoryColors', () => {
-    it('contains all 9 built-in categories', () => {
-      const expected = ['personal', 'work', 'date', 'family', 'health', 'social', 'travel', 'holiday', 'other'];
-      for (const cat of expected) {
-        expect(categoryColors).toHaveProperty(cat);
-        expect(isHexColor(categoryColors[cat as keyof typeof categoryColors])).toBe(true);
-      }
-    });
-  });
-});
 
 // ─── TASK-005: spacing.ts 검증 ────────────────────────────────────────────────
 

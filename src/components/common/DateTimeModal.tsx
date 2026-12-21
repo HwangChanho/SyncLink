@@ -40,7 +40,6 @@ import { Text } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CrayonSheet } from '@/components/couple/CrayonSheet';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
-import { usePickerThemeVariant } from '@/hooks/usePickerThemeVariant';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -80,8 +79,6 @@ export function DateTimeModal({
   onConfirm,
 }: DateTimeModalProps) {
   const { t, i18n } = useTranslation();
-  // OS 가 아니라 앱 테마를 따른다(usePickerThemeVariant 참고)
-  const pickerTheme = usePickerThemeVariant();
 
   /**
    * Buffered edit state — starts equal to `initialValue` every time the
@@ -149,7 +146,7 @@ export function DateTimeModal({
         mode="date"
         display={Platform.OS === 'ios' ? 'inline' : 'default'}
         onChange={handleDateChange}
-        themeVariant={pickerTheme}
+        themeVariant="light"
         accentColor={CRAYON.coral}
         // Only pass minimumDate when provided (exactOptionalPropertyTypes)
         {...(minimumDate ? { minimumDate } : {})}
@@ -165,7 +162,7 @@ export function DateTimeModal({
             mode="time"
             display={Platform.OS === 'ios' ? 'compact' : 'default'}
             onChange={handleTimeChange}
-            themeVariant={pickerTheme}
+            themeVariant="light"
             accentColor={CRAYON.coral}
           />
         </View>
