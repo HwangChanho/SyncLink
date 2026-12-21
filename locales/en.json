@@ -1,0 +1,15 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "Used to choose photos to share with your partner and your profile photo.",
+    "NSPhotoLibraryAddUsageDescription": "Used to save your shared photos to your album.",
+    "NSCameraUsageDescription": "Used to take your profile photo.",
+    "NSUserNotificationsUsageDescription": "Lets you know about drawings, answers and plans from your partner.",
+    "NSMicrophoneUsageDescription": "Used to add plans with your voice.",
+    "NSSpeechRecognitionUsageDescription": "Turns your voice into text so you can add plans.",
+    "NSFaceIDUsageDescription": "Uses Face ID to lock the app.",
+    "NSUserTrackingUsageDescription": "Used to show ads that fit you better. If you decline, everything still works and ads are simply not personalized.",
+    "NSLocationWhenInUseUsageDescription": "우리하루 shows the distance between you two, and where each of you is, only to your partner. You can pause or turn it off anytime.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "With Always Allow, your partner keeps seeing the distance and your location even when the app is closed. Only your partner can see it, and you can pause or turn it off anytime.",
+    "NSLocationAlwaysUsageDescription": "우리하루 shows the distance between you two, and where each of you is, only to your partner. You can pause or turn it off anytime."
+  }
+}

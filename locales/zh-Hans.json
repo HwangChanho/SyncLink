@@ -1,0 +1,15 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "用于选择两个人的照片和头像。",
+    "NSPhotoLibraryAddUsageDescription": "用于把两个人的照片保存到相册。",
+    "NSCameraUsageDescription": "用于拍摄头像。",
+    "NSUserNotificationsUsageDescription": "通知你对方的画、回答和日程。",
+    "NSMicrophoneUsageDescription": "用于通过语音添加日程。",
+    "NSSpeechRecognitionUsageDescription": "把语音转换成文字来添加日程。",
+    "NSFaceIDUsageDescription": "用于通过面容ID锁定应用。",
+    "NSUserTrackingUsageDescription": "用于展示更适合你的广告。拒绝也不影响任何功能，只是广告不再个性化。",
+    "NSLocationWhenInUseUsageDescription": "우리하루只会向对方显示你们之间的距离和彼此的位置。你可以随时暂停或关闭。",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "选择「始终允许」后，即使关闭应用，对方也能继续看到你们的距离和位置。只有对方可以看到，你可以随时暂停或关闭。",
+    "NSLocationAlwaysUsageDescription": "우리하루只会向对方显示你们之间的距离和彼此的位置。你可以随时暂停或关闭。"
+  }
+}

@@ -2,11 +2,17 @@
   "expo": {
     "name": "SyncLink",
     "slug": "synclink",
-    "version": "1.5.2",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./images/UriharuLogo.png",
     "scheme": "synclink",
     "userInterfaceStyle": "light",
+    "locales": {
+      "ko": "./locales/ko.json",
+      "en": "./locales/en.json",
+      "ja": "./locales/ja.json",
+      "zh-Hans": "./locales/zh-Hans.json"
+    },
     "splash": {
       "image": "./images/SplashScreen.png",
       "resizeMode": "contain",
@@ -21,7 +27,7 @@
       "appleTeamId": "QUVU2PY6PG",
       "appStoreUrl": "https://apps.apple.com/kr/app/id6763083903",
       "newArchEnabled": true,
-      "buildNumber": "192",
+      "buildNumber": "193",
       "entitlements": {
         "com.apple.security.application-groups": [
           "group.io.synclink.app.widget"
@@ -34,7 +40,7 @@
         "NSPhotoLibraryUsageDescription": "둘의 사진과 프로필 사진을 고르는 데 사용됩니다.",
         "NSPhotoLibraryAddUsageDescription": "둘의 사진을 내 앨범에 저장하는 데 사용됩니다.",
         "NSCameraUsageDescription": "프로필 사진 촬영에 사용됩니다.",
-        "NSUserNotificationsUsageDescription": "일정 리마인더 알림을 전송합니다.",
+        "NSUserNotificationsUsageDescription": "상대의 그림과 답, 일정 소식을 알려 드려요.",
         "NSMicrophoneUsageDescription": "음성으로 일정을 입력하는 데 사용됩니다.",
         "NSSpeechRecognitionUsageDescription": "음성을 텍스트로 변환하여 일정을 입력합니다.",
         "NSFaceIDUsageDescription": "앱 잠금 기능을 위해 Face ID를 사용합니다.",
@@ -53,7 +59,7 @@
       "package": "io.synclink.app",
       "playStoreUrl": "https://play.google.com/store/apps/details?id=io.synclink.app",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 38,
+      "versionCode": 39,
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "intentFilters": [

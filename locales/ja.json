@@ -1,0 +1,15 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "ふたりの写真とプロフィール写真を選ぶために使います。",
+    "NSPhotoLibraryAddUsageDescription": "ふたりの写真をアルバムに保存するために使います。",
+    "NSCameraUsageDescription": "プロフィール写真を撮るために使います。",
+    "NSUserNotificationsUsageDescription": "お相手の絵や答え、予定をお知らせします。",
+    "NSMicrophoneUsageDescription": "声で予定を入力するために使います。",
+    "NSSpeechRecognitionUsageDescription": "声を文字に変えて予定を入力します。",
+    "NSFaceIDUsageDescription": "アプリのロックにFace IDを使います。",
+    "NSUserTrackingUsageDescription": "あなたに合った広告を表示するために使います。許可しなくても機能に制限はなく、広告がパーソナライズされないだけです。",
+    "NSLocationWhenInUseUsageDescription": "우리하루は、ふたりの距離とお互いの位置をお相手だけに見せるために使います。いつでも一時停止やオフにできます。",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "「常に許可」にすると、アプリを閉じてもふたりの距離と位置がお相手に表示され続けます。見られるのはお相手だけで、いつでも一時停止やオフにできます。",
+    "NSLocationAlwaysUsageDescription": "우리하루は、ふたりの距離とお互いの位置をお相手だけに見せるために使います。いつでも一時停止やオフにできます。"
+  }
+}

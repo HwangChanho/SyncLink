@@ -1,0 +1,10 @@
+/* 위젯 고르기 화면의 이름과 설명 — 열쇠는 Swift 에 적힌 한국어 */
+"그림" = "Drawing";
+"상대가 보낸 그림이 여기 떠요. 누르면 바로 답장." = "Drawings from your partner show up here. Tap to draw back.";
+"우리 둘" = "Us two";
+"함께한 날과 오늘의 질문. 크게 놓으면 달력과 할 일까지." = "Your days together and today’s question. Go large for the calendar and to-dos.";
+"달력" = "Calendar";
+"이번 달 둘의 일정을 한눈에." = "This month’s plans for you two at a glance.";
+"할 일" = "To-dos";
+"홈 화면에서 바로 체크해요." = "Check them off right from the Home Screen.";
+"함께한 날과 오늘의 질문을 잠금 화면에서." = "Your days together and today’s question on the Lock Screen.";

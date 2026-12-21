@@ -442,6 +442,13 @@ private struct DaysNumber: View {
   }
 }
 
+/// «지우 ♥ 도윤» — 하트만 코랄로(앱의 홈과 같게). 하트가 없으면 글 그대로
+private func coupleNames(_ names: String) -> Text {
+  let parts = names.components(separatedBy: "♥")
+  guard parts.count == 2 else { return Text(names) }
+  return Text(parts[0]) + Text("♥").foregroundColor(.coral) + Text(parts[1])
+}
+
 /// 이름 · 큰 날수 · 다음 기념일. 사귄 날이 없으면 숫자 자리에 «사귄 날 정하기».
 private struct DaysBlock: View {
   let couple: CoupleToday
@@ -449,7 +456,7 @@ private struct DaysBlock: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
-      Text(couple.names)
+      coupleNames(couple.names)
         .font(.system(size: 13))
         .foregroundColor(.inkSub)
         .lineLimit(1)
