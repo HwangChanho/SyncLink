@@ -67,7 +67,8 @@ const styles = StyleSheet.create({
   titleWrap: { flexShrink: 1 },
   highlight: { position: 'absolute', left: -2, right: -2, bottom: 2, height: 10, backgroundColor: CRAYON.highlight, borderRadius: 3 },
   title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 22, color: CRAYON.ink },
-  dday: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 26, color: CRAYON.ink },
+  // 제목이 길면(영어) 제목이 줄고 D-N 은 한 줄을 지킨다
+  dday: { flexShrink: 0, fontFamily: CRAYON_DISPLAY_FONT, fontSize: 26, color: CRAYON.ink },
   track: { height: 12, borderRadius: 6, backgroundColor: CRAYON.envelope, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 6, backgroundColor: CRAYON.butter },
   date: { fontSize: 13, color: CRAYON.inkSub },
