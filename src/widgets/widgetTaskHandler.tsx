@@ -18,12 +18,8 @@
  */
 
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
-import { DaysWidget } from './DaysWidget';
-import { CalendarWidget } from './CalendarWidget';
-import { CheckWidget } from './CheckWidget';
-import { DrawingWidget } from './DrawingWidget';
+import { renderWidget } from './renderWidget';
 import { WIDGET_ACTION_TOGGLE_TODO } from './shared/theme';
-import { readWidgetDrawing } from '@/lib/widgetDrawing';
 import {
   readWidgetSnapshot,
   patchWidgetSnapshotTodo,
@@ -31,55 +27,22 @@ import {
   type WidgetSnapshot,
 } from '@/services/widgetDataService';
 
-/**
- * app.json widget name → renderer.
- *
- * ⚠️ Keys must match `react-native-android-widget.widgets[].name` in app.json
- * exactly — each one generates an AppWidgetProvider Java class of that name.
- * `SyncLinkWidget` is the original entry and is deliberately kept: renaming it
- * would delete the generated class and break every widget users have already
- * placed on their home screen.
- */
-const NAME_TO_COMPONENT = {
-  SyncLinkWidget:         DaysWidget,     // 우리 둘 (원래 이름 유지 = 기존 배치 보존)
-  SyncLinkCalendarWidget: CalendarWidget, // 달력
-  SyncLinkCheckWidget:    CheckWidget,    // 할 일
-} as const;
-
-type WidgetName = keyof typeof NAME_TO_COMPONENT;
-
-/** 그림 위젯 — 스냅숏이 아니라 그림(widgetDrawing)을 읽어 따로 그린다 */
-const DRAWING_WIDGET = 'SyncLinkDrawingWidget';
-
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
-  const { widgetInfo } = props;
-  if (widgetInfo.widgetName === DRAWING_WIDGET) {
-    // 누르면 주소로 열리므로(OPEN_URI) 여기로 오는 것은 그리기뿐이다
-    if (props.widgetAction === 'WIDGET_DELETED' || props.widgetAction === 'WIDGET_CLICK') return;
-    const [drawing, snapshot] = await Promise.all([readWidgetDrawing(), readWidgetSnapshot()]);
-    props.renderWidget(
-      <DrawingWidget drawing={drawing} text={snapshot?.text ?? null} width={widgetInfo.width} height={widgetInfo.height} />,
-    );
-    return;
-  }
-  const Component = NAME_TO_COMPONENT[widgetInfo.widgetName as WidgetName];
-  if (!Component) return; // unknown widget — ignore
-
-  const render = (snapshot: WidgetSnapshot | null) =>
-    props.renderWidget(
-      <Component snapshot={snapshot} width={widgetInfo.width} height={widgetInfo.height} />,
-    );
+  const draw = async (snapshot?: WidgetSnapshot | null) => {
+    const widget = await renderWidget(props.widgetInfo, snapshot);
+    if (widget) props.renderWidget(widget);
+  };
 
   switch (props.widgetAction) {
     case 'WIDGET_ADDED':
     case 'WIDGET_UPDATE':
     case 'WIDGET_RESIZED':
-      render(await readWidgetSnapshot());
+      await draw();
       break;
 
     case 'WIDGET_CLICK':
       if (props.clickAction === WIDGET_ACTION_TOGGLE_TODO) {
-        render(await handleToggleTodo(props.clickActionData));
+        await draw(await handleToggleTodo(props.clickActionData));
       }
       // Other clickActions (OPEN_APP / OPEN_URI) are handled natively by the
       // package and never reach us.

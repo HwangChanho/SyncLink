@@ -8,7 +8,8 @@ import { CRAYON } from '@/constants/coupleTheme';
 import { drawingSvg, SAMPLE_DRAWING } from '@/lib/drawing';
 import { drawingTime, type WidgetDrawing } from '@/lib/widgetDrawing';
 import type { WidgetText } from '@/lib/widgetCouple';
-import { DRAW_URI, FILL_COLUMN, FILL_ROW, PAPER_STYLE } from './shared/theme';
+import { FillText } from './shared/parts';
+import { DRAW_URI, FILL_COLUMN, PAPER_STYLE } from './shared/theme';
 
 interface Props {
   /** 받은 그림. null = 아직 없음 */
@@ -33,12 +34,7 @@ export function DrawingWidget({ drawing, text, width, height }: Props) {
       </FlexWidget>
       {drawing ? (
         <FlexWidget style={{ width: 'match_parent', height: CAPTION, flexDirection: 'row', alignItems: 'center' }}>
-          <TextWidget
-            text={`${drawing.name} · ${drawingTime(drawing.at, new Date())}`}
-            maxLines={1}
-            truncate="END"
-            style={{ ...FILL_ROW, fontSize: 12, color: CRAYON.inkSub }}
-          />
+          <FillText text={`${drawing.name} · ${drawingTime(drawing.at, new Date())}`} style={{ fontSize: 12, color: CRAYON.inkSub }} />
           {width >= REPLY_MIN_WIDTH && text?.reply != null && (
             <TextWidget text={text.reply} maxLines={1} style={{ fontSize: 12, fontWeight: '700', color: CRAYON.coral, marginLeft: 8 }} />
           )}

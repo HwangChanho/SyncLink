@@ -2,6 +2,7 @@
  * Android 위젯 공용 조각 — 날수·질문·일정 줄·할 일 줄.
  * 시안 = docs/design/couple-2.0/mock-widget.png. iOS 는 targets/widget/SyncLinkWidget.swift 가 같은 모양을 그린다.
  */
+import type { ComponentProps } from 'react';
 import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import { CRAYON } from '@/constants/coupleTheme';
 import type { WidgetQuestion } from '@/lib/widgetCouple';
@@ -20,6 +21,37 @@ function checkboxSvg(done: boolean, overdue: boolean): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
 <rect x="3" y="3" width="18" height="18" rx="5" fill="${done ? CRAYON.coral : CRAYON.card}" stroke="${line}" stroke-width="2"/>
 ${done ? `<path d="M7.5 12.5 L11 16 L17 8.5" fill="none" stroke="${CRAYON.onCoral}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` : ''}</svg>`;
+}
+
+/** 하트 — 글자 «♥»는 Android 가 빨간 이모지로 바꿔 그려 앱의 코랄과 어긋난다 → 그림으로 */
+const HEART_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 22">
+<path d="M12 21 C5 15.5 1 11.5 1 6.8 C1 3.4 3.6 1 6.7 1 C8.9 1 10.9 2.2 12 4.2 C13.1 2.2 15.1 1 17.3 1 C20.4 1 23 3.4 23 6.8 C23 11.5 19 15.5 12 21 Z" fill="${CRAYON.coral}"/></svg>`;
+
+export function Heart({ size = 11, marginHorizontal = 0 }: { size?: number; marginHorizontal?: number }) {
+  return <SvgWidget svg={HEART_SVG} style={{ width: size, height: size, marginLeft: marginHorizontal, marginRight: marginHorizontal }} />;
+}
+
+/** 가로 줄에서 남는 폭을 채우는 한 줄 글 — 넘치면 «…» */
+export function FillText({ text, style }: { text: string; style: NonNullable<ComponentProps<typeof TextWidget>['style']> }) {
+  return (
+    <FlexWidget style={FILL_ROW}>
+      <TextWidget text={text} maxLines={1} truncate="END" style={style} />
+    </FlexWidget>
+  );
+}
+
+/** «지우 ♥ 도윤» — 하트만 그림으로 바꾼다. 하트가 없으면 글 그대로 */
+function Names({ names }: { names: string }) {
+  const [mine = '', partner] = names.split('♥');
+  const style = { fontSize: 13, color: CRAYON.inkSub };
+  if (partner === undefined) return <TextWidget text={names} maxLines={1} truncate="END" style={style} />;
+  return (
+    <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
+      <TextWidget text={mine.trim()} maxLines={1} truncate="END" style={style} />
+      <Heart marginHorizontal={5} />
+      <FillText text={partner.trim()} style={style} />
+    </FlexWidget>
+  );
 }
 
 /**
@@ -49,7 +81,7 @@ export function DaysBlock({ names, days, milestone, template, pickDate }: {
 }) {
   return (
     <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', justifyContent: 'center' }}>
-      <TextWidget text={names} maxLines={1} truncate="END" style={{ fontSize: 13, color: CRAYON.inkSub }} />
+      <Names names={names} />
       {days != null
         ? <DaysNumber n={days} template={template} size={46} />
         : <TextWidget text={pickDate} style={{ fontSize: 16, fontWeight: '700', color: CRAYON.coral, marginTop: 8 }} />}
@@ -89,7 +121,7 @@ export function EventRow({ event }: { event: WidgetEvent }) {
       {!!event.startTime && (
         <TextWidget text={event.startTime} style={{ fontSize: 12, color: CRAYON.inkSub, marginRight: 6 }} />
       )}
-      <TextWidget text={event.title} maxLines={1} truncate="END" style={{ ...FILL_ROW, fontSize: 13, color: CRAYON.ink }} />
+      <FillText text={event.title} style={{ fontSize: 13, color: CRAYON.ink }} />
     </FlexWidget>
   );
 }
@@ -107,12 +139,7 @@ export function TodoRow({ todo, large = false }: { todo: WidgetTodo; large?: boo
       style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', paddingVertical: large ? 7 : 4 }}
     >
       <SvgWidget svg={checkboxSvg(todo.done, todo.overdue)} style={{ width: box, height: box, marginRight: 8 }} />
-      <TextWidget
-        text={todo.title}
-        maxLines={1}
-        truncate="END"
-        style={{ ...FILL_ROW, fontSize: large ? 15 : 13, color: todo.done ? CRAYON.inkSub : CRAYON.ink }}
-      />
+      <FillText text={todo.title} style={{ fontSize: large ? 15 : 13, color: todo.done ? CRAYON.inkSub : CRAYON.ink }} />
     </FlexWidget>
   );
 }

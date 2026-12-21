@@ -23,6 +23,7 @@ export const PAPER_STYLE = {
  * 남는 자리를 똑같이 나눠 갖는 칸(가로 줄 안 / 세로 줄 안).
  * 이 라이브러리의 flex 는 Android LinearLayout 의 weight 라서, 폭(높이)을 0 으로 두지 않으면
  * 내용 크기를 먼저 갖고 «남은 자리»만 나눈다 — 달력 칸 폭이 글자마다 어긋난다.
+ * 🔴 FlexWidget 에만 준다. TextWidget 은 flex 를 모르고 폭 0 만 받아 글자가 통째로 사라진다 → 글은 FillText(parts.tsx).
  */
 export const FILL_ROW = { width: 0, flex: 1 } as const;
 export const FILL_COLUMN = { height: 0, flex: 1 } as const;

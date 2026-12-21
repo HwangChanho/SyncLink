@@ -12,7 +12,7 @@ import { readWidgetDrawing, WIDGET_DRAWING_KEY, type WidgetDrawing } from '@/lib
 import { latestDrawingForMe } from './coupleDrawingService';
 import { removeIOSAppGroup, updateAndroidWidget, writeIOSAppGroupValue } from './widgetDataService';
 
-/** Android 그림 위젯 이름 — app.json · widgetTaskHandler 와 같아야 한다 */
+/** Android 그림 위젯 이름 — app.json · widgets/renderWidget 과 같아야 한다 */
 export const DRAWING_WIDGET_NAME = 'SyncLinkDrawingWidget';
 
 /** 그림을 저장하고 위젯을 다시 그린다. null 이면 비운다 */

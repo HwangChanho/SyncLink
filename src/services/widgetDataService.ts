@@ -473,7 +473,7 @@ async function clearPendingQueue(): Promise<void> {
  * Every widget name declared in app.json's react-native-android-widget config
  * that renders this snapshot(그림 위젯은 자료가 따로라 widgetDrawingService 가 갱신한다).
  *
- * ⚠️ Must stay in sync with app.json and with widgetTaskHandler's
+ * ⚠️ Must stay in sync with app.json and with renderWidget's
  * NAME_TO_COMPONENT map. A name missing here means that widget keeps showing
  * stale data after a change — it renders fine, so nothing looks broken.
  */
@@ -486,11 +486,7 @@ const ANDROID_WIDGET_NAMES = [
 /**
  * Notify Android the widget data changed.
  *
- * react-native-android-widget exposes `requestWidgetUpdate({ widgetName })`
- * which forces all instances of the named widget to re-render. The widget
- * components read the same AsyncStorage key (mirrored above).
- *
- * Loaded lazily so iOS / web bundles don't pay the require cost.
+ * 앱이 자료를 바꾸면 놓인 위젯을 바로 다시 그린다(안 부르면 OS 가 30분마다 깨울 때까지 옛것이다).
  */
 async function writeAndroidWidget(_json: string): Promise<void> {
   // One widget type failing to refresh must not stop the others — a user who
@@ -499,19 +495,23 @@ async function writeAndroidWidget(_json: string): Promise<void> {
   await Promise.all(ANDROID_WIDGET_NAMES.map(updateAndroidWidget));
 }
 
-/** Android 위젯 한 종류를 다시 그린다(놓인 것이 없거나 모듈이 없으면 조용히 넘어간다) */
+/**
+ * Android 위젯 한 종류를 다시 그린다(놓인 것이 없으면 아무 일도 없다).
+ *
+ * 🔴 무엇을 그릴지(renderWidget)를 꼭 넘겨야 한다 — 이름만 넘기면 라이브러리 안에서 조용히 실패해
+ *    위젯이 30분에 한 번만 바뀐다(12-21 에 고침. 그전에는 늘 그랬다).
+ */
 export async function updateAndroidWidget(widgetName: string): Promise<void> {
-  // require() rather than dynamic import so TS doesn't choke and so the
-  // package can be missing without a build error in development.
-  let mod: { requestWidgetUpdate?: (opts: { widgetName: string }) => Promise<void> };
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    mod = require('react-native-android-widget');
-  } catch {
-    // Package missing in dev builds without prebuild → silent fall-through.
-    return;
+    // 쓸 때 부른다 — iOS·웹 묶음에 짐이 되지 않게, 그리고 그리는 쪽이 이 파일을 다시 부르는 고리를 피하려고
+    /* eslint-disable @typescript-eslint/no-require-imports */
+    const { requestWidgetUpdate } = require('react-native-android-widget') as typeof import('react-native-android-widget');
+    const { renderWidget } = require('@/widgets/renderWidget') as typeof import('@/widgets/renderWidget');
+    /* eslint-enable @typescript-eslint/no-require-imports */
+    await requestWidgetUpdate({ widgetName, renderWidget: async (info) => (await renderWidget(info))! });
+  } catch (err) {
+    console.warn('[widget] update failed:', widgetName, err);
   }
-  await mod.requestWidgetUpdate?.({ widgetName }).catch(() => undefined);
 }
 
 // ─── Date helpers ─────────────────────────────────────────────────────────────

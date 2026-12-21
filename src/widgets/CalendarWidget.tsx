@@ -9,7 +9,7 @@ import { CRAYON } from '@/constants/coupleTheme';
 import { monthWeeks } from '@/lib/coupleCalendar';
 import { readWidgetCouple } from '@/lib/widgetCouple';
 import type { WidgetSnapshot } from '@/services/widgetDataService';
-import { DaysNumber } from './shared/parts';
+import { DaysNumber, Heart } from './shared/parts';
 import { FILL_COLUMN, FILL_ROW, PAPER_STYLE, WIDGET_FONT, toLocalDateKey } from './shared/theme';
 
 interface Props {
@@ -43,7 +43,7 @@ export function CalendarWidget({ snapshot }: Props) {
         <TextWidget text={month} style={{ fontFamily: WIDGET_FONT, fontSize: 22, color: CRAYON.ink }} />
         {days != null && (
           <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <TextWidget text="♥" style={{ fontSize: 13, color: CRAYON.coral, marginRight: 4 }} />
+            <Heart marginHorizontal={4} />
             <DaysNumber n={days} template={snapshot?.text?.days ?? '{n}일'} size={22} />
           </FlexWidget>
         )}

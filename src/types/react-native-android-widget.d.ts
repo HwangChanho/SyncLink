@@ -66,7 +66,7 @@ declare module 'react-native-android-widget' {
     fontWeight?: '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900';
     color?:      string;
     textAlign?:  'left' | 'center' | 'right';
-    flex?:       number;
+    // flex 는 없다 — 라이브러리가 FlexWidget 에서만 읽는다(12-21, 여기 적혀 있어 글자가 사라지는 결함을 놓쳤다)
     marginLeft?:   number;
     marginRight?:  number;
     marginTop?:    number;
@@ -130,5 +130,10 @@ declare module 'react-native-android-widget' {
     handler: (props: WidgetTaskHandlerProps) => void | Promise<void>,
   ): void;
 
-  export function requestWidgetUpdate(opts: { widgetName: string }): Promise<void>;
+  /** 🔴 renderWidget 은 꼭 있어야 한다 — 빼면 실행 중에 조용히 실패한다 */
+  export function requestWidgetUpdate(opts: {
+    widgetName: string;
+    renderWidget: (info: WidgetInfo) => Promise<ReactElement> | ReactElement;
+    widgetNotFound?: () => void;
+  }): Promise<void>;
 }
