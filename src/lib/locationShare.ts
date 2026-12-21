@@ -41,11 +41,20 @@ export async function readDeviceShare(): Promise<DeviceShare | null> {
 
 const save = (share: DeviceShare) => AsyncStorage.setItem(KEY, JSON.stringify(share));
 
+/**
+ * 얼마나 정확히 잴까 — 100m 안팎이면 «어디쯤»으로 충분하고, GPS 를 계속 켜지 않아 배터리를 덜 쓴다.
+ * 🔴 Android 에서 Google «위치 정확도»를 꺼 둔 사람은 그 설정으로는 OS 가 GPS 를 켜지 않아 위치가 영영 오지 않는다 → 그때만 GPS 로 잰다.
+ */
+async function wantedAccuracy(): Promise<Location.Accuracy> {
+  if (Platform.OS !== 'android') return Location.Accuracy.Balanced;
+  const { networkAvailable } = await Location.getProviderStatusAsync();
+  return networkAvailable === false ? Location.Accuracy.High : Location.Accuracy.Balanced;
+}
+
 /** 위치 재기를 시작한다(이미 재는 중이면 설정만 새로 넣는다) */
 async function startUpdates(partnerName: string): Promise<void> {
   await Location.startLocationUpdatesAsync(TASK, {
-    // 100m 안팎 — «어디쯤»이면 충분하고, GPS 를 계속 켜지 않아 배터리를 덜 쓴다
-    accuracy: Location.Accuracy.Balanced,
+    accuracy: await wantedAccuracy(),
     distanceInterval: 100,
     timeInterval: SEND_GAP_MS,
     foregroundService: {
@@ -79,6 +88,7 @@ async function send(location: Location.LocationObject): Promise<void> {
   if (after) await save({ ...after, pausedUntil: isPaused(after.pausedUntil, Date.now()) ? after.pausedUntil : null, sentAt: location.timestamp });
   if (!share.digest) {
     await Notifications.scheduleNotificationAsync({
+      identifier: TASK, // 같은 이름 → 쌓이지 않고 새것으로 바뀐다(지난 것은 «보낸 내역»에)
       content: { title: i18next.t('couple.loc_title'), body: i18next.t('couple.loc_sent_each', { name: share.partnerName }) },
       trigger: null,
     });
@@ -97,7 +107,7 @@ export function defineLocationTask(): void {
 
 /** 지금 위치를 한 번 재서 바로 보낸다(켠 직후·다시 켠 직후) */
 async function sendNow(): Promise<void> {
-  await send(await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+  await send(await Location.getCurrentPositionAsync({ accuracy: await wantedAccuracy() }));
 }
 
 /**

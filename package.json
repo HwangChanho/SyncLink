@@ -129,5 +129,14 @@
       "/node_modules/"
     ]
   },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          "expo-location"
+        ]
+      }
+    }
+  },
   "private": true
 }
