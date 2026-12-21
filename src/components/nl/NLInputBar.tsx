@@ -43,6 +43,7 @@ import { useNLRequestStore, type NLAttachedImage } from '@/stores/nlRequestStore
 import { QuotaExceededSheet } from '@/components/ai/QuotaExceededSheet';
 import { FreeBannerAd } from '@/components/ads/FreeBannerAd';
 import { MAX_NL_IMAGES } from '@/services/aiService';
+import { useAndroidKeyboardInset } from '@/hooks/useAndroidKeyboardInset';
 import { useVoicePostProcess } from '@/hooks/useVoicePostProcess';
 import { createEvent } from '@/services/eventService';
 import { useAuthStore } from '@/stores/authStore';
@@ -295,11 +296,14 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
    *    높이만큼만 올린다 — Build-76 의 "추가 여백 없이"가 그 상황을 말한 것이라,
    *    거기에 여백을 더하면 입력창이 키보드에서 떠 보인다.
    */
+  // 🔴 Android 의 useAnimatedKeyboard 는 다른 창(날짜 창 등)이 덮으면서 자판이 한 번에 닫히면 높이를 0 으로 돌리지 못한다
+  //    → 입력바가 화면 중간에 떠 있었다(12-21). 자판이 정말 떠 있는지는 OS 이벤트로 따로 본다.
+  const androidKeyboardClosed = useAndroidKeyboardInset(false) === 0 && Platform.OS === 'android';
   const keyboardLift = useAnimatedStyle(() => {
     if (Platform.OS === 'web') return { paddingBottom: WEB_INPUT_BOTTOM_GAP };
-    const h = keyboard.height.value;
+    const h = androidKeyboardClosed ? 0 : keyboard.height.value;
     return { paddingBottom: h > 0 ? h : NATIVE_INPUT_BOTTOM_GAP };
-  });
+  }, [androidKeyboardClosed]);
   const inputRef = useRef<TextInput>(null);
 
   // 2026-08-05 — StartGuideCard "첫 일정 등록" 단계가 nlFocusStore 로 포커스를
@@ -1062,7 +1066,6 @@ function makeStyles(colors: ReturnType<typeof useColors>) {
     // v1.2.9 — LEAD 보고: 타이핑 시 글자가 아래로 치우침. paddingVertical
     // 이 lineHeight 보다 작아서 텍스트가 하단 정렬됨. padding 제거 +
     // textAlignVertical='center' 로 수직 가운데 정렬 (Android 영향).
-    paddingVertical: 0,
     // v1.4.11 — multiline 이 되면서 'center' 는 두 줄째가 위로 뜨게 만든다.
     // 여러 줄에서는 위에서부터 채워야 자연스럽다(Android 영향).
     textAlignVertical: 'top',
@@ -1081,9 +1084,9 @@ function makeStyles(colors: ReturnType<typeof useColors>) {
     // 여백 0 이면 minHeight 36 안에서 한 줄(lineHeight 20)이 위에 붙고 아래 16px 이 빈다.
     // 8 + 20 + 8 = 36 이라 한 줄이 정확히 가운데 오고, 여러 줄로 자랄 때도 위아래 여백이 대칭이다.
     // (웹 자동 높이 조정의 scrollHeight 는 padding 을 포함하므로 한 줄일 때 36 그대로다.)
-    // ⚠️ Android 는 일부러 제외했다 — v1.2.9 에 여백 때문에 글자가 아래로 치우친 이력이 있고
-    //    실기 확인 전이라, 증상이 확인되면 따로 맞춘다.
-    ...(Platform.OS === 'ios' || Platform.OS === 'web' ? { paddingTop: 8, paddingBottom: 8 } : {}),
+    // 2026-12-21 — Android 도 같다: 여백이 없으면 한 줄이 위로 붙는 것을 Android 16 에서 확인했다.
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   micButton: {
     width: 36,

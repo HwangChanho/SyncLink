@@ -3,7 +3,7 @@
  * 화면마다 머리줄 높이·글자·바탕색이 제각각이던 것을 하나로 모은다.
  *   - 종이 바탕 · 제목은 손글씨 글꼴 가운데 · 왼쪽 ‹(누르는 면 44)
  *   - 내용은 최대 480 폭 가운데(태블릿·웹에서 줄이 화면 끝까지 늘어나지 않게)
- *   - 입력칸이 있는 화면도 쓰므로 키보드만큼 밀어 올린다(iOS)
+ *   - 입력칸이 있는 화면도 쓰므로 키보드만큼 밀어 올린다
  */
 import { type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -13,6 +13,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
+import { useAndroidKeyboardInset } from '@/hooks/useAndroidKeyboardInset';
 
 /** 뒤로 — 웹에서 주소로 바로 들어와 돌아갈 곳이 없으면 마이로 간다 */
 function goBack() {
@@ -30,6 +31,7 @@ export interface CrayonScreenProps {
 
 export function CrayonScreen({ title, children, onBack = goBack, testID }: CrayonScreenProps) {
   const { t } = useTranslation();
+  const keyboard = useAndroidKeyboardInset(false);
   return (
     <SafeAreaView style={styles.screen} testID={testID}>
       <View style={styles.header}>
@@ -40,7 +42,7 @@ export function CrayonScreen({ title, children, onBack = goBack, testID }: Crayo
         {/* 제목이 가운데 오도록 왼쪽과 같은 폭을 비운다 */}
         <View style={styles.back} />
       </View>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={[styles.flex, { paddingBottom: keyboard }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.column} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {children}
         </ScrollView>

@@ -11,6 +11,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({
 }));
 
 import React from 'react';
+import { Keyboard } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { DateTimeModal } from '@/components/common/DateTimeModal.android';
 
@@ -34,6 +35,13 @@ describe('DateTimeModal(Android)', () => {
     view.rerender(show());
     expect(mockOpen).toHaveBeenCalledTimes(1);
     expect(opened(0).mode).toBe('date');
+  });
+
+  it('열 때 자판을 내린다(시간 창이 가려지지 않게)', () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    render(show());
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    dismiss.mockRestore();
   });
 
   it('날짜를 고르면 시간 창이 이어지고, 둘을 합쳐 한 번 알린다', () => {

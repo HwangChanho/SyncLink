@@ -29,6 +29,7 @@ import {
   CoupleNudgeError, getAnswers, getQuestion, getQuestionState, nudgePartner, saveAnswer, subscribeToAnswers,
   type CoupleAnswerPair, type CoupleQuestion,
 } from '@/services/coupleQuestionService';
+import { useAndroidKeyboardInset } from '@/hooks/useAndroidKeyboardInset';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
@@ -66,6 +67,7 @@ export default function QuestionScreenEntry() {
 
 function QuestionScreen() {
   const { t, i18n } = useTranslation();
+  const keyboard = useAndroidKeyboardInset(true); // 자판이 뜨면 탭바가 숨어 화면 맨 아래까지 닿는다
   const couple = useCoupleStore((s) => s.couple);
   const spaceId = couple?.spaceId ?? null;
   const hasPartner = couple?.partner != null;
@@ -175,6 +177,7 @@ function QuestionScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScrollView
+        style={{ marginBottom: keyboard }}
         contentContainerStyle={styles.column}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets

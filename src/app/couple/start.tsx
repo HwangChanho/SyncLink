@@ -23,6 +23,7 @@ import { CrayonButton } from '@/components/couple/CrayonButton';
 import { SeatPair } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { daysTogether, formatDay, formatLocalDate, parseLocalDate } from '@/lib/coupleDays';
+import { useAndroidKeyboardInset } from '@/hooks/useAndroidKeyboardInset';
 import { buildCoupleInviteUrl, normalizeInviteCode } from '@/lib/coupleInvite';
 import { openShareSheet } from '@/lib/shareSheet';
 import * as coupleService from '@/services/coupleService';
@@ -164,10 +165,11 @@ function CodeEntrySheet({ visible, onClose }: { visible: boolean; onClose: () =>
   const { t } = useTranslation();
   const [value, setValue] = useState('');
   const code = normalizeInviteCode(value);
+  const keyboard = useAndroidKeyboardInset(true);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={sheetStyles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('couple.close')}>
+      <Pressable style={[sheetStyles.backdrop, { paddingBottom: keyboard + 24 }]} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('couple.close')}>
         {/* 안쪽을 눌러도 닫히지 않게 이벤트를 막는다 */}
         <Pressable onPress={() => undefined} style={sheetStyles.wrap}>
           <CrayonBox seed={5} style={sheetStyles.sheet}>
