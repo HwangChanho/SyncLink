@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>우리하루 위치기반서비스 이용약관</title>
+  <!-- {{BIZ_…}} 는 웹 빌드 때 scripts/web/fill-location-terms.mjs 가 채운다(값은 .env · 저장소에는 적지 않는다). -->
+  <!-- 내용을 바꾸면 시행일과 coupleLocationService 의 LOCATION_TERMS.version 을 같이 바꾼다. -->
+  <style>
+    /* 앱의 크레용 다이어리와 같은 색(src/constants/coupleTheme.ts CRAYON). 앱처럼 밝은 종이 하나만 쓴다. */
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      line-height: 1.7;
+      word-break: keep-all;
+      color: #3E3631;
+      background: #FBF4E8;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 40px 20px 80px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    header img { width: 56px; height: 56px; display: block; }
+    h1 { font-size: 26px; margin: 0; }
+    .sub { color: #6F655D; font-size: 14px; margin: 4px 0 32px; }
+    h2 { font-size: 19px; margin: 36px 0 12px; }
+    .card {
+      background: #FFFDF8; border: 2px solid #3E3631; border-radius: 18px;
+      padding: 20px 24px; margin: 16px 0;
+    }
+    ol, ul { padding-left: 22px; margin: 8px 0; }
+    li { margin: 6px 0; }
+    .steps li { margin: 10px 0; }
+    .lang { font-size: 14px; }
+    .note { font-size: 14px; color: #6F655D; }
+    footer { margin-top: 48px; font-size: 13px; color: #6F655D; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="/get/logo.png" alt="" width="56" height="56" />
+      <h1>위치기반서비스 이용약관</h1>
+    </header>
+    <p class="sub">앱: 우리하루 · 시행일: <time datetime="2026-12-21">2026-12-21</time> · <a class="lang" href="#en">English summary</a></p>
+
+    <h2>한눈에 보기</h2>
+    <div class="card">
+      <ul>
+        <li>내 위치는 <strong>연결된 상대 한 사람</strong>에게만 보여요.</li>
+        <li>앱을 닫아도 이어져요. <strong>언제든 멈추거나 끌 수</strong> 있어요.</li>
+        <li>서버에는 <strong>마지막 위치 하나만</strong> 있어요. 다녀온 길은 남기지 않아요.</li>
+        <li>끄면 위치와 보낸 내역을 <strong>바로 지워요</strong>.</li>
+      </ul>
+    </div>
+
+    <h2>제1조 (목적)</h2>
+    <p>이 약관은 {{BIZ_NAME}}(이하 «회사»)이 우리하루 앱에서 제공하는 위치기반서비스를 이용할 때 회사와 이용자의 권리와 의무를 정합니다.</p>
+
+    <h2>제2조 (서비스 내용)</h2>
+    <p>이용자가 «위치 공유»를 켜면, 이용자의 위치를 우리하루에서 연결된 상대 한 사람에게 보여 주고 둘 사이의 거리를 계산해 줍니다. 둘 중 한 사람만 켜도 그 사람의 위치가 상대에게 보입니다. 이용 요금은 없습니다.</p>
+
+    <h2>제3조 (위치를 모으는 방법)</h2>
+    <p>이용자의 휴대폰이 운영체제의 위치 기능(GPS·Wi-Fi·기지국)으로 잰 위치를 받습니다. 약 100m를 움직일 때마다 새로 받으며, 앱을 닫았거나 쓰지 않는 동안에도 이어집니다. 휴대폰의 위치 권한을 끄면 더 받지 않습니다.</p>
+
+    <h2>제4조 (동의와 약관의 변경)</h2>
+    <p>이용자가 이 약관에 동의하고 «위치 공유 켜기»를 눌러야 서비스가 시작됩니다. 약관을 바꿀 때는 시행 7일 전까지(이용자에게 불리한 변경은 30일 전까지) 앱에서 알리며, 동의하지 않으면 위치 공유를 끌 수 있습니다.</p>
+
+    <h2>제5조 (이용자의 권리와 행사 방법)</h2>
+    <div class="card">
+      <ul>
+        <li><strong>동의 철회</strong> — 위치 공유 화면 → «잠시 멈추기» → «위치 공유 끄기». 위치와 확인자료를 바로 지웁니다.</li>
+        <li><strong>일시 중지</strong> — 위치 공유 화면 → «잠시 멈추기». 멈춘 동안 새 위치를 서버로 보내지 않습니다. 상대의 화면에는 멈추기 전 마지막 위치와 그 시각이 남습니다. 그것도 보이지 않게 하려면 «위치 공유 끄기»를 눌러 주세요.</li>
+        <li><strong>내역 열람</strong> — 위치 공유 화면 → «보낸 내역». 누구에게 언제 보냈는지 볼 수 있고, 잘못된 것이 있으면 바로잡아 달라고 할 수 있습니다.</li>
+      </ul>
+      <p class="note">앱에서 할 수 없을 때는 제11조의 연락처로 요청해 주세요. 회사는 정당한 이유 없이 거절하지 않습니다.</p>
+    </div>
+
+    <h2>제6조 (상대에게 제공하는 것과 알림)</h2>
+    <p>회사는 이용자가 «위치 공유»를 켠 동안 연결된 상대에게만, 둘의 거리와 위치를 보여 주기 위해 위치를 제공합니다. 그 밖의 누구에게도 제공하지 않습니다(법률에 따라 요구되는 경우는 제외).</p>
+    <p>제공할 때마다 받는 사람과 일시, 목적을 이용자의 휴대폰에 알립니다. 이용자가 따로 동의하면 <strong>30일마다 모아서</strong> 알립니다. «보낸 내역» 화면의 «보낼 때마다 알림»에서 언제든 즉시 알림으로 바꿀 수 있습니다.</p>
+
+    <h2>제7조 (보유 목적과 기간)</h2>
+    <div class="card">
+      <ul>
+        <li><strong>위치</strong> — 상대에게 보여 주기 위해 마지막 위치 하나만 보관합니다. 새 위치가 오면 덮어쓰고, 위치 공유를 끄거나 연결을 끊거나 탈퇴하면 바로 지웁니다.</li>
+        <li><strong>이용·제공사실 확인자료</strong> — 「위치정보의 보호 및 이용 등에 관한 법률」 제16조 제2항에 따라 자동으로 기록하며 <strong>6개월</strong> 동안 보관합니다. 위치(좌표)는 담지 않습니다. 동의를 철회하면 바로 지웁니다.</li>
+      </ul>
+    </div>
+
+    <h2>제8조 (지도와 지역 이름)</h2>
+    <p>상대가 있는 동네의 이름은 휴대폰 운영체제(Apple·Google)의 주소 찾기 기능으로 바꿔 보여 줍니다. «지도 앱에서 보기»를 누르면 휴대폰의 지도 앱이 열리며, 그 뒤로는 그 앱의 약관을 따릅니다.</p>
+
+    <h2>제9조 (만 14세 미만)</h2>
+    <p>우리하루는 만 14세 미만의 이용을 허용하지 않으므로 위치 공유도 이용할 수 없습니다. 만 14세 미만의 위치를 모은 것을 알게 되면 바로 지우며, 법정대리인은 제11조의 연락처로 열람이나 삭제를 요청할 수 있습니다.</p>
+
+    <h2>제10조 (손해배상과 분쟁)</h2>
+    <p>회사가 「위치정보의 보호 및 이용 등에 관한 법률」을 어겨 이용자에게 손해가 생기면 이용자는 회사에 손해배상을 청구할 수 있습니다. 이때 회사는 고의나 과실이 없음을 입증하지 못하면 책임을 면할 수 없습니다. 위치정보에 관한 다툼이 협의로 풀리지 않으면 방송미디어통신위원회에 재정을, 개인정보 분쟁조정위원회에 조정을 신청할 수 있습니다.</p>
+
+    <h2>제11조 (회사와 위치정보관리책임자)</h2>
+    <div class="card">
+      <ul>
+        <li>상호: {{BIZ_NAME}}</li>
+        <li>주소: {{BIZ_ADDR}}</li>
+        <li>전화: {{BIZ_TEL}}</li>
+        <li>이메일: {{BIZ_EMAIL}}</li>
+        <li>위치정보관리책임자: {{BIZ_OWNER}}</li>
+      </ul>
+    </div>
+
+    <h2 id="en">English summary</h2>
+    <div class="card" lang="en">
+      <ul>
+        <li>When you turn on location sharing, your location is shown <strong>only to the one partner you are connected with</strong>, together with the distance between you. It is free.</li>
+        <li>Your phone sends a new location about every 100 m, <strong>even when the app is closed or not in use</strong>.</li>
+        <li>We keep only your latest location, not where you have been. We also keep a record of when it was shown to your partner (without coordinates) for 6 months.</li>
+        <li>You can <strong>pause</strong> at any time. While paused, nothing new is sent and your partner still sees your last location and its time. If you <strong>turn it off</strong>, your location and the record are deleted right away.</li>
+        <li>You are notified each time your location is shown to your partner, or every 30 days if you agree to that separately.</li>
+        <li>Not available to anyone under 14.</li>
+        <li>Contact: {{BIZ_NAME}} · {{BIZ_EMAIL}}</li>
+      </ul>
+      <p class="note">If this summary differs from the Korean text, the Korean text applies.</p>
+    </div>
+
+    <footer>© 2026 {{BIZ_NAME}}</footer>
+  </div>
+</body>
+</html>
