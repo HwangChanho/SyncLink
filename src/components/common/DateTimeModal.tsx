@@ -31,22 +31,16 @@
  */
 
 import { useEffect, useState } from 'react';
-import {
-  View,
-  Pressable,
-  Modal,
-  StyleSheet,
-  Platform,
-} from 'react-native';
+import { View, Pressable, StyleSheet, Platform } from 'react-native';
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
 import { useTranslation } from 'react-i18next';
-import { useColors } from '@/hooks/useColors';
-import { usePickerThemeVariant } from '@/hooks/usePickerThemeVariant';
-import { spacing, radius } from '@/constants/spacing';
-import { textStyles } from '@/constants/typography';
 import { Text } from '@/components/common/AppText';
+import { CrayonButton } from '@/components/couple/CrayonButton';
+import { CrayonSheet } from '@/components/couple/CrayonSheet';
+import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
+import { usePickerThemeVariant } from '@/hooks/usePickerThemeVariant';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -85,11 +79,9 @@ export function DateTimeModal({
   onCancel,
   onConfirm,
 }: DateTimeModalProps) {
-  const { t } = useTranslation();
-  const colors = useColors();
+  const { t, i18n } = useTranslation();
   // OS 가 아니라 앱 테마를 따른다(usePickerThemeVariant 참고)
   const pickerTheme = usePickerThemeVariant();
-  const styles = makeStyles(colors);
 
   /**
    * Buffered edit state — starts equal to `initialValue` every time the
@@ -141,170 +133,57 @@ export function DateTimeModal({
     onConfirm(draft);
   };
 
+  /** 고른 때 한 줄 — «2026년 12월 26일 (토) 19:00» */
+  const preview = new Intl.DateTimeFormat(i18n.language, {
+    year: 'numeric', month: 'long', day: 'numeric', weekday: 'short',
+    ...(allDay ? {} : { hour: '2-digit', minute: '2-digit', hour12: false }),
+  }).format(draft);
+
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onCancel}
-    >
-      {/* Backdrop — tapping outside cancels */}
-      <Pressable style={styles.backdrop} onPress={onCancel}>
-        {/* Absorb touches on the sheet itself so taps inside don't dismiss */}
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-          {/* Header */}
-          <View style={styles.header}>
-            <Pressable onPress={onCancel} hitSlop={12}>
-              <Text style={styles.cancelText}>{t('common.cancel')}</Text>
-            </Pressable>
-            <Text style={styles.title}>
-              {allDay ? t('time.date') : t('time.datetime') /* falls back to key */}
-            </Text>
-            <Pressable onPress={handleConfirm} hitSlop={12}>
-              <Text style={styles.saveText}>{t('common.save')}</Text>
-            </Pressable>
-          </View>
+    <CrayonSheet visible={visible} onClose={onCancel} testID="date-modal">
+      <Text style={styles.preview}>{preview}</Text>
 
-          {/* Current value preview */}
-          <View style={styles.preview}>
-            <Text style={styles.previewText}>{formatPreview(draft, allDay)}</Text>
-          </View>
+      {/* 날짜 — iOS 는 한 달 달력, Android 는 OS 기본 */}
+      <DateTimePicker
+        value={draft}
+        mode="date"
+        display={Platform.OS === 'ios' ? 'inline' : 'default'}
+        onChange={handleDateChange}
+        themeVariant={pickerTheme}
+        accentColor={CRAYON.coral}
+        // Only pass minimumDate when provided (exactOptionalPropertyTypes)
+        {...(minimumDate ? { minimumDate } : {})}
+        style={styles.date}
+      />
 
-          {/*
-           * Date picker — full month calendar grid on iOS (display="inline"),
-           * native inline calendar on Android. User taps a date cell instead
-           * of scrolling a wheel.
-           */}
-          <View style={styles.pickerRow}>
-            <DateTimePicker
-              value={draft}
-              mode="date"
-              display={Platform.OS === 'ios' ? 'inline' : 'default'}
-              onChange={handleDateChange}
-              themeVariant={pickerTheme}
-              // Only pass minimumDate when provided (exactOptionalPropertyTypes)
-              {...(minimumDate ? { minimumDate } : {})}
-              style={styles.datePicker}
-            />
-          </View>
+      {/* 시각 — iOS 는 작은 버튼을 누르면 휠(LEAD «시간 수정 부분도 좀더 작게») */}
+      {!allDay && (
+        <View style={styles.timeRow}>
+          <Text style={styles.timeLabel}>{t('time.time')}</Text>
+          <DateTimePicker
+            value={draft}
+            mode="time"
+            display={Platform.OS === 'ios' ? 'compact' : 'default'}
+            onChange={handleTimeChange}
+            themeVariant={pickerTheme}
+            accentColor={CRAYON.coral}
+          />
+        </View>
+      )}
 
-          {/*
-           * Time picker — compact right-aligned button on iOS. Tapping it
-           * reveals the native wheel popover, keeping the modal layout tight
-           * (user feedback: "시간 수정 부분도 좀더 작게"). On Android the
-           * default clock dial stays inline — it's already compact there.
-           */}
-          {!allDay && (
-            <View style={styles.timeRow}>
-              <Text style={styles.timeLabel}>
-                {t('time.time', '시간')}
-              </Text>
-              <DateTimePicker
-                value={draft}
-                mode="time"
-                display={Platform.OS === 'ios' ? 'compact' : 'default'}
-                onChange={handleTimeChange}
-                themeVariant={pickerTheme}
-                style={styles.timePicker}
-              />
-            </View>
-          )}
-        </Pressable>
+      <CrayonButton label={t('common.save')} onPress={handleConfirm} testID="date-modal-save" />
+      <Pressable onPress={onCancel} style={styles.cancel} accessibilityRole="button">
+        <Text style={styles.cancelText}>{t('common.cancel')}</Text>
       </Pressable>
-    </Modal>
+    </CrayonSheet>
   );
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-/**
- * Build a preview string for the header: "2026년 4월 23일 14:30".
- * allDay=true → drops the time portion.
- */
-function formatPreview(date: Date, allDay: boolean): string {
-  const y = date.getFullYear();
-  const m = date.getMonth() + 1;
-  const d = date.getDate();
-  if (allDay) return `${y}년 ${m}월 ${d}일`;
-  const hh = String(date.getHours()).padStart(2, '0');
-  const mm = String(date.getMinutes()).padStart(2, '0');
-  return `${y}년 ${m}월 ${d}일  ${hh}:${mm}`;
-}
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-/**
- * Factory so styles respond to dark/light theme switches.
- */
-function makeStyles(colors: ReturnType<typeof useColors>) {
-  return StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.45)',
-      justifyContent: 'flex-end',
-    },
-    sheet: {
-      backgroundColor: colors.background,
-      borderTopLeftRadius: radius.xl,
-      borderTopRightRadius: radius.xl,
-      paddingBottom: spacing[6],
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      height: 52,
-      paddingHorizontal: spacing[4],
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
-    title: {
-      ...textStyles.labelLg,
-      color: colors.textPrimary,
-    },
-    cancelText: {
-      ...textStyles.body,
-      color: colors.textSecondary,
-    },
-    saveText: {
-      ...textStyles.labelLg,
-      color: colors.primary,
-    },
-    preview: {
-      alignItems: 'center',
-      paddingVertical: spacing[3],
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
-    previewText: {
-      ...textStyles.h3,
-      color: colors.primary,
-    },
-    pickerRow: {
-      alignItems: 'center',
-      paddingVertical: spacing[1],
-    },
-    datePicker: {
-      width: '100%',
-    },
-    timeRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: spacing[4],
-      paddingVertical: spacing[2],
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-    },
-    timeLabel: {
-      ...textStyles.body,
-      color: colors.textPrimary,
-    },
-    timePicker: {
-      flexGrow: 0,
-    },
-    picker: {
-      width: '100%',
-    },
-  });
-}
+const styles = StyleSheet.create({
+  preview: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 24, color: CRAYON.ink, textAlign: 'center' },
+  date: { width: '100%' },
+  timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  timeLabel: { fontSize: 16, color: CRAYON.ink },
+  cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  cancelText: { fontSize: 15, color: CRAYON.inkSub },
+});

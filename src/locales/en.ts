@@ -816,11 +816,10 @@ const en = {
 
   // Sprint 15 TASK-1520 — offline banner
   offline: {
-    banner: 'You are offline',
+    banner: "You're offline",
     retry: 'Retry',
     // 2026-11-27: 부팅 때 서버에 닿지 않으면 로딩 화면에 띄우는 안내(BootConnectionNotice)
-    serverTitle: 'Having trouble reaching the server',
-    serverBody: 'Please try again in a moment.',
+    serverTitle: 'Having trouble connecting',
     serverRetry: 'Try again',
   },
 

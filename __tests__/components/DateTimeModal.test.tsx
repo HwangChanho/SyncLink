@@ -56,6 +56,11 @@ jest.mock('@react-native-community/datetimepicker', () => {
   };
 });
 
+// 시트 틀(CrayonSheet)이 아래 안전 영역을 읽는다 — 시험에는 SafeAreaProvider 가 없어 0 으로 둔다
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+
 // ─── Imports ──────────────────────────────────────────────────────────────────
 
 import React from 'react';

@@ -16,21 +16,16 @@ import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { useColors } from '@/hooks/useColors';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
-import { spacing } from '@/constants/spacing';
-import { textStyles } from '@/constants/typography';
 import { Text } from '@/components/common/AppText';
+import { CRAYON } from '@/constants/coupleTheme';
 
 export function OfflineBanner() {
   const { t } = useTranslation();
-  const colors = useColors();
   const { online } = useNetworkStatus();
 
   // Only render when we have a definitive "offline" reading.
   if (online !== false) return null;
-
-  const styles = makeStyles(colors);
 
   return (
     // SafeAreaView with `edges=['top']` ensures the banner sits below the
@@ -42,33 +37,19 @@ export function OfflineBanner() {
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
       >
-        <Ionicons name="cloud-offline-outline" size={16} color={colors.textInverse} />
+        <Ionicons name="cloud-offline-outline" size={16} color={CRAYON.ink} />
         <Text style={styles.text}>{t('offline.banner')}</Text>
       </View>
     </SafeAreaView>
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-function makeStyles(colors: ReturnType<typeof useColors>) {
-  return StyleSheet.create({
-    safeArea: {
-      backgroundColor: colors.error,
-      // Sit above the Stack navigator but below the lock overlay (9999).
-      zIndex: 100,
-    },
-    container: {
-      flexDirection: 'row',
-      alignItems:    'center',
-      justifyContent: 'center',
-      gap: spacing[2],
-      paddingVertical:   spacing[2],
-      paddingHorizontal: spacing[3],
-    },
-    text: {
-      ...textStyles.labelSm,
-      color: colors.textInverse,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  // Sit above the Stack navigator but below the lock overlay (9999).
+  safeArea: { backgroundColor: CRAYON.butter, zIndex: 100 },
+  container: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 8, paddingVertical: 8, paddingHorizontal: 12,
+  },
+  text: { fontSize: 14, color: CRAYON.ink },
+});
