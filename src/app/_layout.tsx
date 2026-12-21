@@ -494,16 +494,21 @@ export default function RootLayout() {
    * an AsyncStorage flag so users are asked at most once by us (the OS may
    * never re-prompt after an answer, but the flag prevents mounting logic
    * from trying again in the current session if the modal was dismissed).
+   *
+   * 2.0: 둘러보기·연결 화면에는 광고가 없다 → 커플이 생긴 뒤에만 묻는다(처음 연 화면을 추적 창이 덮지 않게).
    */
+  const hasCouple = useCoupleStore((s) => s.couple !== null);
   useEffect(() => {
+    if (!hasCouple) return;
     const ATT_ASKED_KEY = 'synclink:att_asked_v1';
     (async () => {
       try {
         if (Platform.OS === 'ios') {
           const already = await AsyncStorage.getItem(ATT_ASKED_KEY);
           if (already === null) {
-            await requestTrackingPermissionsAsync();
-            await AsyncStorage.setItem(ATT_ASKED_KEY, '1');
+            const { status } = await requestTrackingPermissionsAsync();
+            // 다른 권한 창(알림)이 떠 있으면 iOS 는 묻지 않고 undetermined 를 돌려준다 → 다음에 켤 때 다시 묻는다
+            if (status !== 'undetermined') await AsyncStorage.setItem(ATT_ASKED_KEY, '1');
           }
         }
       } catch (err) {
@@ -518,7 +523,7 @@ export default function RootLayout() {
         console.warn('[root] initAdMob failed:', err);
       }
     })();
-  }, []);
+  }, [hasCouple]);
 
   // TASK-900: Hydrate app lock setting from AsyncStorage on startup.
   useEffect(() => {

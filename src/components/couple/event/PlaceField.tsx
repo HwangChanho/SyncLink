@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { NO_WEB_OUTLINE, Text, TextInput } from '@/components/common/AppText';
+import { DashedLine } from '@/components/couple/DashedLine';
 import { CRAYON } from '@/constants/coupleTheme';
 import { searchPlaces, type PlaceSuggestion } from '@/services/placesService';
 
@@ -76,6 +77,7 @@ export function PlaceField({ value, onChange }: PlaceFieldProps) {
       />
       {suggestions.map((s) => (
         <Pressable key={s.placeId} onPress={() => pick(s)} style={styles.item} accessibilityRole="button">
+          <DashedLine edge="top" />
           <Text style={styles.main} numberOfLines={1}>{s.mainText}</Text>
           {!!s.secondaryText && <Text style={styles.sub} numberOfLines={1}>{s.secondaryText}</Text>}
         </Pressable>
@@ -87,7 +89,7 @@ export function PlaceField({ value, onChange }: PlaceFieldProps) {
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
   input: { minHeight: 44, fontSize: 16, color: CRAYON.ink, padding: 0 },
-  item: { minHeight: 44, justifyContent: 'center', borderTopWidth: 1, borderStyle: 'dashed', borderTopColor: CRAYON.divider },
+  item: { minHeight: 44, justifyContent: 'center' },
   main: { fontSize: 15, color: CRAYON.ink },
   sub: { fontSize: 12, color: CRAYON.inkSub },
 });

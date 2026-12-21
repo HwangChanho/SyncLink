@@ -5,6 +5,7 @@
 import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/common/AppText';
+import { DashedLine } from '@/components/couple/DashedLine';
 import { CRAYON } from '@/constants/coupleTheme';
 
 export interface CrayonRowProps {
@@ -33,7 +34,7 @@ export function CrayonRow({
   label, icon, sub, value, right, danger, selected, disabled, onPress, last, testID,
 }: CrayonRowProps) {
   const body = (
-    <View style={[styles.row, !last && styles.divider]}>
+    <View style={styles.row}>
       {icon}
       <View style={styles.text}>
         <Text style={[styles.label, danger && styles.danger]}>{label}</Text>
@@ -41,6 +42,7 @@ export function CrayonRow({
       </View>
       {value && <Text style={styles.value}>{value}</Text>}
       {right === undefined ? <Text style={styles.chevron}>›</Text> : right}
+      {!last && <DashedLine />}
     </View>
   );
   if (!onPress) return body;
@@ -60,7 +62,6 @@ export function CrayonRow({
 const styles = StyleSheet.create({
   // 최소 높이 52 — 손가락 닿는 면 44 이상
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingVertical: 10, gap: 8 },
-  divider: { borderBottomWidth: 1, borderStyle: 'dashed', borderBottomColor: CRAYON.divider },
   text: { flex: 1, gap: 2 },
   label: { fontSize: 16, color: CRAYON.ink },
   danger: { color: CRAYON.danger },

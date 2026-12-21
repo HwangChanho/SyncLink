@@ -30,6 +30,13 @@ describe('AppText — 브랜드 글꼴은 준비된 뒤에만', () => {
     expect(familyOf('t')).toBe(BRAND_FONT.body);
   });
 
+  it('글꼴을 직접 지정한 글자도 준비 전엔 비워 두고, 준비되면 그 글꼴로 바뀐다(12-21 시뮬: «D-54»가 시스템 글꼴로 굳음)', () => {
+    render(<Text testID="t" style={{ fontSize: 26, fontFamily: BRAND_FONT.display }}>D-54</Text>);
+    expect(familyOf('t')).toBeUndefined();
+    act(() => markBrandFontsReady());
+    expect(familyOf('t')).toBe(BRAND_FONT.display);
+  });
+
   it('준비 후 새로 그려지는 텍스트는 처음부터 브랜드 글꼴', () => {
     markBrandFontsReady();
     render(<Text testID="t" style={{ fontSize: 22, fontWeight: '700' }}>제목</Text>);

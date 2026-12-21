@@ -18,6 +18,7 @@ import { CrayonRow } from '@/components/couple/CrayonRow';
 import { CoupleMap } from '@/components/couple/location/CoupleMap';
 import { LocationIntro } from '@/components/couple/location/LocationIntro';
 import { PauseSheet } from '@/components/couple/location/PauseSheet';
+import { showAlert } from '@/lib/webAlert';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { useCoupleLocation, type CoupleLocation } from '@/hooks/useCoupleLocation';
 import { useLocationTitle } from '@/hooks/useLocationTitle';
@@ -125,6 +126,12 @@ function MapView({ value, myName, partnerName, onTurnOn, reload }: {
     setBusy(false);
   }, [reload]);
 
+  /** 끄기 — 위치와 보낸 내역이 지워지므로 한 번 묻는다 */
+  const confirmOff = () => showAlert(t('couple.loc_off'), t('couple.loc_off_sub'), [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('couple.loc_off'), style: 'destructive', onPress: () => { void act(turnOffLocation); } },
+  ]);
+
   const ago = partner?.point ? agoText(partner.point.at, now) : null;
   const partnerValue = ago ? t(`couple.${ago.key}`, { n: ago.n }) : t(partner ? 'couple.loc_finding' : 'couple.loc_partner_off');
   const myAgo = mine?.point ? agoText(mine.point.at, now) : null;
@@ -171,7 +178,7 @@ function MapView({ value, myName, partnerName, onTurnOn, reload }: {
             <View style={styles.button}>
               {!mine ? <CrayonButton label={t('couple.loc_me_too')} onPress={onTurnOn} testID="couple-location-me-too" />
                 : paused ? <CrayonButton label={t('couple.loc_resume')} loading={busy} onPress={() => { void act(resumeLocation); }} testID="couple-location-resume" />
-                  : <CrayonButton label={t(device ? 'couple.loc_pause' : 'couple.loc_off')} variant="secondary" loading={busy} onPress={() => setSheet(true)} testID="couple-location-pause-open" />}
+                  : <CrayonButton label={t(device ? 'couple.loc_pause' : 'couple.loc_off')} variant="secondary" loading={busy} onPress={device ? () => setSheet(true) : confirmOff} testID="couple-location-pause-open" />}
             </View>
             <View style={styles.button}>
               <CrayonButton label={t('couple.loc_draw')} variant={!mine || paused ? 'secondary' : 'primary'} onPress={() => router.push('/couple/draw')} testID="couple-location-draw" />
@@ -182,10 +189,9 @@ function MapView({ value, myName, partnerName, onTurnOn, reload }: {
       <PauseSheet
         visible={sheet}
         partnerName={partnerName}
-        canPause={device !== null}
         onClose={() => setSheet(false)}
         onPause={(until) => { void act(() => pauseLocation(until)); }}
-        onTurnOff={() => { void act(turnOffLocation); }}
+        onTurnOff={confirmOff}
       />
     </View>
   );

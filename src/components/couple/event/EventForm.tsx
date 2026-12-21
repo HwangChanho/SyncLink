@@ -19,6 +19,7 @@ import { CrayonRow } from '@/components/couple/CrayonRow';
 import { CrayonScreen } from '@/components/couple/CrayonScreen';
 import { CrayonSheet } from '@/components/couple/CrayonSheet';
 import { CrayonSwitch } from '@/components/couple/CrayonSwitch';
+import { DashedLine } from '@/components/couple/DashedLine';
 import { CRAYON, CRAYON_DISPLAY_FONT, SETTINGS_CARD } from '@/constants/coupleTheme';
 import {
   activeWeekdays, toggleWeekday, withAllDay, withEnd, withStart, type EventDraft, type RepeatChoice,
@@ -164,6 +165,7 @@ export function EventForm({
             <View style={[styles.lineSection, styles.placeSection]}>
               <View style={styles.placeIcon}><Icon name="location-outline" /></View>
               <PlaceField value={draft.location} onChange={(v) => set({ location: v })} />
+              <DashedLine />
             </View>
 
             <Section icon="notifications-outline" label={t('reminder.title')}>
@@ -187,6 +189,7 @@ export function EventForm({
                 maxLength={2000}
                 testID="event-memo"
               />
+              {canHide && <DashedLine />}
             </View>
 
             {canHide && (
@@ -244,11 +247,10 @@ function Section({ icon, label, children }: { icon: IconName; label: string; chi
         <Text style={styles.sectionLabel}>{label}</Text>
       </View>
       {children}
+      <DashedLine />
     </View>
   );
 }
-
-const divider = { borderBottomWidth: 1, borderStyle: 'dashed', borderBottomColor: CRAYON.divider } as const;
 
 const styles = StyleSheet.create({
   fields: { gap: 14 },
@@ -264,10 +266,10 @@ const styles = StyleSheet.create({
   link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   linkText: { fontSize: 15, color: CRAYON.inkSub },
   moreBox: { paddingHorizontal: 16, paddingVertical: 4 },
-  section: { gap: 10, paddingVertical: 14, ...divider },
+  section: { gap: 10, paddingVertical: 14 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sectionLabel: { fontSize: 16, color: CRAYON.ink },
-  lineSection: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingTop: 14, paddingBottom: 6, ...divider },
+  lineSection: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingTop: 14, paddingBottom: 6 },
   placeSection: { paddingTop: 6 },
   // 후보가 아래로 늘어나도 그림은 입력칸(높이 44) 옆에
   placeIcon: { height: 44, justifyContent: 'center' },

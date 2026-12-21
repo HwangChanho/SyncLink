@@ -2,6 +2,7 @@
  * LocationCard — 둘의 홈 «지금 우리»(시안 mock-loc ③).
  *   - 누군가 켰으면: 작은 낙서 지도 + «우리 사이 3.2km · 3분 전»
  *   - 아무도 안 켰으면: «서로 어디쯤인지 보기» 한 줄
+ *   - 읽는 중: 지난번 모양대로 자리만 잡는다(늦게 끼어들면 아래 카드가 밀려 엉뚱한 곳이 눌린다)
  * 누르면 위치 화면(예시 홈은 로그인 안내).
  */
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -19,18 +20,20 @@ export interface LocationCardProps {
   mine: SharedLocation;
   partner: SharedLocation;
   now: number;
+  /** 아직 읽는 중이고 지난번엔 켜져 있었다 — 빈 지도로 자리를 잡는다 */
+  waiting?: boolean | undefined;
   myName: string;
   partnerName: string;
   onOpen: () => void;
 }
 
-export function LocationCard({ mine, partner, now, myName, partnerName, onOpen }: LocationCardProps) {
+export function LocationCard({ mine, partner, now, waiting, myName, partnerName, onOpen }: LocationCardProps) {
   const { t } = useTranslation();
   const title = useLocationTitle(mine, partner, partnerName);
   const at: SharedPoint | null = partner?.point ?? null;
   const ago = at && agoText(at.at, now);
 
-  if (!mine && !partner) {
+  if (!mine && !partner && !waiting) {
     return (
       <Pressable onPress={onOpen} accessibilityRole="button" testID="couple-home-location">
         <CrayonBox seed={29} style={styles.row}>
@@ -48,7 +51,7 @@ export function LocationCard({ mine, partner, now, myName, partnerName, onOpen }
           <CoupleMap me={mine?.point ?? null} partner={at} myName={myName} partnerName={partnerName} pin={48} />
         </View>
         <View style={styles.caption}>
-          <Text style={styles.title} numberOfLines={1}>{title}</Text>
+          <Text style={styles.title} numberOfLines={1}>{waiting ? ' ' : title}</Text>
           {ago && <Text style={styles.ago}>{t(`couple.${ago.key}`, { n: ago.n })}</Text>}
           <Ionicons name="chevron-forward" size={18} color={CRAYON.inkSub} />
         </View>

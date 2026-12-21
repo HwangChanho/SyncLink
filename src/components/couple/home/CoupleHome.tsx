@@ -42,7 +42,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
   const partnerName = couple.partner ? (couple.partner.nickname || t('couple.q_partner_default')) : null;
 
   const home = useCoupleHome(couple.spaceId, couple.startedOn);
-  const { value: where } = useCoupleLocation(couple.spaceId);
+  const { value: where, wasOn } = useCoupleLocation(couple.spaceId);
 
   // ── 오늘 일정·할 일(기존 store — 캘린더와 같은 값) ─────────────────────────
   const fetchEvents = useEventStore((s) => s.fetchEvents);
@@ -133,8 +133,8 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       todayItems={todayItems}
       photos={home.photos}
       savingDate={savingDate}
-      location={where && partnerName ? (
-        <LocationCard {...where} myName={myName} partnerName={partnerName} onOpen={() => router.push('/couple/location')} />
+      location={partnerName && (where || wasOn !== null) ? (
+        <LocationCard {...(where ?? { mine: null, partner: null, now: 0, waiting: wasOn === true })} myName={myName} partnerName={partnerName} onOpen={() => router.push('/couple/location')} />
       ) : undefined}
       notice={notice}
       refreshing={refreshing}

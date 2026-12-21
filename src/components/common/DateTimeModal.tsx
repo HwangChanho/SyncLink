@@ -41,6 +41,9 @@ import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CrayonSheet } from '@/components/couple/CrayonSheet';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 
+/** iOS 달력에 넘길 지역 — 안 넘기면 기기 언어로 나와, 앱 언어를 따로 고른 사람에게 말이 섞인다 */
+const PICKER_LOCALE: Record<string, string> = { ko: 'ko-KR', en: 'en-US', ja: 'ja-JP', zh: 'zh-CN' };
+
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface DateTimeModalProps {
@@ -130,6 +133,8 @@ export function DateTimeModal({
     onConfirm(draft);
   };
 
+  const pickerLocale = PICKER_LOCALE[i18n.language] ?? 'ko-KR';
+
   /** 고른 때 한 줄 — «2026년 12월 26일 (토) 19:00» */
   const preview = new Intl.DateTimeFormat(i18n.language, {
     year: 'numeric', month: 'long', day: 'numeric', weekday: 'short',
@@ -148,6 +153,7 @@ export function DateTimeModal({
         onChange={handleDateChange}
         themeVariant="light"
         accentColor={CRAYON.coral}
+        locale={pickerLocale}
         // Only pass minimumDate when provided (exactOptionalPropertyTypes)
         {...(minimumDate ? { minimumDate } : {})}
         style={styles.date}
@@ -164,6 +170,7 @@ export function DateTimeModal({
             onChange={handleTimeChange}
             themeVariant="light"
             accentColor={CRAYON.coral}
+            locale={pickerLocale}
           />
         </View>
       )}

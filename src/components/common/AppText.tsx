@@ -35,12 +35,13 @@ import { useBrandFontsReady } from '@/lib/brandFontsReady';
  * @param ready - 브랜드 글꼴 로딩이 끝났는가. 🔴 끝나기 전에는 붙이지 않는다 — 없는 글꼴로 잰
  *                폭이 굳어 끝 글자가 잘린다(lib/brandFontsReady 참고). 준비되면 스타일 값이
  *                바뀌어 iOS 가 폭을 다시 잰다.
- * @returns 원 스타일 뒤에 글꼴 스타일을 붙인 배열(준비 전이거나 원 스타일이 fontFamily 를 가지면 그대로)
+ * @returns 원 스타일 뒤에 글꼴 스타일을 붙인 배열(원 스타일이 fontFamily 를 가지면 그대로, 준비 전이면 글꼴 없이)
  */
 function withBrandFont<S>(style: S, ready: boolean): S | [S, Pick<TextStyle, 'fontFamily' | 'fontWeight'>] {
-  if (!ready) return style;
   // 중첩 배열·조건부(false/null) 스타일까지 한 객체로 합쳐 크기·굵기를 읽는다
   const flat = StyleSheet.flatten(style as never) as TextStyle | undefined;
+  // 손글씨를 직접 지정한 글자도 준비 전엔 비워 둔다 — 값이 그대로면 iOS 가 시스템 글꼴로 그린 채 굳는다
+  if (!ready) return flat?.fontFamily ? [style, { fontFamily: undefined }] : style;
   const brand = resolveBrandFont(flat);
   return brand ? [style, brand] : style;
 }
@@ -63,7 +64,7 @@ export const TextInput = forwardRef<RNTextInput, TextInputProps>(function AppTex
   ref,
 ) {
   const ready = useBrandFontsReady();
-  return <RNTextInput ref={ref} {...rest} style={[WEB_FOCUS, withBrandFont(style, ready)]} />;
+  return <RNTextInput ref={ref} selectionColor={CRAYON.coral} {...rest} style={[WEB_FOCUS, withBrandFont(style, ready)]} />;
 });
 
 /**

@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CrayonSheet } from '@/components/couple/CrayonSheet';
+import { DashedLine } from '@/components/couple/DashedLine';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { formatEventWhen } from '@/lib/eventWhen';
 import type { NLParseResult } from '@/types';
@@ -130,6 +131,7 @@ export function MultiEventConfirmSheet({ visible, results, onConfirmOne, onFinis
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
             >
+              <DashedLine edge="top" />
               <Check on={on} />
               <View style={styles.body}>
                 <Text style={styles.name} numberOfLines={1}>{r.parsed.title?.value ?? t('event.untitled')}</Text>
@@ -165,7 +167,7 @@ const styles = StyleSheet.create({
   all: { flex: 1, fontSize: 15, color: CRAYON.inkSub },
   count: { fontSize: 14, color: CRAYON.inkSub },
   list: { flexGrow: 0, flexShrink: 1 },
-  item: { paddingVertical: 8, borderTopWidth: 1, borderStyle: 'dashed', borderTopColor: CRAYON.divider },
+  item: { paddingVertical: 8 },
   off: { opacity: 0.45 },
   body: { flex: 1, gap: 2 },
   name: { fontSize: 16, color: CRAYON.ink },
