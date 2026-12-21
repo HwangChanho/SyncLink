@@ -125,11 +125,11 @@ export default function TabLayout() {
         headerShadowVisible: false,
         // Larger, bolder top title with auto-contrast against the header bg.
         // 1.5.0: 네비게이션 헤더는 react-navigation 자체 Text 라 AppText 글꼴이 안 닿는다
-        //        → 제목 글꼴(주아)을 직접 지정. 커스텀 글꼴은 굵기를 파일로 고르므로 fontWeight 는 뺀다.
+        //        → 제목 글꼴을 직접 지정. 커스텀 글꼴은 굵기를 파일로 고르므로 fontWeight 는 뺀다.
         headerTitleStyle: {
           fontSize: 22,
           // 준비 전에는 지정하지 않는다 — 없는 글꼴로 잰 폭이 굳어 잘린다(lib/brandFontsReady)
-          fontFamily: brandFontsReady ? BRAND_FONT.title : undefined,
+          fontFamily: brandFontsReady ? BRAND_FONT.display : undefined,
           // 라이브러리 기본 헤더 굵기(600)가 남지 않게 — 탭 라벨 잘림과 같은 원인을 미리 막는다
           fontWeight: 'normal',
           color: headerFg,

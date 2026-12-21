@@ -7,9 +7,9 @@
 import { BRAND_FONT, resolveBrandFont } from '@/constants/fonts';
 
 describe('resolveBrandFont', () => {
-  it('크기 20 이상 + 굵기 600 이상 → 제목(주아)', () => {
-    expect(resolveBrandFont({ fontSize: 20, fontWeight: '600' })?.fontFamily).toBe(BRAND_FONT.title);
-    expect(resolveBrandFont({ fontSize: 28, fontWeight: 'bold' })?.fontFamily).toBe(BRAND_FONT.title);
+  it('크기 20 이상 + 굵기 600 이상 → 제목(손글씨)', () => {
+    expect(resolveBrandFont({ fontSize: 20, fontWeight: '600' })?.fontFamily).toBe(BRAND_FONT.display);
+    expect(resolveBrandFont({ fontSize: 28, fontWeight: 'bold' })?.fontFamily).toBe(BRAND_FONT.display);
   });
 
   it('크게 써도 굵지 않으면 본문, 굵어도 작으면 본문 Bold', () => {

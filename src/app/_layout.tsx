@@ -373,7 +373,7 @@ export default function RootLayout() {
   // perceivable cost. We block first render until they resolve so we never
   // flash the placeholder glyphs.
   //
-  // 1.5.0 브랜드 글꼴(주아·나눔스퀘어라운드, src/constants/fonts.ts):
+  // 1.5.0 브랜드 글꼴(개구·나눔스퀘어라운드, src/constants/fonts.ts):
   //   - 네이티브: 앱에 들어 있는 로컬 파일이라 금방 끝난다 → 아이콘 글꼴과 함께 기다려
   //     첫 화면이 시스템 글꼴로 번쩍였다 바뀌는 걸 막는다.
   //   - 웹: 4개 합쳐 약 5MB 라 기다리면 첫 화면이 몇 초 멈춘다 → 기다리지 않고

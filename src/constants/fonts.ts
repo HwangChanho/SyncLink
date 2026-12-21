@@ -1,7 +1,8 @@
 /**
- * 브랜드 글꼴 — 1.5.0 「우리하루」 귀엽게 개편 (2026-09-23 LEAD 선택).
+ * 브랜드 글꼴 — 2.0 크레용 다이어리(제목 손글씨) + 1.5.0 본문.
  *
- *   제목 = 주아(Jua) — 통통하고 귀여운 인상. 굵기 1종뿐이라 본문에는 무겁다.
+ *   제목·큰 숫자 = 개구(Gaegu Bold) 손글씨. 1.5.0 의 주아(Jua)는 2.0 에서 앱에서 뺐다
+ *     (글꼴 파일은 스토어 그림 도구 scripts/store-screenshots 가 아직 써서 assets/fonts 에 남아 있다).
  *   본문 = 나눔스퀘어라운드 R/B/EB — 둥글지만 작은 글씨도 잘 읽힌다.
  *   (둘 다 SIL OFL 1.1 — 고지는 assets/fonts/ 와 설정 > 오픈소스 라이선스)
  *
@@ -17,24 +18,21 @@ import type { TextStyle } from 'react-native';
 
 /** useFonts 에 등록하는 별칭 이름. 파일명 대신 별칭을 써야 플랫폼마다 이름이 같다. */
 export const BRAND_FONT = {
-  title:         'UriharuTitle',        // 주아
   body:          'UriharuBody',         // 나눔스퀘어라운드 Regular
   bodyBold:      'UriharuBodyBold',     // 나눔스퀘어라운드 Bold
   bodyExtraBold: 'UriharuBodyExtraBold', // 나눔스퀘어라운드 ExtraBold
-  /** 2.0 커플 화면의 제목·큰 숫자(손글씨 Gaegu Bold). 자동 선택 규칙에는 넣지 않는다 — 쓰는 곳이 fontFamily 로 직접 지정. */
-  display:       'UriharuDisplay',
+  display:       'UriharuDisplay',     // 개구 Bold(손글씨)
 } as const;
 
 /** useFonts 에 그대로 넘기는 맵(별칭 → 번들 에셋). */
 export const BRAND_FONT_ASSETS = {
-  [BRAND_FONT.title]:         require('../../assets/fonts/Jua-Regular.ttf'),
   [BRAND_FONT.body]:          require('../../assets/fonts/NanumSquareRoundR.ttf'),
   [BRAND_FONT.bodyBold]:      require('../../assets/fonts/NanumSquareRoundB.ttf'),
   [BRAND_FONT.bodyExtraBold]: require('../../assets/fonts/NanumSquareRoundEB.ttf'),
   [BRAND_FONT.display]:       require('../../assets/fonts/Gaegu-Bold.ttf'),
 };
 
-/** 제목 글꼴(주아)을 쓰는 최소 크기. textStyles.h3(20) 이상이 제목이다. */
+/** 제목 글꼴을 쓰는 최소 크기. textStyles.h3(20) 이상이 제목이다. */
 const TITLE_MIN_SIZE = 20;
 /** 제목 글꼴을 쓰는 최소 굵기. h3 가 semibold(600)라 600 부터. */
 const TITLE_MIN_WEIGHT = 600;
@@ -59,7 +57,7 @@ function weightNumber(w: TextStyle['fontWeight']): number {
  * @returns 덧씌울 스타일. 이미 fontFamily 가 있으면 null(존중 — 아이콘·고정폭 글꼴 등)
  *
  * 규칙:
- *   - 크기 ≥ 20 && 굵기 ≥ 600 → 주아(제목)
+ *   - 크기 ≥ 20 && 굵기 ≥ 600 → 손글씨(제목)
  *   - 굵기 ≥ 800 → 나눔R ExtraBold / ≥ 600 → Bold / 그 외 → Regular
  *   - 나눔에는 Medium(500)이 없어 Regular 로 간다(Bold 로 올리면 라벨이 전부 무거워진다)
  */
@@ -73,7 +71,7 @@ export function resolveBrandFont(
   const weight = weightNumber(s.fontWeight);
 
   let fontFamily: string;
-  if (size >= TITLE_MIN_SIZE && weight >= TITLE_MIN_WEIGHT) fontFamily = BRAND_FONT.title;
+  if (size >= TITLE_MIN_SIZE && weight >= TITLE_MIN_WEIGHT) fontFamily = BRAND_FONT.display;
   else if (weight >= 800) fontFamily = BRAND_FONT.bodyExtraBold;
   else if (weight >= 600) fontFamily = BRAND_FONT.bodyBold;
   else fontFamily = BRAND_FONT.body;

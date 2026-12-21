@@ -33,6 +33,6 @@ describe('AppText — 브랜드 글꼴은 준비된 뒤에만', () => {
   it('준비 후 새로 그려지는 텍스트는 처음부터 브랜드 글꼴', () => {
     markBrandFontsReady();
     render(<Text testID="t" style={{ fontSize: 22, fontWeight: '700' }}>제목</Text>);
-    expect(familyOf('t')).toBe(BRAND_FONT.title);
+    expect(familyOf('t')).toBe(BRAND_FONT.display);
   });
 });
