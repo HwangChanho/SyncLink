@@ -564,6 +564,8 @@ const en = {
     c_add_todo: '+ To-do',
     c_todo: 'To-do',
     c_empty: 'Nothing yet',
+    // 홈 화면 위젯
+    w_todo_empty: 'All done',
     c_todo_placeholder: 'What needs doing?',
     c_prev: 'Previous month',
     c_next: 'Next month',

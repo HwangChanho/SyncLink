@@ -1,0 +1,136 @@
+/**
+ * widgetCouple — 홈 화면·잠금 화면 위젯에 넘길 «둘» 자료를 만들고 읽는다(시안 docs/design/couple-2.0/mock-widget.png).
+ *
+ * 위젯은 앱이 꺼진 동안에도 날짜가 바뀐다. 그래서 «오늘 312일»처럼 굳은 글이 아니라
+ * 사귄 날·다음 기념일 날짜를 넘기고, 날수·D-N 은 위젯이 그릴 때 센다
+ * (Android = 아래 readWidgetCouple · iOS = targets/widget/SyncLinkWidget.swift 의 CoupleToday, 규칙이 같아야 한다).
+ */
+import type { TFunction } from 'i18next';
+import type { CoupleSummary } from '@/services/coupleService';
+import { daysTogether, formatLocalDate, parseLocalDate } from './coupleDays';
+import { milestoneLabel } from './coupleCalendar';
+import { nextMilestone, type MilestoneAnniversary } from './coupleMilestones';
+import { pickQuestionView, type CoupleQuestionState } from './coupleQuestionDay';
+import { questionCardText } from './coupleQuestionText';
+import { dDayFromToday } from './relativeDate';
+
+/** 미리 넘기는 기념일 수 — 앱을 한동안 안 열어도 다음 것이 이어진다 */
+const MILESTONES_AHEAD = 3;
+
+/** 질문 칸의 글 두 줄 */
+export interface WidgetQuestion {
+  title: string;
+  line: string;
+}
+
+/** 위젯이 그리는 «둘» 자료(iOS Swift 의 WidgetCouple 과 1:1) */
+export interface WidgetCouple {
+  /** «지우 ♥ 도윤» */
+  names: string;
+  /** 사귄 날 'YYYY-MM-DD' — 아직 안 정했으면 null */
+  startedOn: string | null;
+  /** 다가오는 기념일(가까운 순). until = «1주년까지» · today = «오늘은 1주년!» */
+  milestones: { date: string; until: string; today: string }[];
+  /** 질문 상태. dateKey 날에는 today, 그 뒤에는 later(자정이 지나면 새 질문이 열린다) */
+  question: { dateKey: string; today: WidgetQuestion; later: WidgetQuestion } | null;
+}
+
+/** 위젯의 고정 글(앱 언어) */
+export interface WidgetText {
+  /** 날짜·요일 표기에 쓰는 언어 */
+  locale: string;
+  /** 날수 틀 — «{n}일» */
+  days: string;
+  todo: string;
+  todoEmpty: string;
+  /** 커플이 아직 없을 때 */
+  start: string;
+  /** 사귄 날을 아직 안 정했을 때 */
+  pickDate: string;
+}
+
+/** 다음 날 0시 */
+function nextDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+}
+
+/**
+ * 위젯 고정 글을 앱 언어로 만든다.
+ * @param t      - 번역 함수
+ * @param locale - 앱 언어
+ */
+export function buildWidgetText(t: TFunction, locale: string): WidgetText {
+  return {
+    locale,
+    days: t('couple.h_days', { n: '{n}' }),
+    todo: t('couple.c_todo'),
+    todoEmpty: t('couple.w_todo_empty'),
+    start: t('couple.demo_start'),
+    pickDate: t('couple.h_set_date'),
+  };
+}
+
+/**
+ * 커플·기념일·질문 상태를 위젯 자료로 바꾼다.
+ *
+ * @param couple        - 내 커플
+ * @param myName        - 내 이름(비면 «나»)
+ * @param anniversaries - 직접 넣은 기념일(못 읽었으면 빈 배열 — 100일·주년만 나온다)
+ * @param question      - 질문 상태(아직 못 읽었으면 null)
+ * @param t             - 번역 함수
+ * @param now           - 지금(시험용 주입)
+ */
+export function buildWidgetCouple(
+  couple: CoupleSummary,
+  myName: string | null | undefined,
+  anniversaries: readonly MilestoneAnniversary[],
+  question: CoupleQuestionState | null,
+  t: TFunction,
+  now: Date = new Date(),
+): WidgetCouple {
+  const partnerName = couple.partner ? (couple.partner.nickname || t('couple.q_partner_default')) : null;
+
+  const milestones: WidgetCouple['milestones'] = [];
+  let cursor = now;
+  while (milestones.length < MILESTONES_AHEAD) {
+    const m = nextMilestone(couple.startedOn, anniversaries, cursor);
+    const date = m && parseLocalDate(m.date);
+    if (!m || !date) break;
+    const label = milestoneLabel(m, t);
+    milestones.push({ date: m.date, until: t('couple.h_until', { label }), today: t('couple.h_today_is', { label }) });
+    cursor = nextDay(date);
+  }
+
+  return {
+    names: `${myName || t('couple.me')} ♥ ${partnerName ?? '?'}`,
+    startedOn: couple.startedOn,
+    milestones,
+    question: question && {
+      dateKey: formatLocalDate(now),
+      today: questionCardText(pickQuestionView(question, now), partnerName, t),
+      later: questionCardText(pickQuestionView(question, nextDay(now)), partnerName, t),
+    },
+  };
+}
+
+/**
+ * 위젯이 그리는 순간의 값(Android 위젯용).
+ *
+ * @param couple - 저장된 자료
+ * @param now    - 그리는 시각
+ * @returns 날수(사귄 날이 없으면 null) · 기념일 한 줄 · 질문 두 줄
+ */
+export function readWidgetCouple(
+  couple: WidgetCouple,
+  now: Date,
+): { days: number | null; milestone: string | null; question: WidgetQuestion | null } {
+  const todayKey = formatLocalDate(now);
+  const next = couple.milestones.find((m) => m.date >= todayKey);
+  const nextDate = next && parseLocalDate(next.date);
+  const left = nextDate ? dDayFromToday(nextDate, now) : 0;
+  return {
+    days: couple.startedOn ? daysTogether(couple.startedOn, now) : null,
+    milestone: next ? (left === 0 ? next.today : `${next.until} D-${left}`) : null,
+    question: couple.question && (todayKey > couple.question.dateKey ? couple.question.later : couple.question.today),
+  };
+}

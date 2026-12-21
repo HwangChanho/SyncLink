@@ -106,3 +106,19 @@ export function iconSvg({ background = 'paper', scale = 1 } = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
     ${bg}<g ${t}>${markSvg()}</g></svg>`;
 }
+
+/**
+ * Android 알림 아이콘 — 같은 편지를 흰 실루엣 하나로.
+ * Android 는 이 그림의 «투명한가 아닌가»만 쓰고 색은 시스템이 칠한다. 그래서 덮개 선과 하트는
+ * 색이 아니라 구멍으로 파서 24dp 에서도 편지로 보이게 한다(손그림 흔들림은 작은 크기에서 뭉개져 뺀다).
+ * @returns {string} 1024×1024 투명 SVG 문서
+ */
+export function notificationSvg() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="1024" height="1024">
+    <mask id="cut">
+      <rect width="96" height="96" fill="#fff"/>
+      <path d="M10 26 L48 54 L86 26" fill="none" stroke="#000" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M48 76 C31 64 31 50 39 47 C44 45 48 48 48 52 C48 48 52 45 57 47 C65 50 65 64 48 76Z" fill="#000"/>
+    </mask>
+    <rect x="8" y="17" width="80" height="62" rx="10" fill="#fff" mask="url(#cut)"/></svg>`;
+}

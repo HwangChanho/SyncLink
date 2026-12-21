@@ -4,6 +4,7 @@
  *
  * Strategy:
  *   1. Subscribe to eventStore and todoStore via Zustand's stable subscribe API.
+ *      (2.0) 커플·질문 상태·로그인·언어도 함께 본다 — 위젯에 둘의 날수와 질문이 나온다.
  *   2. Whenever either bucket changes, schedule a debounced refresh
  *      (250 ms) so a burst of upserts during a sync only triggers one
  *      widget write.
@@ -21,7 +22,12 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { useEventStore } from '@/stores/eventStore';
 import { useTodoStore } from '@/stores/todoStore';
-import { refreshWidgetData, drainWidgetPendingToggles } from '@/services/widgetDataService';
+import { useAuthStore } from '@/stores/authStore';
+import { useCoupleStore } from '@/stores/coupleStore';
+import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
+import i18n from '@/lib/i18n';
+import { buildWidgetCouple, buildWidgetText, type WidgetCouple } from '@/lib/widgetCouple';
+import { refreshWidgetData, drainWidgetPendingToggles, readWidgetSnapshot } from '@/services/widgetDataService';
 import { toggleTodoComplete } from '@/services/todoService';
 
 /** Debounce window — short enough to feel instant, long enough to coalesce sync bursts. */
@@ -52,6 +58,33 @@ async function replayWidgetToggles(): Promise<void> {
   }
 }
 
+/**
+ * 지금 store 값으로 위젯의 «둘» 자료를 만든다.
+ *
+ * 앱을 막 켜서 커플·질문을 아직 못 읽었으면(오프라인 포함) 위젯에 있던 값을 그대로 둔다 —
+ * 비우면 앱을 켤 때마다 위젯이 «시작하기»로 깜빡인다. 로그아웃했으면 비운다.
+ * @returns 둘의 자료. 커플이 없거나 로그아웃이면 null
+ */
+async function currentWidgetCouple(): Promise<WidgetCouple | null> {
+  const { user, isLoading } = useAuthStore.getState();
+  if (!user && !isLoading) return null;
+  const { couple, state } = useCoupleStore.getState();
+  if (state === 'ready' && !couple) return null;
+
+  const previous = (await readWidgetSnapshot())?.couple ?? null;
+  if (state !== 'ready' || !couple) return previous;
+
+  const { anniversaries, question } = useWidgetCoupleStore.getState();
+  const built = buildWidgetCouple(
+    couple,
+    user?.nickname,
+    anniversaries?.spaceId === couple.spaceId ? anniversaries.list : [],
+    question?.spaceId === couple.spaceId ? question.state : null,
+    i18n.t.bind(i18n),
+  );
+  return built.question ? built : { ...built, question: previous?.question ?? null };
+}
+
 export function useWidgetSync(): void {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -66,7 +99,10 @@ export function useWidgetSync(): void {
     const flush = () => {
       const events = Object.values(useEventStore.getState().eventsByDate).flat();
       const todos  = useTodoStore.getState().todos ?? [];
-      void refreshWidgetData(events, todos);
+      const text = buildWidgetText(i18n.t.bind(i18n), i18n.language);
+      void currentWidgetCouple()
+        .then((couple) => refreshWidgetData(events, todos, couple, text))
+        .catch((err) => console.warn('[widget] refresh failed:', err));
     };
 
     /** Schedule (or reschedule) a flush — coalesces neighbouring updates. */
@@ -82,6 +118,10 @@ export function useWidgetSync(): void {
 
     const unsubEvents = useEventStore.subscribe(scheduleFlush);
     const unsubTodos  = useTodoStore.subscribe(scheduleFlush);
+    const unsubCouple = useCoupleStore.subscribe(scheduleFlush);
+    const unsubCoupleData = useWidgetCoupleStore.subscribe(scheduleFlush);
+    const unsubAuth = useAuthStore.subscribe(scheduleFlush);
+    i18n.on('languageChanged', scheduleFlush);
 
     // Midnight rollover — "today" semantics changed, so the widget must
     // recompute even if no event/todo data moved. We tick every minute and
@@ -100,6 +140,10 @@ export function useWidgetSync(): void {
       clearInterval(midnightTimer);
       unsubEvents();
       unsubTodos();
+      unsubCouple();
+      unsubCoupleData();
+      unsubAuth();
+      i18n.off('languageChanged', scheduleFlush);
     };
   }, []);
 }

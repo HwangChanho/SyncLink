@@ -568,6 +568,8 @@ const ko = {
     c_add_todo: '+ 할 일',
     c_todo: '할 일',
     c_empty: '비어 있어요',
+    // 홈 화면 위젯
+    w_todo_empty: '다 했어요',
     c_todo_placeholder: '무엇을 할까요?',
     c_prev: '이전 달',
     c_next: '다음 달',

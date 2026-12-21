@@ -25,7 +25,8 @@ declare module 'react-native-android-widget' {
     flex?:            number;
     flexDirection?:   'row' | 'column';
     justifyContent?:  'flex-start' | 'flex-end' | 'center' | 'space-between' | 'space-around';
-    alignItems?:      'flex-start' | 'flex-end' | 'center' | 'baseline' | 'stretch';
+    /** 라이브러리가 아는 값은 셋뿐이다. row 에서 비우면 글자끼리 밑줄이 맞는다(LinearLayout 기본) */
+    alignItems?:      'flex-start' | 'flex-end' | 'center';
     backgroundColor?: string;
     padding?:         number;
     paddingTop?:      number;
@@ -60,6 +61,8 @@ declare module 'react-native-android-widget' {
 
   interface TextWidgetStyle {
     fontSize?:   number;
+    /** android assets/fonts 의 파일 이름(확장자 없이) — app.json 플러그인 fonts 로 넣는다 */
+    fontFamily?: string;
     fontWeight?: '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900';
     color?:      string;
     textAlign?:  'left' | 'center' | 'right';
@@ -70,8 +73,9 @@ declare module 'react-native-android-widget' {
     marginBottom?: number;
   }
 
-  interface IconWidgetStyle {
-    color?:        string;
+  interface SvgWidgetStyle {
+    width:         number;
+    height:        number;
     marginLeft?:   number;
     marginRight?:  number;
     marginTop?:    number;
@@ -82,15 +86,19 @@ declare module 'react-native-android-widget' {
     props: ClickActionProps & { style?: FlexWidgetStyle; children?: ReactNode },
   ) => ReactElement;
   export const TextWidget: (
-    props: ClickActionProps & { text: string; maxLines?: number; style?: TextWidgetStyle },
-  ) => ReactElement;
-  export const IconWidget: (
     props: ClickActionProps & {
-      font?:  'material' | 'material_community';
-      icon:   string;
-      size:   number;
-      style?: IconWidgetStyle;
+      text: string;
+      maxLines?: number;
+      /** 없으면 넘친 글이 «…» 없이 잘린다 */
+      truncate?: 'START' | 'MIDDLE' | 'END';
+      /** false = 휴대폰 글자 크기 설정을 따르지 않음(자리가 정해진 숫자용) */
+      allowFontScaling?: boolean;
+      style?: TextWidgetStyle;
     },
+  ) => ReactElement;
+  /** svg = SVG 문서 문자열 */
+  export const SvgWidget: (
+    props: ClickActionProps & { svg: string; style: SvgWidgetStyle },
   ) => ReactElement;
 
   // ─── Headless task ────────────────────────────────────────────────────────

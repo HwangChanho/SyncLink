@@ -563,6 +563,8 @@ const zh = {
     c_add_todo: '+ 待办',
     c_todo: '待办',
     c_empty: '还没有安排',
+    // 홈 화면 위젯
+    w_todo_empty: '都完成了',
     c_todo_placeholder: '要做什么？',
     c_prev: '上个月',
     c_next: '下个月',

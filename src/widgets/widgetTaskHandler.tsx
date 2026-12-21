@@ -18,7 +18,7 @@
  */
 
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
-import { TodoWidget } from './TodoWidget';
+import { DaysWidget } from './DaysWidget';
 import { CalendarWidget } from './CalendarWidget';
 import { CheckWidget } from './CheckWidget';
 import { WIDGET_ACTION_TOGGLE_TODO } from './shared/theme';
@@ -39,9 +39,9 @@ import {
  * placed on their home screen.
  */
 const NAME_TO_COMPONENT = {
-  SyncLinkWidget:         TodoWidget,     // 투두형 (원래 이름 유지 = 기존 배치 보존)
-  SyncLinkCalendarWidget: CalendarWidget, // 달력형
-  SyncLinkCheckWidget:    CheckWidget,    // 체크형
+  SyncLinkWidget:         DaysWidget,     // 우리 둘 (원래 이름 유지 = 기존 배치 보존)
+  SyncLinkCalendarWidget: CalendarWidget, // 달력
+  SyncLinkCheckWidget:    CheckWidget,    // 할 일
 } as const;
 
 type WidgetName = keyof typeof NAME_TO_COMPONENT;

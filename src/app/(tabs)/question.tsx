@@ -30,6 +30,7 @@ import {
 } from '@/services/coupleQuestionService';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
 import { CoupleRetry } from '@/components/couple/CoupleRetry';
 import { QuestionDemo } from '@/components/couple/demo/QuestionDemo';
 import { useAuthStore } from '@/stores/authStore';
@@ -99,6 +100,7 @@ function QuestionScreen() {
       }
       prevKind.current = next.kind;
       setQState(state);
+      useWidgetCoupleStore.getState().setQuestion(spaceId, state); // 홈 화면 위젯도 같은 상태로
       setView(next);
       setQuestion(q);
       setAnswers(a);

@@ -560,6 +560,8 @@ const ja = {
     c_add_todo: '+ やること',
     c_todo: 'やること',
     c_empty: 'まだありません',
+    // 홈 화면 위젯
+    w_todo_empty: 'ぜんぶできた',
     c_todo_placeholder: '何をする?',
     c_prev: '前の月',
     c_next: '次の月',

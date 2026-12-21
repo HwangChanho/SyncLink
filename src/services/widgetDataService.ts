@@ -30,6 +30,8 @@ import { Platform, NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { EventSummary } from '@/types/event';
 import type { TodoSummary } from '@/types/todo';
+import type { WidgetCouple, WidgetText } from '@/lib/widgetCouple';
+import { CRAYON } from '@/constants/coupleTheme';
 
 /** Maximum events surfaced in the widget today section. Beyond this we
  *  collapse to "+N more". */
@@ -83,6 +85,10 @@ export interface WidgetSnapshot {
   todos:  WidgetTodo[];
   /** Counts before truncation so the widget can show "+N more" honestly. */
   totals: { events: number; todos: number };
+  /** 둘의 날수·기념일·질문(2.0). null = 커플이 아직 없음 */
+  couple: WidgetCouple | null;
+  /** 위젯 고정 글(앱 언어) */
+  text: WidgetText;
 }
 
 export interface WidgetEvent {
@@ -119,14 +125,18 @@ export interface WidgetTodo {
  *
  * @param allEvents  Full list of EventSummary the user has visibility on.
  * @param allTodos   Full list of TodoSummary the user has.
+ * @param couple     둘의 자료(buildWidgetCouple). null = 커플이 아직 없음.
+ * @param text       위젯 고정 글(buildWidgetText).
  * @param now        Override "now" for testing; defaults to new Date().
  */
 export async function refreshWidgetData(
   allEvents: EventSummary[],
   allTodos: TodoSummary[],
+  couple: WidgetCouple | null,
+  text: WidgetText,
   now: Date = new Date(),
 ): Promise<void> {
-  const snapshot = buildSnapshot(allEvents, allTodos, now);
+  const snapshot = buildSnapshot(allEvents, allTodos, couple, text, now);
   const json = JSON.stringify(snapshot);
 
   // Always mirror to AsyncStorage so non-widget code paths (e.g. an
@@ -155,6 +165,8 @@ export async function refreshWidgetData(
 export function buildSnapshot(
   allEvents: EventSummary[],
   allTodos:  TodoSummary[],
+  couple:    WidgetCouple | null,
+  text:      WidgetText,
   now:       Date,
 ): WidgetSnapshot {
   const todayKey = toDateKey(now);
@@ -203,7 +215,8 @@ export function buildSnapshot(
     id:            e.id,
     title:         e.title,
     startTime:     e.allDay ? '' : formatHM(e.startAt),
-    color:         e.color,
+    // 앱 캘린더와 같은 규칙 — 코랄 = 나 · 하늘 = 상대
+    color:         e.isOwn ? CRAYON.coral : CRAYON.sky,
     dateKey:       toDateKey(e.startAt),
     ownerNickname: e.isOwn ? '' : (e.ownerNickname ?? ''),
   }));
@@ -219,6 +232,8 @@ export function buildSnapshot(
       overdue: t.dueDate ? toDateKey(t.dueDate) < todayKey : false,
     })),
     totals: { events: todays.length, todos: pending.length },
+    couple,
+    text,
   };
 }
 
@@ -452,9 +467,9 @@ async function clearPendingQueue(): Promise<void> {
  * stale data after a change — it renders fine, so nothing looks broken.
  */
 const ANDROID_WIDGET_NAMES = [
-  'SyncLinkWidget',         // 투두형
-  'SyncLinkCalendarWidget', // 달력형
-  'SyncLinkCheckWidget',    // 체크형
+  'SyncLinkWidget',         // 우리 둘
+  'SyncLinkCalendarWidget', // 달력
+  'SyncLinkCheckWidget',    // 할 일
 ] as const;
 
 /**

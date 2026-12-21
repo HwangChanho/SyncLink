@@ -1,23 +1,17 @@
 //
-//  SyncLinkWidget.swift
+//  SyncLinkWidget.swift — 우리하루 아이폰·아이패드 위젯(2.0 크레용 다이어리)
 //
-//  iOS home-screen widget for SyncLink. Two families:
-//    - Small (158×158): today's events + first todo. Per-category colour
-//      dot + shared-event nickname prefix. Tap → app.
-//    - Large (338×354): monthly calendar grid (7 cols × 6 rows). Current
-//      month dates normal, leading/trailing days dimmed. Today highlighted
-//      with a filled accent disc. Each cell shows up to two coloured event
-//      bars; overflow collapses to "+N". Tap → app.
+//  홈 화면
+//    - 우리 둘(SyncLinkWidget): 작게 = 함께한 날 · 중간 = + 오늘의 질문 · 크게 = 이번 달 + 할 일 두 줄
+//    - 달력(SyncLinkCalendarWidget): 크게 = 한 달 · 아이패드 초대형 = 한 달 + 둘·오늘
+//    - 할 일(SyncLinkCheckWidget): 홈 화면에서 바로 체크
+//  잠금 화면(SyncLinkLockScreenWidget): 동그라미 = 날수 · 네모 = 오늘의 질문 · 한 줄 = 날수
 //
-//  Apple does not allow ScrollView/swipe in WidgetKit (iOS 17 only adds
-//  Button/Toggle via App Intents). View-mode switching happens by changing
-//  the widget size from the long-press menu.
+//  🔴 kind 문자열 네 개는 바꾸지 말 것 — 이미 놓인 위젯이 모두 깨진다.
+//  ⚠️ 뷰 안에서 Date() 를 쓰지 말 것 — WidgetKit 은 자정 뒤 모습을 미리 그려 두므로 entry.date 로 세야 한다.
 //
-//  Data is fed from the host app's widgetDataService.ts via App Group
-//  UserDefaults (suite `group.io.synclink.app.widget`).
-//
-//  Sprint 19 TASK-1900 (initial), 2026-05-15 rework (small + large only,
-//  weekly grid, shared prefix, per-category colours).
+//  자료는 앱의 src/services/widgetDataService.ts 가 App Group 에 써 둔다.
+//  모양의 짝 = src/widgets/(Android) · 시안 = docs/design/couple-2.0/mock-widget.png
 //
 
 import WidgetKit
@@ -37,45 +31,87 @@ private enum WidgetConfig {
   /// Checkbox taps waiting for the app to push them to Supabase.
   /// The extension has no session, so queueing here is the only option.
   static let pendingTogglesKey = "synclink.widgetPendingToggles.v1"
+  /// 오늘의 질문 탭(app.json scheme)
+  static let questionURL = URL(string: "synclink://question")
 }
 
 // MARK: - Snapshot model (mirror of WidgetSnapshot in widgetDataService.ts)
 
 private struct WidgetSnapshot: Decodable {
-  let generatedAt: String
   let events: [WidgetEvent]
   let todos:  [WidgetTodo]
   let totals: Totals
+  /// 옛 앱(1.5.x)이 써 둔 자료에는 없다 → 앱을 한 번 열 때까지 «시작하기»
+  let couple: WidgetCouple?
+  let text:   WidgetText?
 
   struct Totals: Decodable {
     let events: Int
     let todos:  Int
   }
 
-  static let empty = WidgetSnapshot(
-    generatedAt: "",
-    events: [],
-    todos: [],
-    totals: Totals(events: 0, todos: 0)
+  static let empty = WidgetSnapshot(events: [], todos: [], totals: Totals(events: 0, todos: 0), couple: nil, text: nil)
+
+  /// 앱 언어의 고정 글(없으면 한국어)
+  var labels: WidgetText { text ?? .korean }
+}
+
+/// 둘의 자료 — src/lib/widgetCouple.ts 의 WidgetCouple 과 1:1
+private struct WidgetCouple: Decodable {
+  let names:      String
+  let startedOn:  String?
+  let milestones: [Milestone]
+  let question:   Question?
+
+  struct Milestone: Decodable {
+    let date:  String
+    /// «1주년까지»
+    let until: String
+    /// «오늘은 1주년!»
+    let today: String
+  }
+
+  struct Question: Decodable {
+    let dateKey: String
+    let today:   QuestionText
+    /// dateKey 다음 날부터(자정이 지나면 새 질문이 열린다)
+    let later:   QuestionText
+  }
+}
+
+private struct QuestionText: Decodable {
+  let title: String
+  let line:  String
+}
+
+/// 위젯 고정 글 — src/lib/widgetCouple.ts 의 WidgetText 와 1:1
+private struct WidgetText: Decodable {
+  let locale:    String
+  /// 날수 틀 «{n}일»
+  let days:      String
+  let todo:      String
+  let todoEmpty: String
+  let start:     String
+  let pickDate:  String
+
+  static let korean = WidgetText(
+    locale: "ko", days: "{n}일", todo: "할 일", todoEmpty: "다 했어요", start: "시작하기", pickDate: "사귄 날 정하기"
   )
 }
 
 private struct WidgetEvent: Decodable, Identifiable {
-  let id:            String
-  let title:         String
-  let startTime:     String
-  let color:         String
-  // Optional so older JSON payloads (Build ≤105) still decode. We fall back
-  // to today's date and an empty owner so the small widget at least renders
-  // the event row without disappearing.
-  let dateKey:       String?
-  let ownerNickname: String?
+  let id:        String
+  let title:     String
+  /// "HH:mm", 하루 종일이면 ""
+  let startTime: String
+  /// 코랄 = 나 · 하늘 = 상대(앱이 정해 보낸다)
+  let color:     String
+  let dateKey:   String?
 }
 
 private struct WidgetTodo: Decodable, Identifiable {
   let id:      String
   let title:   String
-  let dueDate: String?
   let overdue: Bool
   /// Optional because v1 payloads (and any build before the checkbox feature)
   /// don't carry it. Absent means "not done" — v1 only ever emitted pending todos.
@@ -86,7 +122,7 @@ private struct WidgetTodo: Decodable, Identifiable {
   /// Copy with a flipped completion state, used to paint a queued tap
   /// optimistically before the app has synced it.
   func withDone(_ value: Bool) -> WidgetTodo {
-    WidgetTodo(id: id, title: title, dueDate: dueDate, overdue: overdue, done: value)
+    WidgetTodo(id: id, title: title, overdue: overdue, done: value)
   }
 }
 
@@ -143,6 +179,63 @@ private enum PendingToggleStore {
   }
 }
 
+// MARK: - 날짜 계산 — 앱(coupleDays.ts)과 같은 규칙: 사귄 날 = 1일, 기기 지역 날짜
+
+private enum Day {
+  /// 앱이 쓰는 날짜 글자는 늘 그레고리력이다(기기 달력이 불기·일본력이어도)
+  static let calendar: Calendar = {
+    var c = Calendar(identifier: .gregorian)
+    c.timeZone = .current
+    return c
+  }()
+
+  /// "yyyy-MM-dd"
+  static func key(_ date: Date) -> String {
+    let c = calendar.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+  }
+
+  /// "yyyy-MM-dd" → 그날 0시. 형식이 다르면 nil
+  static func parse(_ key: String) -> Date? {
+    let p = key.split(separator: "-").compactMap { Int($0) }
+    guard p.count == 3 else { return nil }
+    return calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
+  }
+
+  /// 두 날짜 사이 날 수(같은 날 0)
+  static func between(_ from: Date, _ to: Date) -> Int {
+    calendar.dateComponents([.day], from: calendar.startOfDay(for: from), to: calendar.startOfDay(for: to)).day ?? 0
+  }
+
+  /// 다음 0시
+  static func nextMidnight(after date: Date) -> Date? {
+    calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date))
+  }
+}
+
+/// 그리는 날의 «둘» — 날수 · 기념일 한 줄 · 질문. Android 의 readWidgetCouple 과 같은 규칙.
+private struct CoupleToday {
+  let names:     String
+  /// 사귄 날이 없거나 미래면 nil
+  let days:      Int?
+  let milestone: String?
+  let question:  QuestionText?
+
+  init?(_ couple: WidgetCouple?, at date: Date) {
+    guard let couple else { return nil }
+    let today = Day.key(date)
+    names = couple.names
+    days = couple.startedOn.flatMap(Day.parse).map { Day.between($0, date) + 1 }.flatMap { $0 >= 1 ? $0 : nil }
+    if let next = couple.milestones.first(where: { $0.date >= today }), let day = Day.parse(next.date) {
+      let left = Day.between(date, day)
+      milestone = left == 0 ? next.today : "\(next.until) D-\(left)"
+    } else {
+      milestone = nil
+    }
+    question = couple.question.map { today > $0.dateKey ? $0.later : $0.today }
+  }
+}
+
 // MARK: - TimelineEntry
 
 struct SnapshotEntry: TimelineEntry {
@@ -164,33 +257,32 @@ struct Provider: TimelineProvider {
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
     let now = Date()
-    let entry = SnapshotEntry(date: now, snapshot: loadSnapshot())
+    let snapshot = loadSnapshot()
+    // 자정 모습을 미리 깔아 둔다 — 새로 부르기가 늦어도 날수·오늘 표시는 0시에 바뀐다.
+    let dates = [now, Day.nextMidnight(after: now)].compactMap { $0 }
     // 30-minute reload as a baseline; the host app calls
     // WidgetCenter.reloadAllTimelines() on real changes for instant updates.
-    let nextRefresh = Calendar.current.date(byAdding: .minute, value: 30, to: now) ?? now.addingTimeInterval(1800)
-    completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
+    completion(Timeline(
+      entries: dates.map { SnapshotEntry(date: $0, snapshot: snapshot) },
+      policy: .after(now.addingTimeInterval(1800))
+    ))
   }
 
-  /// fileprivate — 잠금화면 위젯의 LockScreenProvider 도 같은 스냅샷을 읽는다.
-  fileprivate func loadSnapshot() -> WidgetSnapshot {
+  private func loadSnapshot() -> WidgetSnapshot {
     guard let defaults = UserDefaults(suiteName: WidgetConfig.appGroupSuite) else { return .empty }
 
     // v2 first (has `done`), v1 as fallback for the window between an app
     // update and its first snapshot write.
-    var decoded: WidgetSnapshot?
     for key in [WidgetConfig.widgetDataKeyV2, WidgetConfig.widgetDataKey] {
       if
         let raw = defaults.string(forKey: key),
         let data = raw.data(using: .utf8),
         let snap = try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
       {
-        decoded = snap
-        break
+        return applyPendingToggles(to: snap)
       }
     }
-    guard let snapshot = decoded else { return .empty }
-
-    return applyPendingToggles(to: snapshot)
+    return .empty
   }
 
   /// Paint queued taps on top of the stored snapshot.
@@ -205,12 +297,7 @@ struct Provider: TimelineProvider {
       guard let want = pending[todo.id], want != todo.isDone else { return todo }
       return todo.withDone(want)
     }
-    return WidgetSnapshot(
-      generatedAt: snapshot.generatedAt,
-      events: snapshot.events,
-      todos: todos,
-      totals: snapshot.totals
-    )
+    return WidgetSnapshot(events: snapshot.events, todos: todos, totals: snapshot.totals, couple: snapshot.couple, text: snapshot.text)
   }
 }
 
@@ -246,453 +333,19 @@ struct ToggleTodoIntent: AppIntent {
   }
 }
 
-// MARK: - Entry root view
-
-struct SyncLinkWidgetEntryView: View {
-  let entry: SnapshotEntry
-  @Environment(\.widgetFamily) private var family
-
-  var body: some View {
-    let snap = entry.snapshot
-    switch family {
-    case .systemLarge:
-      // The month grid moved to its own kind (SyncLinkCalendarWidget); this
-      // kind is the todo widget at every size now.
-      LargeTodoView(snapshot: snap)
-        // v1.3.1 — LEAD: "위/아래 좌/우 padding 동일하게".
-        .padding(16)
-    default:
-      SmallView(snapshot: snap)
-        .padding(16)
-    }
-  }
-}
-
-// MARK: - Large 투두형 — month calendar on top, checkable todos underneath
-
-/**
- * LEAD 결정(2026-08-11): 큰 위젯은 **달력을 유지하면서** 할 일도 보여준다.
- *
- * 배경: 이 kind 의 large 는 원래 월 달력이었다. 위젯을 3종으로 나누면서 투두 목록으로
- * 바꿨더니, 홈 화면에 큰 위젯을 올려둔 기존 사용자는 달력을 잃고 새 위젯을 직접
- * 추가해야 하는 상태가 됐다. 달력을 되돌리되 할 일 두 줄을 덧붙여 양쪽을 만족시킨다.
- *
- * 대가: 한 화면에 둘 다 넣으므로 달력 셀과 할 일 줄이 모두 작아진다. 할 일은 2줄까지만
- * 두어 달력이 읽을 수 있는 크기를 유지한다 — 3줄 이상이면 6주 그리드가 뭉개진다.
- */
-private struct LargeTodoView: View {
-  let snapshot: WidgetSnapshot
-
-  /// 달력이 읽히는 선. 이 이상 늘리면 6주 그리드가 뭉개진다.
-  private static let todoLimit = 2
-
-  var body: some View {
-    let todos = Array(snapshot.todos.prefix(Self.todoLimit))
-
-    VStack(alignment: .leading, spacing: 6) {
-      HStack {
-        Text(monthHeaderLabel())
-          .font(.system(size: 15, weight: .bold))
-        Spacer()
-        Text("\(snapshot.totals.events)개 일정")
-          .font(.system(size: 10))
-          .foregroundColor(.secondary)
-      }
-      WeekdayHeader()
-      MonthGrid(events: snapshot.events)
-
-      if todos.isEmpty {
-        // 빈 상태에서도 구분선을 유지해 달력 높이가 들쭉날쭉해지지 않게 한다.
-        Divider().padding(.vertical, 1)
-        Text("오늘 할 일 없음")
-          .font(.system(size: 11))
-          .foregroundColor(.secondary)
-      } else {
-        Divider().padding(.vertical, 1)
-        ForEach(todos) { TodoRow(todo: $0) }
-      }
-
-      Spacer(minLength: 0)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-  }
-}
-
-// MARK: - Small (158×158)
-
-private struct SmallView: View {
-  let snapshot: WidgetSnapshot
-
-  var body: some View {
-    let todays = todayEvents(snapshot)
-    let first  = todays.first
-    let second = todays.count > 1 ? todays[1] : nil
-    let firstTodo = snapshot.todos.first
-    VStack(alignment: .leading, spacing: 4) {
-      // Header row — date + brand. Always rendered so WidgetKit's gallery
-      // preview can size the cell.
-      HStack(spacing: 4) {
-        Text(todayLabel())
-          .font(.system(size: 11, weight: .semibold))
-          .foregroundColor(.primary)
-        Spacer(minLength: 0)
-        // The 1.4.0 rebrand renamed the app but missed this label, so the widget
-        // kept showing the old name on users' home screens. The kind string stays
-        // "SyncLinkWidget" — that one must never change or placed widgets break.
-        Text("우리하루")
-          .font(.system(size: 9, weight: .medium))
-          .foregroundColor(.secondary)
-      }
-
-      // Three reserved rows. Filling with placeholders when data is sparse
-      // — earlier `Spacer/Spacer` sandwich + ForEach collapsed on small
-      // and caused iOS to hide the family from the gallery preview.
-      if let evt = first {
-        EventRow(event: evt, compact: true)
-      } else {
-        Text("오늘 일정 없음")
-          .font(.system(size: 11))
-          .foregroundColor(.secondary)
-      }
-      if let evt = second {
-        EventRow(event: evt, compact: true)
-      }
-      if let td = firstTodo {
-        TodoRow(todo: td)
-      }
-      Spacer(minLength: 0)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-  }
-}
-
-// MARK: - Large (338×354) — Monthly calendar grid (7 cols × 6 rows)
-
-private struct LargeView: View {
-  let snapshot: WidgetSnapshot
-
-  var body: some View {
-    // v1.3.1 — 위/아래 시각 균형: top/bottom 에 동등하게 spacer 분배해
-    // grid 가 위젯 중앙에 자리 잡도록. 기존엔 bottom Spacer 만 있어 grid 가
-    // 상단으로 압축되고 상단 padding 이 좁아 보이던 회귀.
-    VStack(alignment: .leading, spacing: 8) {
-      Spacer(minLength: 0)
-      // Header — yyyy.MM and short hint, mirrors Naver Calendar widget style.
-      HStack {
-        Text(monthHeaderLabel())
-          .font(.system(size: 15, weight: .bold))
-        Spacer()
-        Text("\(snapshot.totals.events)개 일정")
-          .font(.system(size: 10))
-          .foregroundColor(.secondary)
-      }
-      WeekdayHeader()
-      MonthGrid(events: snapshot.events)
-      Spacer(minLength: 0)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-  }
-}
-
-// MARK: - Weekday header row (일~토, 일=red / 토=blue)
-
-private struct WeekdayHeader: View {
-  private static let labels = ["일", "월", "화", "수", "목", "금", "토"]
-
-  var body: some View {
-    HStack(spacing: 4) {
-      ForEach(0..<7, id: \.self) { i in
-        Text(Self.labels[i])
-          .font(.system(size: 10, weight: .medium))
-          .frame(maxWidth: .infinity)
-          .foregroundColor(weekdayColor(i))
-      }
-    }
-  }
-
-  private func weekdayColor(_ i: Int) -> Color {
-    if i == 0 { return Color.red.opacity(0.85) }
-    if i == 6 { return Color.blue.opacity(0.85) }
-    return .secondary
-  }
-}
-
-// MARK: - 6 × 7 month grid
-
-private struct MonthGrid: View {
-  let events: [WidgetEvent]
-
-  var body: some View {
-    let days = monthGridDays()
-    // 6 rows × 7 cols. Equal-spaced columns; vertical spacing creates the
-    // whitespace LEAD asked for (네이버 캘린더 위젯 reference).
-    VStack(spacing: 4) {
-      ForEach(0..<6, id: \.self) { row in
-        HStack(spacing: 4) {
-          ForEach(0..<7, id: \.self) { col in
-            let idx = row * 7 + col
-            DayCell(date: days[idx], events: events)
-          }
-        }
-      }
-    }
-  }
-
-  /// 6 weeks starting at the Sunday on or before the 1st of the current month.
-  private func monthGridDays() -> [Date] {
-    let cal = Calendar.current
-    let now = Date()
-    let comps = cal.dateComponents([.year, .month], from: now)
-    guard let monthFirst = cal.date(from: comps) else { return [] }
-    let weekdayOfFirst = cal.component(.weekday, from: monthFirst) // 1=Sun
-    let gridStart = cal.date(byAdding: .day, value: -(weekdayOfFirst - 1), to: monthFirst) ?? monthFirst
-    return (0..<42).compactMap { cal.date(byAdding: .day, value: $0, to: gridStart) }
-  }
-}
-
-// MARK: - Single day cell
-
-private struct DayCell: View {
-  let date:   Date
-  let events: [WidgetEvent]
-
-  var body: some View {
-    let key = dateKeyFor(date)
-    let today = dateKeyFor(Date())
-    let isToday = key == today
-    let inCurrentMonth = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .month)
-    let dayEvents = events.filter { ($0.dateKey ?? today) == key }
-
-    VStack(alignment: .leading, spacing: 2) {
-      // Day number — today highlighted with a filled accent disc.
-      HStack {
-        if isToday {
-          Text("\(Calendar.current.component(.day, from: date))")
-            .font(.system(size: 11, weight: .bold))
-            .foregroundColor(.white)
-            .frame(width: 16, height: 16)
-            .background(Circle().fill(Color.brandMint))
-        } else {
-          Text("\(Calendar.current.component(.day, from: date))")
-            .font(.system(size: 11, weight: inCurrentMonth ? .semibold : .regular))
-            .foregroundColor(dayNumberColor(date: date, inCurrentMonth: inCurrentMonth))
-        }
-        Spacer(minLength: 0)
-      }
-
-      // Up to 2 event bars; further events collapse to "+N".
-      ForEach(Array(dayEvents.prefix(2))) { evt in
-        EventBar(event: evt)
-      }
-      if dayEvents.count > 2 {
-        Text("+\(dayEvents.count - 2)")
-          .font(.system(size: 8, weight: .medium))
-          .foregroundColor(.secondary)
-          .padding(.leading, 2)
-      }
-      Spacer(minLength: 0)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-  }
-
-  private func dayNumberColor(date: Date, inCurrentMonth: Bool) -> Color {
-    let weekday = Calendar.current.component(.weekday, from: date)
-    let base: Color = {
-      if weekday == 1 { return .red }
-      if weekday == 7 { return .blue }
-      return .primary
-    }()
-    return inCurrentMonth ? base : base.opacity(0.35)
-  }
-
-  private func dateKeyFor(_ d: Date) -> String {
-    let f = DateFormatter()
-    f.dateFormat = "yyyy-MM-dd"
-    return f.string(from: d)
-  }
-}
-
-// MARK: - Event bar inside a cell (coloured pill with truncated title)
-
-private struct EventBar: View {
-  let event: WidgetEvent
-  var body: some View {
-    Text(displayTitle)
-      .font(.system(size: 8, weight: .medium))
-      .lineLimit(1)
-      .truncationMode(.tail)
-      .foregroundColor(.white)
-      .padding(.horizontal, 3)
-      .padding(.vertical, 1)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(
-        RoundedRectangle(cornerRadius: 2)
-          .fill(Color(hex: event.color).opacity(0.85))
-      )
-  }
-  private var displayTitle: String {
-    event.title
-  }
-}
-
-// MARK: - Row sub-views
-
-private struct EventRow: View {
-  let event: WidgetEvent
-  let compact: Bool
-  var body: some View {
-    HStack(spacing: 6) {
-      Circle()
-        .fill(Color(hex: event.color))
-        .frame(width: compact ? 6 : 7, height: compact ? 6 : 7)
-      if !event.startTime.isEmpty {
-        Text(event.startTime)
-          .font(.system(size: compact ? 10 : 11, weight: .semibold, design: .monospaced))
-          .foregroundColor(.secondary)
-      }
-      Text(displayTitle)
-        .font(.system(size: compact ? 11 : 12))
-        .lineLimit(1)
-    }
-  }
-  private var displayTitle: String {
-    let nick = event.ownerNickname ?? ""
-    return nick.isEmpty ? event.title : "\(nick) · \(event.title)"
-  }
-}
-
-private struct TodoRow: View {
-  let todo: WidgetTodo
-  /// Larger type + tap target for the 체크형 widget, which exists to be tapped.
-  var prominent: Bool = false
-
-  var body: some View {
-    HStack(spacing: 6) {
-      if #available(iOS 17.0, *) {
-        // Interactive: the tap is handled entirely inside the extension.
-        Button(intent: ToggleTodoIntent(todoId: todo.id, done: !todo.isDone)) {
-          checkboxIcon
-        }
-        .buttonStyle(.plain)
-      } else {
-        // iOS 16 and below have no Button(intent:) — the row still shows state,
-        // and tapping anywhere falls through to the widget's default deep link.
-        checkboxIcon
-      }
-      Text(todo.title)
-        .font(.system(size: prominent ? 13 : 11))
-        .lineLimit(prominent ? 2 : 1)
-        .strikethrough(todo.isDone, color: .secondary)
-        .foregroundColor(titleColor)
-    }
-  }
-
-  private var checkboxIcon: some View {
-    Image(systemName: iconName)
-      .font(.system(size: prominent ? 18 : 12))
-      .foregroundColor(iconColor)
-      // Pad the glyph out toward a thumb-sized target; SF Symbols at 12pt are
-      // far below Apple's 44pt guidance on their own.
-      .padding(prominent ? 4 : 2)
-      .contentShape(Rectangle())
-  }
-
-  private var iconName: String {
-    if todo.isDone { return "checkmark.square.fill" }
-    return todo.overdue ? "exclamationmark.square" : "square"
-  }
-
-  private var iconColor: Color {
-    if todo.isDone { return .brandMint }
-    return todo.overdue ? .red : .secondary
-  }
-
-  private var titleColor: Color {
-    if todo.isDone { return .secondary }
-    return todo.overdue ? .red : .primary
-  }
-}
-
-// MARK: - 체크형 (check) — todos only, thumb-sized rows
-
-private struct CheckView: View {
-  let snapshot: WidgetSnapshot
-  let limit: Int
-
-  var body: some View {
-    let todos = Array(snapshot.todos.prefix(limit))
-    let remaining = max(0, snapshot.totals.todos - todos.count)
-
-    VStack(alignment: .leading, spacing: 6) {
-      HStack {
-        Text("할 일")
-          .font(.system(size: 12, weight: .semibold))
-          .foregroundColor(.secondary)
-        Spacer(minLength: 0)
-        if remaining > 0 {
-          Text("+\(remaining)")
-            .font(.system(size: 10))
-            .foregroundColor(.secondary)
-        }
-      }
-
-      if todos.isEmpty {
-        Spacer(minLength: 0)
-        HStack {
-          Spacer()
-          VStack(spacing: 4) {
-            Image(systemName: "checkmark.circle")
-              .font(.system(size: 22))
-              .foregroundColor(.secondary)
-            Text("다 끝냈어요")
-              .font(.system(size: 11))
-              .foregroundColor(.secondary)
-          }
-          Spacer()
-        }
-        Spacer(minLength: 0)
-      } else {
-        ForEach(todos) { todo in
-          TodoRow(todo: todo, prominent: true)
-        }
-        Spacer(minLength: 0)
-      }
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-  }
-}
-
-// MARK: - Helpers
-
-private func todayEvents(_ snap: WidgetSnapshot) -> [WidgetEvent] {
-  let today = todayKey()
-  // dateKey nil → 옛 JSON 호환 fallback: 모든 이벤트를 today 로 간주.
-  return snap.events.filter { ($0.dateKey ?? today) == today }
-}
-
-private func todayLabel() -> String {
-  let f = DateFormatter()
-  f.locale = Locale(identifier: "ko_KR")
-  f.dateFormat = "M/d (E)"
-  return f.string(from: Date())
-}
-
-private func monthHeaderLabel() -> String {
-  let f = DateFormatter()
-  f.locale = Locale(identifier: "ko_KR")
-  f.dateFormat = "yyyy.MM"
-  return f.string(from: Date())
-}
-
-private func todayKey() -> String {
-  let f = DateFormatter()
-  f.dateFormat = "yyyy-MM-dd"
-  return f.string(from: Date())
-}
-
-// MARK: - Color hex helper
+// MARK: - 크레용 색·글꼴 — src/constants/coupleTheme.ts 의 CRAYON 과 같은 값
 
 private extension Color {
+  static let paper    = Color(hex: "#FBF4E8")
+  static let card     = Color(hex: "#FFFDF8")
+  static let ink      = Color(hex: "#3E3631")
+  static let inkSub   = Color(hex: "#8A7F76")
+  static let coral    = Color(hex: "#EE8577")
+  static let envelope = Color(hex: "#FFF6E3")
+  static let flap     = Color(hex: "#F4DDB4")
+  static let danger   = Color(hex: "#D9534F")
+  static let divider  = Color(hex: "#D9CDBE")
+
   init(hex: String) {
     var s = hex.trimmingCharacters(in: .whitespacesAndNewlines)
     if s.hasPrefix("#") { s.removeFirst() }
@@ -700,394 +353,522 @@ private extension Color {
       self = .gray
       return
     }
-    let r = Double((v >> 16) & 0xff) / 255
-    let g = Double((v >>  8) & 0xff) / 255
-    let b = Double( v        & 0xff) / 255
-    self = Color(red: r, green: g, blue: b)
+    self = Color(
+      red:   Double((v >> 16) & 0xff) / 255,
+      green: Double((v >> 8) & 0xff) / 255,
+      blue:  Double(v & 0xff) / 255
+    )
   }
 }
 
-extension Color {
-  /// 우리하루 브랜드 민트(짙은 쪽) — 앱 라이트 테마 primary 와 같은 값(themePalette 대비 보정, L34).
-  /// 위에 흰 숫자가 올라가므로 흰색 대비 4.5 이상인 짙은 민트를 쓴다(밝은 #6CCFAE 는 1.9:1).
-  /// 🔴 Color.accentColor 를 쓰지 말 것 — 위젯 확장은 AccentColor 에셋이 빌드 설정
-  ///    (ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME)에 연결돼 있지 않아 시스템 파랑으로
-  ///    나왔다(1.5.0 스토어 위젯 캡처에서 발견). Android 위젯 WIDGET_COLORS.today 와 같은 값.
-  static let brandMint = Color(hex: "#2A8466")
+/// 손글씨(Gaegu Bold) — UriharuWidget.ttf(숫자·영문·날수 한글만 담은 작은 파일, Info.plist UIAppFonts).
+/// 없는 글자(日·天 등)는 시스템 글꼴로 나온다.
+private func hand(_ size: CGFloat) -> Font { .custom("Gaegu-Bold", fixedSize: size) }
+
+// MARK: - 그림 조각
+
+private struct HeartShape: Shape {
+  func path(in r: CGRect) -> Path {
+    // 앱의 HeartMark(24×22 격자)와 같은 모양
+    func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x / 24 * r.width, y: r.minY + y / 22 * r.height) }
+    var path = Path()
+    path.move(to: p(12, 20))
+    path.addCurve(to: p(3, 8), control1: p(12, 20), control2: p(3, 14))
+    path.addCurve(to: p(12, 7), control1: p(3, 2.5), control2: p(10.5, 1.8))
+    path.addCurve(to: p(21, 8), control1: p(13.5, 1.8), control2: p(21, 2.5))
+    path.addCurve(to: p(12, 20), control1: p(21, 14), control2: p(12, 20))
+    path.closeSubpath()
+    return path
+  }
 }
 
-// MARK: - Widget definition
+/// 오늘의 질문 봉투(앱의 Envelope 와 같은 그림).
+/// 틴티드·클리어 모양에서는 모든 색이 한 색이 되어 면끼리 뭉친다 → 그때는 선만 그린다.
+private struct EnvelopeArt: View {
+  let width: CGFloat
+  @Environment(\.widgetRenderingMode) private var mode
 
-/// 투두형 — the original kind.
-///
-/// 🔴 The kind string "SyncLinkWidget" must never change: WidgetKit keys placed
-/// instances by it, so renaming would orphan every widget already on a home
-/// screen. Same constraint as the Android AppWidgetProvider class name.
-struct SyncLinkWidget: Widget {
-  let kind = "SyncLinkWidget"
-
-  var body: some WidgetConfiguration {
-    StaticConfiguration(kind: kind, provider: Provider()) { entry in
-      SyncLinkWidgetEntryView(entry: entry)
+  var body: some View {
+    let u = width / 64
+    let filled = mode == .fullColor
+    ZStack {
+      RoundedRectangle(cornerRadius: 6 * u).fill(filled ? Color.envelope : .clear)
+      Path { p in
+        p.move(to: CGPoint(x: 2 * u, y: 2 * u))
+        p.addLine(to: CGPoint(x: 62 * u, y: 2 * u))
+        p.addLine(to: CGPoint(x: 32 * u, y: 26 * u))
+        p.closeSubpath()
+      }
+      .fill(filled ? Color.flap : .clear)
+      Path { p in
+        p.move(to: CGPoint(x: 3 * u, y: 3 * u))
+        p.addLine(to: CGPoint(x: 32 * u, y: 26 * u))
+        p.addLine(to: CGPoint(x: 61 * u, y: 3 * u))
+      }
+      .stroke(Color.ink, style: StrokeStyle(lineWidth: 2 * u, lineJoin: .round))
+      RoundedRectangle(cornerRadius: 6 * u).strokeBorder(Color.ink, lineWidth: 2 * u)
+      Circle().fill(Color.coral).frame(width: 16 * u, height: 16 * u).offset(y: 3 * u)
     }
-    .configurationDisplayName("달력 + 할 일")
-    .description("큰 위젯은 이번 달 달력과 할 일을 함께. 체크박스를 눌러 바로 완료 처리.")
-    .supportedFamilies([.systemSmall, .systemLarge])
+    .frame(width: width, height: width * 44 / 64)
+    .accessibilityHidden(true)
   }
 }
 
-/// 달력형 — the month grid, now its own kind so it can be placed alongside
-/// the todo widget rather than instead of it.
-struct SyncLinkCalendarWidget: Widget {
-  let kind = "SyncLinkCalendarWidget"
+// MARK: - 글 조각
 
-  var body: some WidgetConfiguration {
-    StaticConfiguration(kind: kind, provider: Provider()) { entry in
-      CalendarWidgetEntryView(entry: entry)
+/// 날수 — 틀(«{n}일»·«Day {n}»)의 숫자만 크게.
+private struct DaysNumber: View {
+  let n: Int
+  let template: String
+  let size: CGFloat
+
+  var body: some View {
+    let parts = template.components(separatedBy: "{n}")
+    HStack(alignment: .firstTextBaseline, spacing: 0) {
+      Text(parts.first ?? "").font(hand(size * 0.45))
+      Text(String(n)).font(hand(size))
+      Text(parts.count > 1 ? parts[1] : "").font(hand(size * 0.45))
     }
-    .configurationDisplayName("달력")
-    .description("이번 달 일정을 달력으로 한눈에.")
-    // Large only — a 6×7 grid is unreadable at systemSmall, so we don't offer
-    // the placement rather than degrading into something that isn't a calendar.
-    // systemExtraLarge(iPad 전용, 2026-10-08 추가)는 달력 + 오늘 패널 — iPhone 갤러리엔 안 나온다.
-    .supportedFamilies([.systemLarge, .systemExtraLarge])
+    .foregroundColor(.ink)
+    .lineLimit(1)
+    .minimumScaleFactor(0.6)
+    .widgetAccentable()
   }
 }
 
-/// 달력형의 크기별 분기 — 큰 위젯은 기존 LargeView 그대로, 초대형만 새 화면.
-private struct CalendarWidgetEntryView: View {
+/// 이름 · 큰 날수 · 다음 기념일. 사귄 날이 없으면 숫자 자리에 «사귄 날 정하기».
+private struct DaysBlock: View {
+  let couple: CoupleToday
+  let labels: WidgetText
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(couple.names)
+        .font(.system(size: 13))
+        .foregroundColor(.inkSub)
+        .lineLimit(1)
+      if let days = couple.days {
+        DaysNumber(n: days, template: labels.days, size: 54)
+      } else {
+        Text(labels.pickDate)
+          .font(.system(size: 16, weight: .bold))
+          .foregroundColor(.coral)
+          .padding(.vertical, 8)
+      }
+      if let milestone = couple.milestone {
+        Text(milestone)
+          .font(.system(size: 12))
+          .foregroundColor(.inkSub)
+          .lineLimit(2)
+          .minimumScaleFactor(0.85)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+/// 봉투 + 질문 상태 두 줄. 누르면 질문 탭으로 바로 간다.
+private struct QuestionBlock: View {
+  let question: QuestionText
+
+  var body: some View {
+    let content = VStack(alignment: .leading, spacing: 2) {
+      EnvelopeArt(width: 52).padding(.bottom, 6)
+      Text(question.title)
+        .font(.system(size: 13, weight: .bold))
+        .foregroundColor(.ink)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+      Text(question.line)
+        .font(.system(size: 12))
+        .foregroundColor(.inkSub)
+        .lineLimit(2)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    if let url = WidgetConfig.questionURL {
+      Link(destination: url) { content }
+    } else {
+      content
+    }
+  }
+}
+
+/// 커플이 아직 없을 때(로그아웃 포함) — 봉투와 «시작하기».
+private struct StartBlock: View {
+  let label: String
+
+  var body: some View {
+    VStack(spacing: 8) {
+      EnvelopeArt(width: 64)
+      Text(label)
+        .font(.system(size: 14, weight: .bold))
+        .foregroundColor(.coral)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+}
+
+/// 세로 점선(시안의 중간 위젯 가운데 줄)
+private struct DashedDivider: View {
+  var body: some View {
+    Path { p in
+      p.move(to: CGPoint(x: 0.75, y: 0))
+      p.addLine(to: CGPoint(x: 0.75, y: 400))
+    }
+    .stroke(Color.divider, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+    .frame(width: 1.5)
+    .clipped()
+  }
+}
+
+private struct EventRow: View {
+  let event: WidgetEvent
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Circle().fill(Color(hex: event.color)).frame(width: 8, height: 8).padding(.leading, 4)
+      if !event.startTime.isEmpty {
+        Text(event.startTime)
+          .font(.system(size: 12).monospacedDigit())
+          .foregroundColor(.inkSub)
+      }
+      Text(event.title)
+        .font(.system(size: 13))
+        .foregroundColor(.ink)
+        .lineLimit(1)
+    }
+  }
+}
+
+/// 할 일 한 줄 — iOS 17 부터는 줄 전체가 체크 단추다. 16 에서는 보이기만 하고 누르면 앱이 열린다.
+private struct TodoRow: View {
+  let todo: WidgetTodo
+  /// 할 일 위젯처럼 크게
+  var large = false
+
+  var body: some View {
+    if #available(iOS 17.0, *) {
+      Button(intent: ToggleTodoIntent(todoId: todo.id, done: !todo.isDone)) { row }
+        .buttonStyle(.plain)
+    } else {
+      row
+    }
+  }
+
+  private var row: some View {
+    HStack(spacing: 8) {
+      Image(systemName: todo.isDone ? "checkmark.square.fill" : "square")
+        .font(.system(size: large ? 21 : 16))
+        .foregroundColor(todo.isDone ? .coral : todo.overdue ? .danger : .ink)
+      Text(todo.title)
+        .font(.system(size: large ? 15 : 13))
+        .strikethrough(todo.isDone, color: .inkSub)
+        .foregroundColor(todo.isDone ? .inkSub : .ink)
+        .lineLimit(1)
+      Spacer(minLength: 0)
+    }
+    .padding(.vertical, large ? 5 : 1)
+    .contentShape(Rectangle())
+  }
+}
+
+// MARK: - 달력 한 장 — 앱의 둘의 캘린더와 같은 규칙(일요일부터, 앞뒤 달은 비움)
+
+private struct MonthGrid: View {
+  let snapshot: WidgetSnapshot
+  let date: Date
+
+  var body: some View {
+    let today = Day.key(date)
+    let dots = Dictionary(grouping: snapshot.events) { $0.dateKey ?? "" }
+      .mapValues { Array(Set($0.map(\.color))).sorted() }
+    let marks = Set(snapshot.couple?.milestones.map(\.date) ?? [])
+
+    VStack(spacing: 2) {
+      HStack(spacing: 0) {
+        ForEach(Array(weekdays.enumerated()), id: \.offset) { _, name in
+          Text(name)
+            .font(.system(size: 10))
+            .foregroundColor(.inkSub)
+            .frame(maxWidth: .infinity)
+        }
+      }
+      ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
+        HStack(spacing: 0) {
+          ForEach(0..<7, id: \.self) { i in
+            DayCell(
+              key: week[i],
+              isToday: week[i] == today,
+              isMilestone: week[i].map(marks.contains) ?? false,
+              dots: week[i].flatMap { dots[$0] } ?? []
+            )
+          }
+        }
+      }
+    }
+  }
+
+  /// 앱 언어의 가장 짧은 요일 이름(일요일부터)
+  private var weekdays: [String] {
+    var c = Day.calendar
+    c.locale = Locale(identifier: snapshot.labels.locale)
+    return c.veryShortStandaloneWeekdaySymbols
+  }
+
+  /// 이번 달의 주들 — 칸 = "yyyy-MM-dd", 이번 달이 아니면 nil
+  private var weeks: [[String?]] {
+    let c = Day.calendar
+    guard
+      let first = c.date(from: c.dateComponents([.year, .month], from: date)),
+      let count = c.range(of: .day, in: .month, for: first)?.count
+    else { return [] }
+    let lead = c.component(.weekday, from: first) - 1
+    var cells: [String?] = Array(repeating: nil, count: lead)
+    cells += (0..<count).map { c.date(byAdding: .day, value: $0, to: first).map(Day.key) }
+    while cells.count % 7 != 0 { cells.append(nil) }
+    return stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<$0 + 7]) }
+  }
+}
+
+private struct DayCell: View {
+  /// "yyyy-MM-dd" — nil 이면 빈칸
+  let key: String?
+  let isToday: Bool
+  let isMilestone: Bool
+  let dots: [String]
+
+  var body: some View {
+    VStack(spacing: 1) {
+      Text(key.flatMap { Int($0.suffix(2)) }.map(String.init) ?? "")
+        .font(.system(size: 12, weight: isMilestone ? .bold : .regular).monospacedDigit())
+        .foregroundColor(isMilestone ? .coral : .ink)
+        .frame(width: 22, height: 22)
+        .overlay(Circle().strokeBorder(Color.coral, lineWidth: 2).opacity(isToday ? 1 : 0))
+      HStack(spacing: 2) {
+        ForEach(dots, id: \.self) { Circle().fill(Color(hex: $0)).frame(width: 5, height: 5) }
+      }
+      .frame(height: 5)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+  }
+}
+
+/// 달 이름(손글씨) + 오른쪽 «♥ 312일»
+private struct MonthHeader: View {
+  let snapshot: WidgetSnapshot
+  let date: Date
+  var showDays = true
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 5) {
+      Text(monthName).font(hand(24)).foregroundColor(.ink)
+      Spacer(minLength: 0)
+      if showDays, let days = CoupleToday(snapshot.couple, at: date)?.days {
+        HeartShape().fill(Color.coral).frame(width: 13, height: 12).accessibilityHidden(true)
+        DaysNumber(n: days, template: snapshot.labels.days, size: 24)
+      }
+    }
+  }
+
+  private var monthName: String {
+    let f = DateFormatter()
+    f.calendar = Day.calendar
+    f.locale = Locale(identifier: snapshot.labels.locale)
+    f.setLocalizedDateFormatFromTemplate("MMMM")
+    return f.string(from: date)
+  }
+}
+
+// MARK: - 홈 화면 위젯
+
+/// 우리 둘 — 작게·중간·크게
+private struct CoupleEntryView: View {
+  let entry: SnapshotEntry
+  @Environment(\.widgetFamily) private var family
+
+  /// 큰 위젯의 할 일 줄 수(LEAD 2026-08-11 «달력은 유지하면서 할 일도») — 더 늘리면 달력이 뭉개진다.
+  private static let largeTodoLimit = 2
+
+  var body: some View {
+    let snapshot = entry.snapshot
+    if let couple = CoupleToday(snapshot.couple, at: entry.date) {
+      switch family {
+      case .systemLarge:
+        VStack(alignment: .leading, spacing: 6) {
+          MonthHeader(snapshot: snapshot, date: entry.date)
+          MonthGrid(snapshot: snapshot, date: entry.date)
+          if !snapshot.todos.isEmpty {
+            Rectangle().fill(Color.divider).frame(height: 1)
+            ForEach(snapshot.todos.prefix(Self.largeTodoLimit)) { TodoRow(todo: $0) }
+          }
+        }
+      case .systemMedium:
+        HStack(spacing: 16) {
+          DaysBlock(couple: couple, labels: snapshot.labels)
+          if let question = couple.question {
+            DashedDivider().padding(.vertical, 6)
+            QuestionBlock(question: question)
+          }
+        }
+        .frame(maxHeight: .infinity)
+      default:
+        DaysBlock(couple: couple, labels: snapshot.labels).frame(maxHeight: .infinity)
+      }
+    } else {
+      StartBlock(label: snapshot.labels.start)
+    }
+  }
+}
+
+/// 달력 — 크게 한 달 · 아이패드 초대형은 왼쪽 한 달 + 오른쪽 둘·오늘
+private struct CalendarEntryView: View {
   let entry: SnapshotEntry
   @Environment(\.widgetFamily) private var family
 
   var body: some View {
-    switch family {
-    case .systemExtraLarge:
-      ExtraLargeCalendarView(snapshot: entry.snapshot)
-    default:
-      LargeView(snapshot: entry.snapshot)
-        .padding(16)
-    }
-  }
-}
-
-// MARK: - 초대형 (iPad 전용) — 왼쪽 월 달력 + 오른쪽 오늘 패널
-
-/**
- * iPad 초대형(systemExtraLarge) 달력 위젯 — LEAD 결정(2026-10-08 «iPad 초대형 위젯»).
- *
- * 왜 이 모양인가: 초대형은 큰 위젯 두 개를 옆으로 붙인 크기다. 달력만 늘리면 칸이 가로로
- * 길어질 뿐 빈 공간이 되므로, 왼쪽 절반엔 큰 위젯과 **같은 부품**(WeekdayHeader·MonthGrid)으로
- * 같은 크기의 달력을 두고, 오른쪽 절반엔 오늘 일정과 할 일(체크 가능)을 둔다.
- *
- * 주의:
- *   - 기존 kind(SyncLinkCalendarWidget)에 family 를 더한 것이라 이미 놓인 큰 위젯엔 영향이 없다.
- *   - 할 일 체크는 TodoRow 를 그대로 쓰므로 iOS 17 미만에선 표시만 된다(다른 위젯과 같다).
- */
-private struct ExtraLargeCalendarView: View {
-  let snapshot: WidgetSnapshot
-
-  var body: some View {
-    // 두 칸 모두 maxWidth: .infinity → 반반. iPad 초대형 폭의 절반 ≈ 큰 위젯 폭이라 달력 크기가 같아진다.
-    HStack(alignment: .top, spacing: 16) {
-      VStack(alignment: .leading, spacing: 8) {
-        Text(monthHeaderLabel())
-          .font(.system(size: 15, weight: .bold))
-        WeekdayHeader()
-        MonthGrid(events: snapshot.events)
+    if family == .systemExtraLarge {
+      HStack(spacing: 20) {
+        month(showDays: false).frame(maxWidth: .infinity)
+        DashedDivider()
+        TodayPanel(entry: entry).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-      Divider()
-
-      TodayPanel(snapshot: snapshot)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    } else {
+      month(showDays: true)
     }
-    .padding(16)
+  }
+
+  private func month(showDays: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      MonthHeader(snapshot: entry.snapshot, date: entry.date, showDays: showDays)
+      MonthGrid(snapshot: entry.snapshot, date: entry.date)
+    }
   }
 }
 
-/// 초대형 오른쪽 패널 — 오늘 일정(시간순) + 오늘까지의 할 일.
+/// 초대형 오른쪽 — 날수·질문, 그 아래 오늘 일정과 할 일
 private struct TodayPanel: View {
-  let snapshot: WidgetSnapshot
+  let entry: SnapshotEntry
 
-  /// 위젯 높이(큰 위젯과 같음) 안에 일정·할 일이 함께 들어가는 선. 넘치면 «+N» 으로 접는다.
-  private static let eventLimit = 4
+  /// 위젯 높이 안에 함께 들어가는 줄 수
+  private static let eventLimit = 3
   private static let todoLimit = 3
 
   var body: some View {
-    let todays = todayEvents(snapshot)
-    let events = Array(todays.prefix(Self.eventLimit))
-    let todos = Array(snapshot.todos.prefix(Self.todoLimit))
-    let moreTodos = max(0, snapshot.totals.todos - todos.count)
+    let snapshot = entry.snapshot
+    let today = Day.key(entry.date)
+    let events = snapshot.events.filter { $0.dateKey == today }.prefix(Self.eventLimit)
+    let todos = snapshot.todos.prefix(Self.todoLimit)
 
     VStack(alignment: .leading, spacing: 6) {
-      HStack {
-        Text(todayLabel())
-          .font(.system(size: 15, weight: .bold))
-        Spacer(minLength: 0)
-        Text("우리하루")
-          .font(.system(size: 9, weight: .medium))
-          .foregroundColor(.secondary)
-      }
-
-      sectionTitle("일정", more: todays.count - events.count)
-      if events.isEmpty {
-        Text("오늘 일정 없음")
-          .font(.system(size: 11))
-          .foregroundColor(.secondary)
-      } else {
-        ForEach(events) { EventRow(event: $0, compact: false) }
-      }
-
-      Divider().padding(.vertical, 2)
-
-      sectionTitle("할 일", more: moreTodos)
-      if todos.isEmpty {
-        Text("오늘 할 일 없음")
-          .font(.system(size: 11))
-          .foregroundColor(.secondary)
-      } else {
+      if let couple = CoupleToday(snapshot.couple, at: entry.date) {
+        HStack(spacing: 16) {
+          DaysBlock(couple: couple, labels: snapshot.labels)
+          if let question = couple.question { QuestionBlock(question: question) }
+        }
+        if !events.isEmpty || !todos.isEmpty {
+          Rectangle().fill(Color.divider).frame(height: 1).padding(.vertical, 4)
+        }
+        ForEach(events) { EventRow(event: $0) }
         ForEach(todos) { TodoRow(todo: $0) }
-      }
-
-      Spacer(minLength: 0)
-    }
-  }
-
-  /// 소제목 + 접힌 개수(«+N», 0 이면 숨김).
-  private func sectionTitle(_ title: String, more: Int) -> some View {
-    HStack {
-      Text(title)
-        .font(.system(size: 11, weight: .semibold))
-        .foregroundColor(.secondary)
-      Spacer(minLength: 0)
-      if more > 0 {
-        Text("+\(more)")
-          .font(.system(size: 10))
-          .foregroundColor(.secondary)
+        Spacer(minLength: 0)
+      } else {
+        StartBlock(label: snapshot.labels.start)
       }
     }
   }
 }
 
-// MARK: - 잠금화면 (accessory, iOS 16+)
+/// 할 일 — 작게 2줄·중간 3줄. 줄이 커야 누르기 쉽다.
+private struct CheckEntryView: View {
+  let entry: SnapshotEntry
+  @Environment(\.widgetFamily) private var family
 
-/**
- * 잠금화면 위젯 — LEAD 결정(2026-10-08 «잠금화면 위젯»).
- *
- * 세 크기:
- *   - 원형(accessoryCircular): 남은 할 일 수.
- *   - 직사각형(accessoryRectangular): 날짜 · 다음 일정 · 남은 할 일 수.
- *   - 한 줄(accessoryInline, 시계 위): 다음 일정, 없으면 남은 할 일 수.
- *
- * 왜 Provider 를 따로 두나: «다음 일정»은 시간이 지나면 바뀐다. 홈 위젯처럼 30분마다만 다시
- * 그리면 끝난 일정이 최대 30분 남는다. 그래서 오늘 남은 일정의 시작 1분 뒤와 자정에 entry 를
- * 미리 깔아 둔다(데이터는 홈 위젯과 같은 스냅샷).
- *
- * 🔴 kind 문자열 "SyncLinkLockScreenWidget" 은 한 번 출시되면 바꾸면 안 된다(놓인 위젯이 깨진다).
- * ⚠️ 뷰 안에서 Date() 를 쓰지 말 것 — WidgetKit 은 entry 를 미리 렌더하므로 entry.date 기준이어야 한다.
- */
-struct LockScreenProvider: TimelineProvider {
+  var body: some View {
+    let snapshot = entry.snapshot
+    let todos = Array(snapshot.todos.prefix(family == .systemMedium ? 3 : 2))
+    let remaining = max(0, snapshot.totals.todos - todos.count)
 
-  func placeholder(in context: Context) -> SnapshotEntry {
-    SnapshotEntry(date: Date(), snapshot: WidgetSnapshot.empty)
-  }
-
-  func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
-    completion(SnapshotEntry(date: Date(), snapshot: Provider().loadSnapshot()))
-  }
-
-  func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
-    let now = Date()
-    let snapshot = Provider().loadSnapshot()
-    let entries = Self.entryDates(from: now, snapshot: snapshot)
-      .map { SnapshotEntry(date: $0, snapshot: snapshot) }
-    // 홈 위젯과 같은 30분 기준 재로드 — 그 사이 일정이 바뀌면 앱이 reloadAllTimelines 를 부른다.
-    let nextRefresh = Calendar.current.date(byAdding: .minute, value: 30, to: now) ?? now.addingTimeInterval(1800)
-    completion(Timeline(entries: entries, policy: .after(nextRefresh)))
-  }
-
-  /// entry 를 깔 시각들: 지금 + 오늘 남은 시간 지정 일정의 «시작 1분 뒤» + 다음 자정.
-  ///
-  /// - Parameters:
-  ///   - now: 기준 시각
-  ///   - snapshot: 앱이 써 둔 스냅샷
-  /// - Returns: 오름차순·중복 없는 시각 목록(첫 값은 항상 now)
-  private static func entryDates(from now: Date, snapshot: WidgetSnapshot) -> [Date] {
-    let cal = Calendar.current
-    var dates: [Date] = [now]
-
-    // 1) 오늘 일정이 시작하고 1분 뒤 — 그 순간 «다음 일정»이 다음 것으로 넘어간다.
-    let todayKey = LockScreenClock.dateKey(now)
-    for event in snapshot.events where event.dateKey == todayKey {
-      guard
-        let hm = LockScreenClock.parseHM(event.startTime),
-        let start = cal.date(bySettingHour: hm.0, minute: hm.1, second: 0, of: now),
-        let flip = cal.date(byAdding: .minute, value: 1, to: start),
-        flip > now
-      else { continue }
-      dates.append(flip)
+    VStack(alignment: .leading, spacing: 4) {
+      HStack {
+        Text(snapshot.labels.todo).font(.system(size: 14, weight: .bold)).foregroundColor(.ink)
+        Spacer(minLength: 0)
+        if remaining > 0 {
+          Text("+\(remaining)").font(.system(size: 12)).foregroundColor(.inkSub)
+        }
+      }
+      if todos.isEmpty {
+        Text(snapshot.labels.todoEmpty)
+          .font(.system(size: 14))
+          .foregroundColor(.inkSub)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else {
+        ForEach(todos) { TodoRow(todo: $0, large: true) }
+        Spacer(minLength: 0)
+      }
     }
-
-    // 2) 다음 자정 — 날짜 표시와 «오늘»의 기준이 바뀐다.
-    if let midnight = cal.nextDate(after: now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) {
-      dates.append(midnight)
-    }
-
-    return Array(Set(dates)).sorted()
   }
 }
 
-/// 잠금화면 위젯의 시각 계산 — 전부 entry.date 를 받아 계산한다(뷰 안 Date() 금지).
-private enum LockScreenClock {
-
-  /// 앱(JS)이 쓰는 dateKey 와 같은 형식. 기기 달력이 불기·일본력이어도 그레고리력으로 맞춘다.
-  private static func formatter(_ format: String) -> DateFormatter {
-    let f = DateFormatter()
-    f.calendar = Calendar(identifier: .gregorian)
-    f.locale = Locale(identifier: "en_US_POSIX")
-    f.dateFormat = format
-    return f
-  }
-
-  /// "yyyy-MM-dd"
-  static func dateKey(_ date: Date) -> String { formatter("yyyy-MM-dd").string(from: date) }
-
-  /// "HH:mm"(24시간) — 스냅샷의 startTime 과 같은 형식이라 문자열 비교로 순서를 가린다.
-  static func hm(_ date: Date) -> String { formatter("HH:mm").string(from: date) }
-
-  /// "M/d (E)" 한국어 — 예: 10/8 (수)
-  static func dayLabel(_ date: Date) -> String {
-    let f = DateFormatter()
-    f.locale = Locale(identifier: "ko_KR")
-    f.dateFormat = "M/d (E)"
-    return f.string(from: date)
-  }
-
-  /// "HH:mm" → (시, 분). 종일 일정("")이나 형식이 다르면 nil.
-  static func parseHM(_ text: String) -> (Int, Int)? {
-    let parts = text.split(separator: ":")
-    guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]) else { return nil }
-    return (h, m)
-  }
-}
-
-/// 잠금화면 세 크기가 함께 쓰는 값 — 다음 일정과 남은 할 일 수.
-private struct LockScreenSummary {
-  /// 아직 시작하지 않은(또는 이번 분에 시작하는) 오늘의 시간 지정 일정 중 가장 이른 것.
-  /// 없으면 오늘의 종일 일정. 둘 다 없으면 nil.
-  let nextEvent: WidgetEvent?
-  /// 체크로 끝낸 것(위젯에서 눌러 아직 동기화 전인 것 포함)을 뺀 할 일 수.
-  let remainingTodos: Int
-
-  init(snapshot: WidgetSnapshot, at date: Date) {
-    let todayKey = LockScreenClock.dateKey(date)
-    let nowHM = LockScreenClock.hm(date)
-    let todays = snapshot.events.filter { $0.dateKey == todayKey }
-
-    let upcomingTimed = todays
-      .filter { !$0.startTime.isEmpty && $0.startTime >= nowHM }
-      .sorted { $0.startTime < $1.startTime }
-    nextEvent = upcomingTimed.first ?? todays.first { $0.startTime.isEmpty }
-
-    // totals.todos 는 전체 개수(목록은 앞부분만 온다). 목록 안에서 체크된 것만 빼 준다.
-    let doneInList = snapshot.todos.filter { $0.isDone }.count
-    remainingTodos = max(0, snapshot.totals.todos - doneInList)
-  }
-
-  /// "14:00 팀 회의" / "종일 · 가족 여행"
-  static func eventText(_ event: WidgetEvent) -> String {
-    event.startTime.isEmpty ? "종일 · \(event.title)" : "\(event.startTime) \(event.title)"
-  }
-}
+// MARK: - 잠금 화면 — 시스템이 색을 정하므로 모양과 글만 준다
 
 private struct LockScreenEntryView: View {
   let entry: SnapshotEntry
   @Environment(\.widgetFamily) private var family
 
   var body: some View {
-    let summary = LockScreenSummary(snapshot: entry.snapshot, at: entry.date)
+    let labels = entry.snapshot.labels
+    let couple = CoupleToday(entry.snapshot.couple, at: entry.date)
+
     switch family {
     case .accessoryCircular:
-      LockCircularView(remaining: summary.remainingTodos)
-    case .accessoryInline:
-      LockInlineView(summary: summary)
-    default:
-      LockRectangularView(summary: summary, date: entry.date)
-    }
-  }
-}
-
-/// 원형 — 체크 아이콘 + 남은 할 일 수. 0 이면 체크 표시만(«다 끝냄»).
-private struct LockCircularView: View {
-  let remaining: Int
-
-  var body: some View {
-    ZStack {
-      AccessoryWidgetBackground()
-      VStack(spacing: 0) {
-        Image(systemName: remaining == 0 ? "checkmark" : "checklist")
-          .font(.system(size: remaining == 0 ? 20 : 12, weight: .semibold))
-          .widgetAccentable()
-        if remaining > 0 {
-          Text("\(remaining)")
-            .font(.system(size: 20, weight: .bold))
-            .minimumScaleFactor(0.6)
+      ZStack {
+        AccessoryWidgetBackground()
+        VStack(spacing: 1) {
+          HeartShape().frame(width: 13, height: 12).widgetAccentable()
+          if let days = couple?.days {
+            Text(String(days)).font(hand(22)).minimumScaleFactor(0.6).lineLimit(1)
+          }
         }
+        .padding(4)
       }
-    }
-    .accessibilityLabel(remaining == 0 ? "오늘 할 일 다 끝냄" : "남은 할 일 \(remaining)개")
-  }
-}
-
-/// 직사각형 — 1줄 날짜(강조색), 2줄 다음 일정, 3줄 남은 할 일.
-private struct LockRectangularView: View {
-  let summary: LockScreenSummary
-  let date: Date
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 1) {
-      Text("우리하루 · \(LockScreenClock.dayLabel(date))")
-        .font(.caption2.weight(.semibold))
-        .widgetAccentable()
-      if let event = summary.nextEvent {
-        Text(LockScreenSummary.eventText(event))
+    case .accessoryInline:
+      Label(couple?.days.map { labels.days.replacingOccurrences(of: "{n}", with: String($0)) } ?? labels.start, systemImage: "heart.fill")
+    default:
+      VStack(alignment: .leading, spacing: 1) {
+        Label(couple?.question?.title ?? "우리하루", systemImage: "envelope.fill")
+          .font(.caption2.weight(.semibold))
+          .widgetAccentable()
+        Text(couple?.question?.line ?? couple?.names ?? labels.start)
           .font(.headline)
           .lineLimit(1)
-      } else {
-        Text("남은 일정 없음")
-          .font(.headline)
-          .foregroundColor(.secondary)
+          .minimumScaleFactor(0.8)
       }
-      Text(summary.remainingTodos == 0 ? "할 일 다 끝냄" : "할 일 \(summary.remainingTodos)개 남음")
-        .font(.caption)
-        .foregroundColor(.secondary)
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-  }
-}
-
-/// 한 줄(시계 위) — 시스템이 글꼴·색을 정하므로 아이콘 + 짧은 글만 준다.
-private struct LockInlineView: View {
-  let summary: LockScreenSummary
-
-  var body: some View {
-    if let event = summary.nextEvent {
-      Label(LockScreenSummary.eventText(event), systemImage: "calendar")
-    } else if summary.remainingTodos > 0 {
-      Label("할 일 \(summary.remainingTodos)개 남음", systemImage: "checklist")
-    } else {
-      Label("오늘 일정 끝", systemImage: "checkmark")
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .widgetURL(WidgetConfig.questionURL)
     }
   }
 }
+
+// MARK: - 바탕
 
 private extension View {
-  /// iOS 17+ 는 배경을 containerBackground 로 넘겨야 잠금화면처럼 배경을 걷어내는 자리에서
-  /// 경고 문구 대신 내용이 나온다. 잠금화면은 배경이 없으므로 투명을 넘긴다(원형의 회색 원은
-  /// 뷰 안 AccessoryWidgetBackground 가 그린다 — iOS 16 과 모양을 맞추려고).
+  /// 홈 위젯 바탕 = 크림 종이 한 장. iOS 17 부터는 containerBackground 로 넘겨야
+  /// 틴티드·클리어·스탠바이에서 시스템이 바탕을 걷어낼 수 있다.
   @ViewBuilder
-  func lockScreenContainerBackground() -> some View {
+  func paperBackground() -> some View {
+    let page = padding(16)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .environment(\.colorScheme, .light)
+    if #available(iOS 17.0, *) {
+      page.containerBackground(for: .widget) { Color.paper }
+    } else {
+      page.background(Color.paper)
+    }
+  }
+
+  /// 잠금 화면은 바탕이 없다(원형의 회색 원은 AccessoryWidgetBackground 가 그린다).
+  @ViewBuilder
+  func clearBackground() -> some View {
     if #available(iOS 17.0, *) {
       containerBackground(for: .widget) { Color.clear }
     } else {
@@ -1096,46 +877,61 @@ private extension View {
   }
 }
 
-/// 잠금화면형 — 다음 일정과 남은 할 일 수.
-struct SyncLinkLockScreenWidget: Widget {
-  let kind = "SyncLinkLockScreenWidget"
+// MARK: - Widget definitions — 🔴 kind 는 절대 바꾸지 말 것(이름·설명은 바꿔도 된다)
+
+struct SyncLinkWidget: Widget {
+  let kind = "SyncLinkWidget"
 
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: kind, provider: LockScreenProvider()) { entry in
-      LockScreenEntryView(entry: entry)
-        .lockScreenContainerBackground()
+    StaticConfiguration(kind: kind, provider: Provider()) { entry in
+      CoupleEntryView(entry: entry).paperBackground()
     }
-    // 갤러리 이름은 내용으로(옆 앱들도 «투여약»·«오늘 마감»·«날짜» 식). 위치명 «잠금화면»은 갤러리에서 중복이라 바꿨다.
-    // 표시용 문자열이라 바꿔도 놓인 위젯은 안 깨진다 — 깨지는 건 위의 kind 뿐.
-    .configurationDisplayName("오늘 요약")
-    .description("다음 일정과 남은 할 일을 잠금화면에서.")
-    .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
+    .configurationDisplayName("우리 둘")
+    .description("함께한 날과 오늘의 질문. 크게 놓으면 달력과 할 일까지.")
+    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    .contentMarginsDisabled()
   }
 }
 
-/// 체크형 — todos only, sized for tapping.
+struct SyncLinkCalendarWidget: Widget {
+  let kind = "SyncLinkCalendarWidget"
+
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: kind, provider: Provider()) { entry in
+      CalendarEntryView(entry: entry).paperBackground()
+    }
+    .configurationDisplayName("달력")
+    .description("이번 달 둘의 일정을 한눈에.")
+    // 작은 크기는 한 달을 읽을 수 없어 두지 않는다. 초대형은 iPad 갤러리에만 나온다.
+    .supportedFamilies([.systemLarge, .systemExtraLarge])
+    .contentMarginsDisabled()
+  }
+}
+
 struct SyncLinkCheckWidget: Widget {
   let kind = "SyncLinkCheckWidget"
 
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: Provider()) { entry in
-      CheckWidgetEntryView(entry: entry)
-        .padding(16)
+      CheckEntryView(entry: entry).paperBackground()
     }
-    .configurationDisplayName("체크")
-    .description("할 일만 크게. 홈 화면에서 바로 체크.")
+    .configurationDisplayName("할 일")
+    .description("홈 화면에서 바로 체크해요.")
     .supportedFamilies([.systemSmall, .systemMedium])
+    .contentMarginsDisabled()
   }
 }
 
-/// Row count for 체크형 by family — padded rows are ~3× taller than 투두형's,
-/// so cramming more would defeat the purpose.
-private struct CheckWidgetEntryView: View {
-  let entry: SnapshotEntry
-  @Environment(\.widgetFamily) private var family
+struct SyncLinkLockScreenWidget: Widget {
+  let kind = "SyncLinkLockScreenWidget"
 
-  var body: some View {
-    CheckView(snapshot: entry.snapshot, limit: family == .systemMedium ? 3 : 2)
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: kind, provider: Provider()) { entry in
+      LockScreenEntryView(entry: entry).clearBackground()
+    }
+    .configurationDisplayName("우리 둘")
+    .description("함께한 날과 오늘의 질문을 잠금 화면에서.")
+    .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
   }
 }
 

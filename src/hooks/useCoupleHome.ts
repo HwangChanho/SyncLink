@@ -15,6 +15,7 @@ import { pickQuestionView, type CoupleQuestionState, type QuestionView } from '@
 import { listCoupleAnniversaries } from '@/services/coupleAnniversaryService';
 import { CoupleNudgeError, getQuestionState, nudgePartner } from '@/services/coupleQuestionService';
 import { listPhotos, type CouplePhoto } from '@/services/couplePhotoService';
+import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
 
 /** 홈 사진 카드 장수(시안 = 폴라로이드 2장) */
 const HOME_PHOTOS = 2;
@@ -50,8 +51,16 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
       // 기념일을 못 읽어도 100일·주년은 계산할 수 있다
       listCoupleAnniversaries(spaceId)
         .catch(() => [])
-        .then((list) => setMilestone(nextMilestone(startedOn, list))),
-      getQuestionState(spaceId).then(setQuestionState).catch(() => setQuestionState(null)),
+        .then((list) => {
+          setMilestone(nextMilestone(startedOn, list));
+          useWidgetCoupleStore.getState().setAnniversaries(spaceId, list);
+        }),
+      getQuestionState(spaceId)
+        .then((state) => {
+          setQuestionState(state);
+          useWidgetCoupleStore.getState().setQuestion(spaceId, state);
+        })
+        .catch(() => setQuestionState(null)),
       listPhotos(spaceId, HOME_PHOTOS).then(setPhotos).catch(() => setPhotos([])),
     ]);
   }, [spaceId, startedOn]);

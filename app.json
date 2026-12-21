@@ -135,7 +135,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#4A6CF7",
+          "color": "#EE8577",
           "sounds": []
         }
       ],
@@ -172,10 +172,11 @@
       [
         "react-native-android-widget",
         {
+          "fonts": ["./targets/widget/UriharuWidget.ttf"],
           "widgets": [
             {
               "name": "SyncLinkWidget",
-              "label": "할 일",
+              "label": "우리 둘",
               "minWidth": "180dp",
               "minHeight": "110dp",
               "targetCellWidth": 3,
@@ -183,8 +184,8 @@
               "maxResizeWidth": "640dp",
               "maxResizeHeight": "480dp",
               "resizeMode": "horizontal|vertical",
-              "description": "오늘 일정과 할 일. 체크박스를 눌러 바로 완료 처리.",
-              "previewImage": "./assets/widget-preview.png",
+              "description": "함께한 날과 오늘의 질문. 크게 놓으면 일정과 할 일까지.",
+              "previewImage": "./assets/widget-preview-days.png",
               "updatePeriodMillis": 1800000
             },
             {
@@ -197,13 +198,13 @@
               "maxResizeWidth": "640dp",
               "maxResizeHeight": "640dp",
               "resizeMode": "horizontal|vertical",
-              "description": "이번 달 일정을 달력으로 한눈에.",
-              "previewImage": "./assets/widget-preview.png",
+              "description": "이번 달 둘의 일정을 한눈에.",
+              "previewImage": "./assets/widget-preview-calendar.png",
               "updatePeriodMillis": 1800000
             },
             {
               "name": "SyncLinkCheckWidget",
-              "label": "체크",
+              "label": "할 일",
               "minWidth": "140dp",
               "minHeight": "110dp",
               "targetCellWidth": 2,
@@ -211,8 +212,8 @@
               "maxResizeWidth": "640dp",
               "maxResizeHeight": "480dp",
               "resizeMode": "horizontal|vertical",
-              "description": "할 일만 크게. 홈화면에서 바로 체크.",
-              "previewImage": "./assets/widget-preview.png",
+              "description": "홈 화면에서 바로 체크해요.",
+              "previewImage": "./assets/widget-preview-check.png",
               "updatePeriodMillis": 1800000
             }
           ]

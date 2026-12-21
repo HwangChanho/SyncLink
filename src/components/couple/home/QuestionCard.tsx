@@ -13,6 +13,7 @@ import { CrayonBox } from '@/components/couple/CrayonBox';
 import { Envelope } from '@/components/couple/CoupleArt';
 import { CRAYON } from '@/constants/coupleTheme';
 import type { CoupleQuestionState, QuestionView } from '@/lib/coupleQuestionDay';
+import { questionCardText } from '@/lib/coupleQuestionText';
 
 export interface QuestionCardProps {
   view: QuestionView;
@@ -32,11 +33,8 @@ export function QuestionCard({ view, state, partnerName, hasPartner, nudging, nu
   const { t } = useTranslation();
 
   // 상태 한 줄 — 상태를 아직 못 읽었으면(읽는 중·실패) 비운다(«준비 중»이 잠깐 보이던 문제 — 웹 실기)
-  const line = state == null ? ' '
-    : view.kind === 'none' ? t('couple.q_none')
-    : view.kind === 'answer' ? t('couple.h_q_my_turn')
-      : view.kind === 'waiting' ? (hasPartner ? t('couple.h_q_partner_turn', { name: partnerName }) : t('couple.h_q_alone'))
-        : t('couple.h_q_opened');
+  const text = questionCardText(view, hasPartner ? partnerName : null, t);
+  const line = state == null ? ' ' : text.line;
   const canNudge = view.kind === 'waiting' && hasPartner && state?.nudgeBlock == null;
 
   return (
@@ -49,7 +47,7 @@ export function QuestionCard({ view, state, partnerName, hasPartner, nudging, nu
         />
         <View style={styles.body}>
           <Text style={styles.title} numberOfLines={1}>
-            {view.kind === 'none' ? t('couple.q_title') : `${t('couple.q_title')} #${view.questionId}`}
+            {text.title}
           </Text>
           <Text style={styles.line} numberOfLines={2}>{nudgeNotice ?? line}</Text>
         </View>

@@ -13,6 +13,7 @@
  *   images/SplashScreen.png          1024×1280 — 종이 바탕 + 편지 마크 + 손글씨 워드마크(Gaegu Bold)
  *   assets/favicon.png               64²   투명 — 웹 파비콘(🔴 app.json 경로가 그대로라 diff 에 안 잡힌다)
  *   public/get/logo.png              512²  투명 — 랜딩 히어로
+ *   assets/notification-icon.png     96²   투명 — Android 알림 아이콘(흰 실루엣. 색은 app.json expo-notifications.color)
  *
  * 사용: node scripts/brand/build-icons.mjs  → 결과 PNG 를 눈으로 확인한 뒤 커밋.
  */
@@ -21,7 +22,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { iconSvg, ICON_COLORS } from './icon-svg.mjs';
+import { iconSvg, notificationSvg, ICON_COLORS } from './icon-svg.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(`${REPO}/`);
@@ -82,6 +83,7 @@ await renderSvg(page, iconSvg({ background: 'none', scale: 0.72 }), 1024, 'image
 await renderSvg(page, iconSvg({ background: 'none' }), 1024, 'images/UriharuLogo_mono.png', true);
 await renderSvg(page, iconSvg({ background: 'none' }), 512, 'public/get/logo.png', true);
 await renderSvg(page, iconSvg({ background: 'none' }), 64, 'assets/favicon.png', true);
+await renderSvg(page, notificationSvg(), 96, 'assets/notification-icon.png', true);
 
 // 4) 스플래시 1024×1280 — 기존 규격 유지(app.json splash.image). 배경은 단색 종이색
 //    (app.json splash.backgroundColor 와 같은 값이어야 이미지 가장자리가 안 보인다).
