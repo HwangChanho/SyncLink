@@ -14,6 +14,7 @@
  *   discards. Modal never auto-closes on field change.
  *
  * Platform note:
+ *   Android 는 DateTimeModal.android.tsx 를 쓴다(OS 창을 하나씩 연다).
  *   On web this component is not used — create.tsx uses the native
  *   `<input type="datetime-local">` control instead. The module is
  *   still safe to import on web: it simply won't render (<Modal> no-op).
@@ -31,7 +32,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { View, Pressable, StyleSheet, Platform } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
@@ -46,7 +47,7 @@ const PICKER_LOCALE: Record<string, string> = { ko: 'ko-KR', en: 'en-US', ja: 'j
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
-interface DateTimeModalProps {
+export interface DateTimeModalProps {
   /** When true, the modal is visible. */
   visible: boolean;
   /** Date the modal opens with. Updated to this value every time `visible` toggles true. */
@@ -145,11 +146,11 @@ export function DateTimeModal({
     <CrayonSheet visible={visible} onClose={onCancel} testID="date-modal">
       <Text style={styles.preview}>{preview}</Text>
 
-      {/* 날짜 — iOS 는 한 달 달력, Android 는 OS 기본 */}
+      {/* 날짜 — 한 달 달력 */}
       <DateTimePicker
         value={draft}
         mode="date"
-        display={Platform.OS === 'ios' ? 'inline' : 'default'}
+        display="inline"
         onChange={handleDateChange}
         themeVariant="light"
         accentColor={CRAYON.coral}
@@ -159,14 +160,14 @@ export function DateTimeModal({
         style={styles.date}
       />
 
-      {/* 시각 — iOS 는 작은 버튼을 누르면 휠(LEAD «시간 수정 부분도 좀더 작게») */}
+      {/* 시각 — 작은 버튼을 누르면 휠(LEAD «시간 수정 부분도 좀더 작게») */}
       {!allDay && (
         <View style={styles.timeRow}>
           <Text style={styles.timeLabel}>{t('time.time')}</Text>
           <DateTimePicker
             value={draft}
             mode="time"
-            display={Platform.OS === 'ios' ? 'compact' : 'default'}
+            display="compact"
             onChange={handleTimeChange}
             themeVariant="light"
             accentColor={CRAYON.coral}
