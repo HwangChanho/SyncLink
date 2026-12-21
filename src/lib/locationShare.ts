@@ -16,11 +16,13 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 import { CRAYON } from '@/constants/coupleTheme';
 import { putLocation, setDigest, startSharing, stopSharing } from '@/services/coupleLocationService';
-import { isPaused, PAUSED_BY_HAND, SEND_GAP_MS } from './coupleLocation';
+import { isPaused, LOCATION_NOTICE, PAUSED_BY_HAND, SEND_GAP_MS } from './coupleLocation';
 import { logError } from './errorLogger';
 import i18next from './i18n';
 
 const TASK = 'couple-location';
+/** Android 알림 갈래 — 앱 이름만 있는 기본 갈래는 화면 위로 튀어나오고 울린다 */
+const QUIET_CHANNEL = 'couple-location-quiet';
 const KEY = '@uriharu/location-share/v1';
 
 /** 이 휴대폰의 공유 상태(서버와 별개). 없으면 이 휴대폰에서는 안 켰다 */
@@ -86,13 +88,22 @@ async function send(location: Location.LocationObject): Promise<void> {
   // 보내는 사이에 멈췄을 수 있다 → 다시 읽어 보낸 시각만 바꾼다
   const after = await readDeviceShare();
   if (after) await save({ ...after, pausedUntil: isPaused(after.pausedUntil, Date.now()) ? after.pausedUntil : null, sentAt: location.timestamp });
-  if (!share.digest) {
-    await Notifications.scheduleNotificationAsync({
-      identifier: TASK, // 같은 이름 → 쌓이지 않고 새것으로 바뀐다(지난 것은 «보낸 내역»에)
-      content: { title: i18next.t('couple.loc_title'), body: i18next.t('couple.loc_sent_each', { name: share.partnerName }) },
-      trigger: null,
-    });
-  }
+  if (!share.digest) await noticeSent(share.partnerName);
+}
+
+/**
+ * «위치를 보냈어요» — 보낼 때마다 알려야 하지만(위치정보법) 움직일 때마다 울리면 못 쓴다 → 알림창에만 조용히 남긴다.
+ * 앱이 앞에 있을 때의 배너는 notificationService 의 핸들러가 LOCATION_NOTICE 를 보고 막는다.
+ */
+async function noticeSent(partnerName: string): Promise<void> {
+  const title = i18next.t('couple.loc_title');
+  const android = Platform.OS === 'android';
+  if (android) await Notifications.setNotificationChannelAsync(QUIET_CHANNEL, { name: title, importance: Notifications.AndroidImportance.LOW });
+  await Notifications.scheduleNotificationAsync({
+    identifier: LOCATION_NOTICE, // 같은 이름 → 쌓이지 않고 새것으로 바뀐다(지난 것은 «보낸 내역»에)
+    content: { title, body: i18next.t('couple.loc_sent_each', { name: partnerName }), interruptionLevel: 'passive' },
+    trigger: android ? { channelId: QUIET_CHANNEL } : null,
+  });
 }
 
 /** 위치 작업을 정의한다 — 앱이 화면 없이 깨어날 때도 있어야 하므로 index.js 가 라우터보다 먼저 부른다 */

@@ -22,6 +22,7 @@ import { Platform } from 'react-native';
 import * as ExpoNotifications from 'expo-notifications';
 import type { NotificationSettings } from '@/types';
 import { supabase } from '@/lib/supabase';
+import { LOCATION_NOTICE } from '@/lib/coupleLocation';
 
 // ─── Token types ──────────────────────────────────────────────────────────────
 
@@ -53,13 +54,16 @@ if (Platform.OS !== 'web') {
     // SDK 53 (expo-notifications 0.31) split the deprecated `shouldShowAlert`
     // into `shouldShowBanner` (heads-up banner) + `shouldShowList` (notification
     // center). Keep `shouldShowAlert` for backward compat with older runtimes.
-    handleNotification: async () => ({
-      shouldShowAlert:  true,
-      shouldShowBanner: true,
-      shouldShowList:   true,
-      shouldPlaySound:  true,
-      shouldSetBadge:   false,
-    }),
+    handleNotification: async ({ request }) => {
+      const loud = request.identifier !== LOCATION_NOTICE;
+      return {
+        shouldShowAlert:  loud,
+        shouldShowBanner: loud,
+        shouldShowList:   true,
+        shouldPlaySound:  loud,
+        shouldSetBadge:   false,
+      };
+    },
   });
 }
 

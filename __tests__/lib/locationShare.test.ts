@@ -4,12 +4,12 @@ import { Platform } from 'react-native';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
-import { PAUSED_BY_HAND } from '@/lib/coupleLocation';
+import { LOCATION_NOTICE, PAUSED_BY_HAND } from '@/lib/coupleLocation';
 import { defineLocationTask, leaveLocation, pauseLocation, readDeviceShare, resumeLocation, turnOnLocation } from '@/lib/locationShare';
 import * as service from '@/services/coupleLocationService';
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
-jest.mock('expo-notifications', () => ({ scheduleNotificationAsync: jest.fn() }));
+jest.mock('expo-notifications', () => ({ scheduleNotificationAsync: jest.fn(), setNotificationChannelAsync: jest.fn(), AndroidImportance: { LOW: 4 } }));
 jest.mock('expo-location', () => ({
   Accuracy: { Balanced: 3, High: 4 },
   getProviderStatusAsync: jest.fn(async () => ({ networkAvailable: false })),
@@ -52,10 +52,13 @@ it('켠 뒤 움직이면 보내고, 30초 안에 또 온 것은 버린다', asyn
   expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
 });
 
-it('모아서 알림에 동의하지 않았으면 보낼 때마다 알린다', async () => {
+it('모아서 알림에 동의하지 않았으면 보낼 때마다 알린다 — 30초마다일 수 있으니 울리지 않게', async () => {
   await turnOnLocation('s', '도윤', false);
   await move(0);
   expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({
+    identifier: LOCATION_NOTICE, content: expect.objectContaining({ interruptionLevel: 'passive' }),
+  }));
 });
 
 it('Android 에서 «위치 정확도»를 꺼 둔 사람은 GPS 로 잰다(아니면 위치가 영영 안 온다)', async () => {

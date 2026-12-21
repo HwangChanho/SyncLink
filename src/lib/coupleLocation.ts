@@ -14,6 +14,8 @@ export const NEAR_M = 150;
 export const SEND_GAP_MS = 30_000;
 /** pausedUntil 이 이 값이면 «내가 다시 켤 때까지» */
 export const PAUSED_BY_HAND = 0;
+/** «위치를 보냈어요» 알림의 이름 — 움직이는 동안 자주 나오므로 배너·소리 없이 알림창에만 남긴다 */
+export const LOCATION_NOTICE = 'couple-location';
 
 const RAD = Math.PI / 180;
 
