@@ -19,8 +19,8 @@ import type { NLParseResult } from '@/types';
 export interface NLCreateOptions {
   /** ConfirmModal 의 ColorPicker 에서 고른 색. null 이면 카테고리/기본색. */
   color?: string | null;
-  /** 즉시 공유할 스페이스. 비면 비공개. */
-  spaceIds?: string[];
+  /** 내 커플 공간 — 있으면 바로 상대에게도 보인다(2.0: 말로 넣은 일정은 늘 둘의 캘린더로). null 이면 나만. */
+  coupleSpaceId: string | null;
   /** 반복 일정 종료일. null 이면 무기한. */
   repeatUntil?: Date | null;
   /** 제목이 비었을 때 쓸 대체 문자열(보통 사용자가 입력한 원문). */
@@ -36,7 +36,7 @@ export type NLCreateInput = ReturnType<typeof buildCreateInput>;
  * 파싱 결과 하나를 createEvent 입력으로 변환한다.
  *
  * @param result 파싱 결과 1건
- * @param opts   색·공유·반복종료일 등 사용자가 고른 부가 정보
+ * @param opts   색·반복 종료일처럼 사용자가 고른 것 + 공유할 커플 공간
  */
 export function buildCreateInput(result: NLParseResult, opts: NLCreateOptions) {
   const p = result.parsed;
@@ -79,7 +79,7 @@ export function buildCreateInput(result: NLParseResult, opts: NLCreateOptions) {
       ? { repeatUntil: opts.repeatUntil }
       : {}),
     ...(opts.color ? { color: opts.color } : {}),
-    ...((opts.spaceIds?.length ?? 0) > 0 ? { shareToSpaceIds: opts.spaceIds } : {}),
+    ...(opts.coupleSpaceId ? { shareToSpaceIds: [opts.coupleSpaceId] } : {}),
     // 상대일 일정("택배 3일 뒤 도착예상") — 오늘을 기준일로 저장해야 D-day 배지가 뜬다.
     ...(p.offsetDays?.value != null
       ? {

@@ -21,6 +21,7 @@
 // eslint-disable-next-line @typescript-eslint/no-explicit-any — Deno module resolution
 import Anthropic from 'npm:@anthropic-ai/sdk';
 import { createClient } from 'npm:@supabase/supabase-js';
+import { withCors } from '../_shared/cors.ts';
 
 // ─── Types (inlined to avoid shared package dependency in Deno) ───────────────
 
@@ -412,7 +413,7 @@ async function verifyJwt(req: Request): Promise<string> {
 
 // ─── Main handler ─────────────────────────────────────────────────────────────
 
-Deno.serve(async (req: Request): Promise<Response> => {
+Deno.serve(withCors(async (req: Request): Promise<Response> => {
   // Only accept POST
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
@@ -792,4 +793,4 @@ Deno.serve(async (req: Request): Promise<Response> => {
       headers: { 'Content-Type': 'application/json' },
     });
   }
-});
+}));

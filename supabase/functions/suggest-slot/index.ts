@@ -10,6 +10,7 @@
 
 import Anthropic from 'npm:@anthropic-ai/sdk';
 import { createClient } from 'npm:@supabase/supabase-js';
+import { withCors } from '../_shared/cors.ts';
 
 interface SuggestRequest {
   /** 충돌한 일정 정보 (제목 + 원래 시간). */
@@ -41,7 +42,7 @@ const buildPrompt = (req: SuggestRequest): string => {
   return `Propose 3 alternative time slots for "${req.proposed.title}" avoiding busy slots. Return JSON only.`;
 };
 
-Deno.serve(async (req: Request) => {
+Deno.serve(withCors(async (req: Request) => {
   if (req.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
 
   let body: SuggestRequest;
@@ -134,4 +135,4 @@ Deno.serve(async (req: Request) => {
     JSON.stringify({ alternatives: parsed.alternatives ?? [], tokensUsed } satisfies SuggestResponse),
     { status: 200, headers: { 'Content-Type': 'application/json' } },
   );
-});
+}));

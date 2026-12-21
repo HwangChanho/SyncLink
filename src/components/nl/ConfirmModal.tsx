@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import { Modal, View, Pressable, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { EventPreviewCard } from './EventPreviewCard';
-import type { NLParseResult, SpaceSummary } from '@/types';
+import type { NLParseResult } from '@/types';
 import { useColors } from '@/hooks/useColors';
 import { spacing, radius } from '@/constants/spacing';
 import { textStyles } from '@/constants/typography';
@@ -26,12 +26,10 @@ interface Props {
   /** The parse result to display in the preview card. */
   result: NLParseResult;
   /**
-   * v1.2.9 — "확인" 콜백. color + spaceIds + repeatUntil 모두 전달.
-   * color: null = auto/default. spaceIds: [] = 비공개. repeatUntil: null = 무기한.
+   * "확인" 콜백. color: null = 기본색. repeatUntil: null = 무기한.
+   * 공유는 묻지 않는다 — 2.0 은 늘 둘의 캘린더(부르는 쪽 NLInputBar 가 커플 공간을 붙인다).
    */
-  onConfirm: (color: string | null, spaceIds: string[], repeatUntil: Date | null) => void;
-  /** 사용자 스페이스 목록 (caller 에서 load). 비어 있으면 picker 숨김. */
-  spaces?: SpaceSummary[];
+  onConfirm: (color: string | null, repeatUntil: Date | null) => void;
   /** Called when the user taps "직접 입력" (navigate to create form). */
   onEdit: () => void;
   /** Called when the user dismisses the modal without acting. */
@@ -40,21 +38,19 @@ interface Props {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function ConfirmModal({ visible, result, onConfirm, onEdit, onDismiss, spaces }: Props) {
+export function ConfirmModal({ visible, result, onConfirm, onEdit, onDismiss }: Props) {
   // Resolve active theme colors for dark mode support (TASK-700)
   const { t } = useTranslation();
   const colors = useColors();
   const styles = makeStyles(colors);
 
-  // v1.2.9 — 선택된 색상 + 스페이스 + 반복 데드라인 (모달이 다시 열릴 때마다 reset).
+  // v1.2.9 — 선택된 색상 + 반복 데드라인 (모달이 다시 열릴 때마다 reset).
   // 반복 데드라인 기본 = 시작일 + 1년 (LEAD: "연속적인 일정 데드라인 무조건 묻기").
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
-  const [selectedSpaceIds, setSelectedSpaceIds] = useState<string[]>([]);
   const [selectedRepeatUntil, setSelectedRepeatUntil] = useState<Date | null>(null);
   useEffect(() => {
     if (visible) {
       setSelectedColor(null);
-      setSelectedSpaceIds([]);
       // 반복 일정이면 기본 1년 후로 사전 설정 (사용자가 chip 으로 변경 가능).
       const rt = result.parsed.repeatType?.value;
       if (rt && rt !== 'none') {
@@ -86,9 +82,6 @@ export function ConfirmModal({ visible, result, onConfirm, onEdit, onDismiss, sp
             result={result}
             selectedColor={selectedColor}
             onColorChange={setSelectedColor}
-            {...(spaces !== undefined ? { spaces } : {})}
-            selectedSpaceIds={selectedSpaceIds}
-            onSpacesChange={setSelectedSpaceIds}
             repeatUntil={selectedRepeatUntil}
             onRepeatUntilChange={setSelectedRepeatUntil}
           />
@@ -114,7 +107,7 @@ export function ConfirmModal({ visible, result, onConfirm, onEdit, onDismiss, sp
             </Pressable>
             <Pressable
               style={[styles.button, styles.confirmButton]}
-              onPress={() => onConfirm(selectedColor, selectedSpaceIds, selectedRepeatUntil)}
+              onPress={() => onConfirm(selectedColor, selectedRepeatUntil)}
               accessibilityRole="button"
               accessibilityLabel={t('common.a11y_confirm')}
             >

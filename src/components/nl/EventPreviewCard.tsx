@@ -11,7 +11,7 @@
 import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import type { NLParseResult, Confidence, SpaceSummary } from '@/types';
+import type { NLParseResult, Confidence } from '@/types';
 import { useColors } from '@/hooks/useColors';
 import { spacing, radius } from '@/constants/spacing';
 import { textStyles } from '@/constants/typography';
@@ -29,12 +29,6 @@ interface Props {
   selectedColor?: string | null;
   /** Color 변경 콜백. 미제공이면 picker 자체 비노출. */
   onColorChange?: (color: string | null) => void;
-  /** v1.2.9 — 사용자의 스페이스 목록 (NLInputBar 가 마운트 시 load). 0개 면 picker 숨김. */
-  spaces?: SpaceSummary[];
-  /** 현재 선택된 스페이스 id 배열. */
-  selectedSpaceIds?: string[];
-  /** 스페이스 선택 변경 콜백. */
-  onSpacesChange?: (ids: string[]) => void;
   /** v1.2.9 — 반복 일정 종료일 (null = 무기한). repeat_type !== 'none' 일 때만 의미. */
   repeatUntil?: Date | null;
   /** 반복 종료일 변경 콜백 (값 또는 null=무기한). 미제공이면 picker 비노출. */
@@ -139,9 +133,6 @@ export function EventPreviewCard({
   result,
   selectedColor,
   onColorChange,
-  spaces,
-  selectedSpaceIds,
-  onSpacesChange,
   repeatUntil,
   onRepeatUntilChange,
 }: Props) {
@@ -285,39 +276,6 @@ export function EventPreviewCard({
                   accessibilityState={{ selected: isSel }}
                 >
                   <Text style={[styles.spaceChipText, isSel && { color: colors.textInverse }]}>{opt.label}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
-
-      {/* v1.2.9 — 스페이스 공유 선택. spaces 가 비어있으면 섹션 자체 숨김.
-          기본은 비공개 (selectedSpaceIds = []). 사용자가 칩을 토글해 멀티 선택. */}
-      {onSpacesChange && spaces && spaces.length > 0 && (
-        <View style={styles.colorSection}>
-          <Text style={styles.colorLabel}>공유 스페이스 ({selectedSpaceIds?.length === 0 ? '비공개' : `${selectedSpaceIds?.length ?? 0}개`})</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            {spaces.map((sp) => {
-              const isSel = (selectedSpaceIds ?? []).includes(sp.id);
-              return (
-                <Pressable
-                  key={sp.id}
-                  onPress={() => {
-                    const ids = selectedSpaceIds ?? [];
-                    const next = isSel ? ids.filter((x) => x !== sp.id) : [...ids, sp.id];
-                    onSpacesChange(next);
-                  }}
-                  style={[
-                    styles.spaceChip,
-                    isSel && { backgroundColor: colors.primary, borderColor: colors.primary },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isSel }}
-                >
-                  <Text style={[styles.spaceChipText, isSel && { color: colors.textInverse }]} numberOfLines={1}>
-                    {sp.name}
-                  </Text>
                 </Pressable>
               );
             })}

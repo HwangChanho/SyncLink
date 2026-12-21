@@ -45,15 +45,15 @@ import { FreeBannerAd } from '@/components/ads/FreeBannerAd';
 import { MAX_NL_IMAGES } from '@/services/aiService';
 import { useVoicePostProcess } from '@/hooks/useVoicePostProcess';
 import { createEvent } from '@/services/eventService';
-import { getMySpaces } from '@/services/spaceService';
 import { useAuthStore } from '@/stores/authStore';
 import { useLoginPromptStore } from '@/stores/loginPromptStore';
 import { useNLFocusStore } from '@/stores/nlFocusStore';
 import { logError } from '@/lib/errorLogger';
 import { resolveImageMediaType } from '@/lib/imageMediaType';
 import { useEventStore } from '@/stores/eventStore';
+import { useCoupleStore } from '@/stores/coupleStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
-import type { NLParseResult, EventSummary, SpaceSummary } from '@/types';
+import type { NLParseResult, EventSummary } from '@/types';
 import { useColors } from '@/hooks/useColors';
 import type { ThemePalette } from '@/lib/themePalette';
 import { spacing, radius } from '@/constants/spacing';
@@ -202,9 +202,9 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
    * 지금은 순차 확인이 사실상 못 쓰는 흐름이다.
    */
   const [multiResults, setMultiResults] = useState<NLParseResult[]>([]);
-  // v1.2.9 — 사용자 스페이스 목록 (마운트 시 1회 load). EventPreviewCard 에서
-  // 칩으로 노출. 비어있으면 picker 자체 숨김.
-  const [mySpaces, setMySpaces] = useState<SpaceSummary[]>([]);
+  // 2.0 — 말로 넣은 일정은 늘 둘의 캘린더에 올라간다(만들기 화면의 기본값과 같다). 전에는 확인 창에서
+  //        공간을 직접 고르지 않으면 상대에게 안 보였다.
+  const coupleSpaceId = useCoupleStore((s) => s.couple?.spaceId ?? null);
   const [errorMsg, setErrorMsg] = useState('');
   const [isListening, setIsListening] = useState(false);
   // v1.1 Phase 1 — STT 결과를 AI 로 후보정한 뒤 모호한 해석이 둘 이상이면
@@ -297,24 +297,6 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
   useEffect(() => {
     if (nlFocusRequestId > 0) inputRef.current?.focus();
   }, [nlFocusRequestId]);
-
-  // v1.2.9 — 사용자 스페이스 목록 로드. authStore.user 가 준비되면 fetch
-  // (마운트 시 auth restore 가 아직 안 끝났을 수 있어 user 를 dep 으로 사용).
-  // 실패 시 빈 배열 유지 (스페이스 picker 가 단순히 안 보일 뿐 다른 기능 영향 없음).
-  const authUserId = useAuthStore((s) => s.user?.id);
-  useEffect(() => {
-    if (!authUserId) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const list = await getMySpaces();
-        if (!cancelled) setMySpaces(list);
-      } catch (err) {
-        console.warn('[NLInputBar] getMySpaces failed:', err);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [authUserId]);
 
   // ── Voice recognition setup ─────────────────────────────────────────────────
 
@@ -628,6 +610,7 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
       const created = await createEvent(buildCreateInput(r, {
         fallbackTitle: text.trim(),
         untitledLabel: t('event.untitled'),
+        coupleSpaceId,
       }));
       if (!created) return false;
       // 낙관적 반영 — 시트가 닫히기 전에 캘린더/홈이 이미 채워져 있게.
@@ -645,7 +628,7 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
       void logError({ context: 'nl.confirm-multi', error: err });
       return false;
     }
-  }, [text, t, upsertEvent, colors.primary]);
+  }, [text, t, upsertEvent, colors.primary, coupleSpaceId]);
 
   /** 일괄 등록이 끝난 뒤 정리 + 결과 요약. */
   const handleMultiFinished = useCallback(({ ok, failed }: { ok: number; failed: number }) => {
@@ -665,7 +648,6 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
 
   const handleConfirm = useCallback(async (
     chosenColor: string | null = null,
-    spaceIds: string[] = [],
     repeatUntil: Date | null = null,
   ) => {
     if (!parseResult) return;
@@ -674,74 +656,18 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     if (inputState === 'loading') return;
     setInputState('loading');
 
-    const p = parseResult.parsed;
-    const startAt = p.startAt?.value ?? new Date();
-    const endAt   = p.endAt?.value ?? (() => {
-      const d = new Date(startAt); d.setHours(d.getHours() + 1); return d;
-    })();
+    const createInput = buildCreateInput(parseResult, {
+      color: chosenColor,
+      repeatUntil,
+      fallbackTitle: text.trim(),
+      untitledLabel: t('event.untitled'),
+      coupleSpaceId,
+    });
 
-    // Build-51 — soft conflict check. We log/notify but don't block
-    // creation: per LEAD's call, overlapping events can stack visually
-    // (the calendar's overlap layout already supports this). Hard-block
-    // would frustrate users registering multi-track schedules.
-    const conflict = !p.allDay?.value ? hasConflict(startAt, endAt) : null;
+    // Build-51 — 겹치면 막지 않고 알리기만 한다(LEAD 결정: 겹친 일정도 나란히 볼 수 있다).
+    const conflict = !createInput.allDay ? hasConflict(createInput.startAt, createInput.endAt) : null;
 
     try {
-      // v1.2.9 — title raw 가드. p.title 이 없을 때 text 전체를 쓰면
-      // "나는 직장인이고 회사다녀 9~ 까지야" 같은 긴 raw 가 title 로 저장된다.
-      // 25자 초과 시 잘라낸다 (회귀 방지). parse-event 가 동일 가드 적용이라
-      // AI 경로에선 이미 잘림 — 이건 로컬 high-confidence + title 누락 케이스용.
-      const titleCandidate = (p.title?.value ?? text.trim()).trim();
-      const safeTitle = titleCandidate.length === 0
-        ? t('event.untitled')
-        : titleCandidate.length > 25
-          ? titleCandidate.slice(0, 25) + '…'
-          : titleCandidate;
-
-      // v1.2.9 — custom_weekly + weeklyDays 빈 배열 회귀 가드 (서버에서 1차 처리,
-      // 클라에서 belt-and-suspenders 2차 처리). 빈 배열이면 weekly 로 강등.
-      const resolvedRepeatType = (() => {
-        const rt = p.repeatType?.value;
-        if (rt === 'custom_weekly') {
-          const days = p.weeklyDays?.value ?? [];
-          if (days.length === 0) return 'weekly';
-        }
-        return rt;
-      })();
-
-      const createInput = {
-        title:      safeTitle,
-        startAt,
-        endAt,
-        ...(p.allDay?.value ? { allDay: true } as const : {}),
-        ...(p.location?.value ? { location: p.location.value } : {}),
-        ...(resolvedRepeatType && resolvedRepeatType !== 'none'
-          ? { repeatType: resolvedRepeatType }
-          : {}),
-        // custom_weekly 인 경우 weeklyDays 도 함께 전달 (createEvent 가 사용).
-        ...(resolvedRepeatType === 'custom_weekly' && p.weeklyDays?.value?.length
-          ? { repeatWeekdays: p.weeklyDays.value }
-          : {}),
-        // v1.2.9 — 반복 일정 데드라인. null = 무기한 (필드 미전달).
-        ...(resolvedRepeatType && resolvedRepeatType !== 'none' && repeatUntil
-          ? { repeatUntil }
-          : {}),
-        // v1.2.9 — ConfirmModal 의 ColorPicker 에서 고른 색을 전달.
-        // null 이면 createEvent 가 category/default 색 적용.
-        ...(chosenColor ? { color: chosenColor } : {}),
-        // v1.2.9 — 선택된 스페이스로 즉시 공유. 빈 배열이면 비공개 유지.
-        ...(spaceIds.length > 0 ? { shareToSpaceIds: spaceIds } : {}),
-        // v1.3 — 상대일 일정 (NL "택배 3일 뒤 도착예상"). offsetDays 있으면 오늘을
-        // 기준일로 base/offset 저장 → all-day + D-day 배지. startAt 은 이미 오늘+N.
-        ...(p.offsetDays?.value != null
-          ? {
-              allDay: true as const,
-              baseDate: (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })(),
-              offsetDays: p.offsetDays.value,
-              ...(p.offsetLabel?.value ? { offsetLabel: p.offsetLabel.value } : {}),
-            }
-          : {}),
-      };
       const created = await createEvent(createInput);
 
       if (created) {
@@ -790,7 +716,7 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
       setInputState('error');
       setTimeout(() => setInputState('idle'), 4000);
     }
-  }, [parseResult, pendingResults, text, upsertEvent, onEventCreated, colors.primary, t, hasConflict, inputState]);
+  }, [parseResult, pendingResults, text, upsertEvent, onEventCreated, colors.primary, t, hasConflict, inputState, coupleSpaceId]);
 
   // ── Edit: navigate to /event/create with pre-fill ──────────────────────────
 
@@ -1019,7 +945,6 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
           onConfirm={handleConfirm}
           onEdit={handleEdit}
           onDismiss={handleDismiss}
-          spaces={mySpaces}
         />
       )}
 
