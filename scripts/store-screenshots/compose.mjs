@@ -29,8 +29,8 @@ const C = { paper: '#FBF4E8', card: '#FFFDF8', ink: '#3E3631', inkSub: '#6F655D'
 const PROFILES = {
   iphone65: { w: 1284, h: 2778, shots: 'phone', title: 138, titleTop: 170, device: 1010, top: 660 },
   playphone: { w: 1080, h: 1920, shots: 'phone', title: 104, titleTop: 110, device: 760, top: 470 },
-  ipad129: { w: 2048, h: 2732, shots: 'tablet', title: 160, titleTop: 170, device: 1560, top: 720 },
-  playtablet: { w: 1600, h: 2560, shots: 'tablet', title: 136, titleTop: 160, device: 1210, top: 640 },
+  ipad129: { w: 2048, h: 2732, shots: 'tablet', title: 160, titleTop: 170, device: 1468, top: 700 },
+  playtablet: { w: 1600, h: 2560, shots: 'tablet', title: 136, titleTop: 160, device: 1400, top: 620 },
 };
 
 /** 그림 순서 — 우리만의 것(그림 → 상대 화면)을 홈 바로 뒤에. tint = 종이 색 */
@@ -73,14 +73,16 @@ const DOODLE = {
 };
 const doodle = (kind, size, style) => `<svg viewBox="0 0 100 100" width="${size}" height="${size}" fill="none" style="position:absolute;filter:url(#w);${style}">${DOODLE[kind]}</svg>`;
 
-/** 휴대폰 위쪽 시각·배터리 — 웹에서 찍은 화면에는 없어서 그려 넣는다 */
-const statusBar = (u) => `<div style="height:${46 * u}px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 ${30 * u}px ${6 * u}px;font:700 ${16 * u}px Body;color:${C.ink}">
+/** 기기 위쪽 시각·배터리 — 웹에서 찍은 화면에는 없어서 그려 넣는다. height = 줄 높이(pt) */
+const statusBar = (u, height) => `<div style="height:${height * u}px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 ${30 * u}px ${6 * u}px;font:700 ${16 * u}px Body;color:${C.ink}">
   <span>9:41</span><svg width="${27 * u}" height="${13 * u}" viewBox="0 0 27 13"><rect x=".9" y=".9" width="22" height="11.2" rx="3.4" fill="none" stroke="${C.ink}" stroke-width="1.6"/><rect x="3.2" y="3.2" width="17.4" height="6.6" rx="1.6" fill="${C.ink}"/><path d="M25 4.4 V8.6" stroke="${C.ink}" stroke-width="1.8" stroke-linecap="round"/></svg></div>`;
 
 function frameHtml(p, frame, lang, font, shot) {
-  const u = p.device / 428; // 화면 폭 428 기준 배율
+  // 태블릿은 화면이 720pt 폭이고 모서리가 덜 둥글다 — device·top 은 아래 탭까지 딱 보이게 맞춘 값
+  const tablet = p.shots === 'tablet';
+  const u = p.device / (tablet ? 720 : 428);
   const border = Math.round(p.device * 0.011);
-  const radius = Math.round(p.device * 0.115);
+  const radius = Math.round(p.device * (tablet ? 0.045 : 0.115));
   // 글자가 넓은 언어(영·일)는 조금 줄인다
   const size = Math.round(p.title * ({ ko: 1, en: 0.88, ja: 0.8, zh: 0.92 }[lang]));
   // 위치 화면은 지도가 맨 위까지 차므로 시각 줄도 지도 색 위에
@@ -96,7 +98,7 @@ function frameHtml(p, frame, lang, font, shot) {
   ${doodle(frame.doodles[0], p.w * 0.12, `left:${p.w * 0.045}px;top:${p.titleTop * 0.72}px;transform:rotate(-14deg)`)}
   ${doodle(frame.doodles[1], p.w * 0.1, `right:${p.w * 0.05}px;top:${p.titleTop + size * 1.75}px;transform:rotate(12deg)`)}
   <h1>${frame.title[lang]}</h1>
-  <div class="phone"><div class="screen">${p.shots === 'phone' ? statusBar(u) : ''}<img src="${dataUri(shot)}"></div><div class="edge"></div></div>`;
+  <div class="phone"><div class="screen">${statusBar(u, tablet ? 36 : 46)}<img src="${dataUri(shot)}"></div><div class="edge"></div></div>`;
 }
 
 /** 가로 배너(Play 1024×500 · 링크 카드 1200×630) — 이름과 홈·그림 두 장 */

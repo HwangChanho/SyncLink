@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /**
- * capture — 스토어 그림에 넣을 앱 화면을 로컬 개발 웹에서 네 언어로 찍는다(2.0 · 휴대폰).
+ * capture — 스토어 그림에 넣을 앱 화면을 로컬 개발 웹에서 네 언어로 찍는다(2.0).
  *
- *   node scripts/store-screenshots/capture.mjs [언어…]        예) … ko en   (안 적으면 ko en ja zh)
- *   결과: scripts/store-screenshots/shots/phone/<언어>/<화면>.png  (428×926 @3 = 1284×2778)
+ *   node scripts/store-screenshots/capture.mjs [phone|tablet] [언어…]     예) … tablet ko en   (안 적으면 phone · 네 언어)
+ *   결과: scripts/store-screenshots/shots/<phone|tablet>/<언어>/<화면>.png
  *
  * 미리: 개발 웹이 떠 있어야 한다(EXPO_PUBLIC_APP_ENV=development npx expo start --web --port 8082).
  * 주소는 CAPTURE_BASE 로 바꿀 수 있다.
  *
  * - 홈·질문·캘린더·사진 = 로그인 안 한 «예시» 화면(이름·그림이 이미 채워져 있다). «예시» 표시와 로그인 버튼만 가린다.
  * - 위치·그리기 = 시험 계정으로 연 진짜 화면. 서버가 준 이름·위치만 견본으로 바꿔 끼우고, 서버에 쓰는 요청은 막는다.
- * - 태블릿은 여기서 찍지 않는다: 넓은 웹은 옆 메뉴가 나와 실제 iPad 앱과 다르다 → 시뮬레이터 캡처를 shots/tablet/<언어>/ 에 넣는다.
+ * - 태블릿 = 720×960(3:4 · 아래 탭 배치). 웹은 본문이 720 까지만 넓어져 그보다 크면 양옆에 웹 전용 여백이 생긴다.
+ *   폭 1024 부터는 앱도 웹도 옆 메뉴로 바뀐다(12-21 iPad 시뮬 13형에서 확인).
  */
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -21,7 +22,11 @@ import { e2ePassword } from '../lib/e2e-credentials.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const { chromium } = createRequire(`${path.resolve(HERE, '../..')}/`)('playwright');
 const BASE = process.env.CAPTURE_BASE ?? 'http://localhost:8082';
-const LANGS = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ['ko', 'en', 'ja', 'zh'];
+const ARGS = process.argv.slice(2);
+/** 찍을 기기 크기(pt)와 배율 — 휴대폰 1284×2778 · 태블릿 2048×2732 */
+const DEVICES = { phone: { width: 428, height: 926, scale: 3 }, tablet: { width: 720, height: 960, scale: 2048 / 720 } };
+const DEVICE = ARGS[0] in DEVICES ? ARGS.shift() : 'phone';
+const LANGS = ARGS.length > 0 ? ARGS : ['ko', 'en', 'ja', 'zh'];
 
 /** 예시 커플 이름(src/locales 의 demo_me · demo_partner 와 같다)과 휴대폰 언어 */
 const PEOPLE = {
@@ -76,9 +81,11 @@ async function hideDemoParts(page) {
 }
 
 async function shoot(page, lang, name) {
+  // 개발 서버가 띄우는 표시(⚡ 등)는 앱 바깥(#root 밖)에 붙는다
+  await page.addStyleTag({ content: 'body > div:not(#root) { display: none !important }' });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(1200); // 들어오는 움직임·그림이 자리 잡을 시간
-  const dir = path.join(HERE, 'shots/phone', lang);
+  const dir = path.join(HERE, 'shots', DEVICE, lang);
   mkdirSync(dir, { recursive: true });
   await page.screenshot({ path: path.join(dir, `${name}.png`) });
   console.log(`✓ ${lang}/${name}`);
@@ -86,8 +93,9 @@ async function shoot(page, lang, name) {
 
 /** 언어를 정해 둔 새 창 */
 async function open(browser, lang) {
+  const { scale, ...viewport } = DEVICES[DEVICE];
   const context = await browser.newContext({
-    viewport: { width: 428, height: 926 }, deviceScaleFactor: 3, locale: PEOPLE[lang].locale, timezoneId: 'Asia/Seoul', hasTouch: false,
+    viewport, deviceScaleFactor: scale, locale: PEOPLE[lang].locale, timezoneId: 'Asia/Seoul', hasTouch: false,
   });
   await context.addInitScript((l) => localStorage.setItem('@synclink/language', l), lang);
   return context;
