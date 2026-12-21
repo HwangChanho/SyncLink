@@ -1,4 +1,4 @@
-/** iOS 권한 문구 — 언어 파일이 하나라도 빠지면 그 언어 사용자에게 영어가 나온다(한국어 포함) */
+/** 앱 밖에서 보이는 글(iOS 권한 창·위젯 고르기 화면) — 언어 파일이 하나라도 빠지면 그 언어 사용자에게 다른 말이 나온다 */
 import { readFileSync } from 'fs';
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
@@ -34,4 +34,16 @@ it('위젯 고르기 화면의 이름·설명이 네 언어에 모두 있다', (
     const text = readFileSync(`targets/widget/${code}.lproj/Localizable.strings`, 'utf8');
     used.forEach((key) => expect(text).toContain(`"${key}" = "`));
   });
+});
+
+it('Android 위젯의 이름·설명이 네 언어에 모두 있고, 한국어 설명은 app.json 과 같다', () => {
+  const [, { widgets }] = expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'react-native-android-widget');
+  const ko = read(files.ko!).android as Record<string, string>;
+  const names = (widgets as { name: string; label: string; description: string }[]).flatMap((w) => {
+    const key = `widget_${w.name.toLowerCase()}`;
+    expect(w.label).toBe(`@string/${key}_label`);
+    expect(ko[`${key}_description`]).toBe(w.description);
+    return [`${key}_label`, `${key}_description`];
+  });
+  Object.values(files).forEach((f) => expect(Object.keys(read(f).android).sort()).toEqual([...names].sort()));
 });

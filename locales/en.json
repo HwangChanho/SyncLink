@@ -11,5 +11,15 @@
     "NSLocationWhenInUseUsageDescription": "우리하루 shows the distance between you two, and where each of you is, only to your partner. You can pause or turn it off anytime.",
     "NSLocationAlwaysAndWhenInUseUsageDescription": "With Always Allow, your partner keeps seeing the distance and your location even when the app is closed. Only your partner can see it, and you can pause or turn it off anytime.",
     "NSLocationAlwaysUsageDescription": "우리하루 shows the distance between you two, and where each of you is, only to your partner. You can pause or turn it off anytime."
+  },
+  "android": {
+    "widget_synclinkwidget_label": "Us two",
+    "widget_synclinkwidget_description": "Your days together and today’s question. Go large for plans and to-dos.",
+    "widget_synclinkcalendarwidget_label": "Calendar",
+    "widget_synclinkcalendarwidget_description": "This month’s plans for you two at a glance.",
+    "widget_synclinkcheckwidget_label": "To-dos",
+    "widget_synclinkcheckwidget_description": "Check them off right from the Home Screen.",
+    "widget_synclinkdrawingwidget_label": "Drawing",
+    "widget_synclinkdrawingwidget_description": "Drawings from your partner show up here."
   }
 }

@@ -11,5 +11,15 @@
     "NSLocationWhenInUseUsageDescription": "우리하루只会向对方显示你们之间的距离和彼此的位置。你可以随时暂停或关闭。",
     "NSLocationAlwaysAndWhenInUseUsageDescription": "选择「始终允许」后，即使关闭应用，对方也能继续看到你们的距离和位置。只有对方可以看到，你可以随时暂停或关闭。",
     "NSLocationAlwaysUsageDescription": "우리하루只会向对方显示你们之间的距离和彼此的位置。你可以随时暂停或关闭。"
+  },
+  "android": {
+    "widget_synclinkwidget_label": "我们俩",
+    "widget_synclinkwidget_description": "在一起的天数和今天的问题。放大还能看日程和待办。",
+    "widget_synclinkcalendarwidget_label": "日历",
+    "widget_synclinkcalendarwidget_description": "一眼看到这个月两个人的日程。",
+    "widget_synclinkcheckwidget_label": "待办",
+    "widget_synclinkcheckwidget_description": "在主屏幕上直接打勾。",
+    "widget_synclinkdrawingwidget_label": "画",
+    "widget_synclinkdrawingwidget_description": "对方的画会出现在这里。"
   }
 }

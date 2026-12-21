@@ -11,5 +11,15 @@
     "NSLocationWhenInUseUsageDescription": "우리하루は、ふたりの距離とお互いの位置をお相手だけに見せるために使います。いつでも一時停止やオフにできます。",
     "NSLocationAlwaysAndWhenInUseUsageDescription": "「常に許可」にすると、アプリを閉じてもふたりの距離と位置がお相手に表示され続けます。見られるのはお相手だけで、いつでも一時停止やオフにできます。",
     "NSLocationAlwaysUsageDescription": "우리하루は、ふたりの距離とお互いの位置をお相手だけに見せるために使います。いつでも一時停止やオフにできます。"
+  },
+  "android": {
+    "widget_synclinkwidget_label": "ふたり",
+    "widget_synclinkwidget_description": "一緒の日数と今日の質問。大きくすると予定とやることも。",
+    "widget_synclinkcalendarwidget_label": "カレンダー",
+    "widget_synclinkcalendarwidget_description": "今月のふたりの予定をひと目で。",
+    "widget_synclinkcheckwidget_label": "やること",
+    "widget_synclinkcheckwidget_description": "ホーム画面からすぐチェック。",
+    "widget_synclinkdrawingwidget_label": "絵",
+    "widget_synclinkdrawingwidget_description": "お相手の絵がここに届きます。"
   }
 }

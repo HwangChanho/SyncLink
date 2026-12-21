@@ -153,7 +153,26 @@
         }
       ],
       "@sentry/react-native",
-      "@react-native-community/datetimepicker",
+      [
+        "@react-native-community/datetimepicker",
+        {
+          "android": {
+            "datePicker": {
+              "colorAccent": { "light": "#EE8577" },
+              "colorControlActivated": { "light": "#EE8577" },
+              "textColorPrimary": { "light": "#3E3631" },
+              "windowBackground": { "light": "#FBF4E8" }
+            },
+            "timePicker": {
+              "background": { "light": "#FBF4E8" },
+              "headerBackground": { "light": "#EE8577" },
+              "numbersBackgroundColor": { "light": "#FFFDF8" },
+              "numbersSelectorColor": { "light": "#EE8577" },
+              "numbersTextColor": { "light": "#3E3631" }
+            }
+          }
+        }
+      ],
       [
         "expo-location",
         {
@@ -188,7 +207,7 @@
           "widgets": [
             {
               "name": "SyncLinkWidget",
-              "label": "우리 둘",
+              "label": "@string/widget_synclinkwidget_label",
               "minWidth": "180dp",
               "minHeight": "110dp",
               "targetCellWidth": 3,
@@ -202,7 +221,7 @@
             },
             {
               "name": "SyncLinkCalendarWidget",
-              "label": "달력",
+              "label": "@string/widget_synclinkcalendarwidget_label",
               "minWidth": "250dp",
               "minHeight": "220dp",
               "targetCellWidth": 4,
@@ -216,7 +235,7 @@
             },
             {
               "name": "SyncLinkCheckWidget",
-              "label": "할 일",
+              "label": "@string/widget_synclinkcheckwidget_label",
               "minWidth": "140dp",
               "minHeight": "110dp",
               "targetCellWidth": 2,
@@ -230,7 +249,7 @@
             },
             {
               "name": "SyncLinkDrawingWidget",
-              "label": "그림",
+              "label": "@string/widget_synclinkdrawingwidget_label",
               "minWidth": "140dp",
               "minHeight": "140dp",
               "targetCellWidth": 3,
@@ -280,6 +299,7 @@
         }
       ],
       "./plugins/withAndroidAppName",
+      "./plugins/withAndroidWidgetNames",
       "./plugins/withIosDeploymentTarget",
       "./plugins/withIosUIScene"
     ],
