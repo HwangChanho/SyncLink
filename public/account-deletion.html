@@ -5,67 +5,53 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>우리하루 계정 및 데이터 삭제 안내</title>
   <style>
-    :root { color-scheme: light dark; }
+    /* 앱의 크레용 다이어리와 같은 색(src/constants/coupleTheme.ts CRAYON). 앱처럼 밝은 종이 하나만 쓴다. */
+    :root { color-scheme: light; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
       line-height: 1.7;
-      color: #1a1a2e;
-      background: #f7f7fb;
+      word-break: keep-all;
+      color: #3E3631;
+      background: #FBF4E8;
       -webkit-font-smoothing: antialiased;
     }
     .wrap { max-width: 720px; margin: 0 auto; padding: 40px 20px 80px; }
     header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-    header .logo {
-      width: 44px; height: 44px; border-radius: 12px;
-      background: linear-gradient(135deg, #2A8466, #6CCFAE);
-      display: flex; align-items: center; justify-content: center;
-      color: #fff; font-weight: 700; font-size: 20px;
-    }
+    header img { width: 56px; height: 56px; display: block; }
     h1 { font-size: 26px; margin: 0; }
-    .sub { color: #666; font-size: 14px; margin: 4px 0 32px; }
+    .sub { color: #6F655D; font-size: 14px; margin: 4px 0 32px; }
     h2 { font-size: 19px; margin: 36px 0 12px; }
     .card {
-      background: #fff; border: 1px solid #ececf3; border-radius: 14px;
+      background: #FFFDF8; border: 2px solid #3E3631; border-radius: 18px;
       padding: 20px 24px; margin: 16px 0;
     }
     ol, ul { padding-left: 22px; margin: 8px 0; }
     li { margin: 6px 0; }
     .steps li { margin: 10px 0; }
-    strong { color: #4a41d6; }
-    .note { font-size: 14px; color: #666; }
-    code {
-      background: #eeeef6; padding: 2px 6px; border-radius: 6px; font-size: 90%;
-    }
-    footer { margin-top: 48px; font-size: 13px; color: #999; text-align: center; }
-    @media (prefers-color-scheme: dark) {
-      body { color: #e8e8f0; background: #14141f; }
-      .card { background: #1e1e2e; border-color: #2b2b3d; }
-      .sub, .note, footer { color: #9a9ab0; }
-      code { background: #2b2b3d; }
-      strong { color: #a89bff; }
-    }
+    .note { font-size: 14px; color: #6F655D; }
+    footer { margin-top: 48px; font-size: 13px; color: #6F655D; text-align: center; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <div class="logo">투</div>
+      <img src="/get/logo.png" alt="" width="56" height="56" />
       <h1>우리하루 계정 삭제</h1>
     </header>
     <p class="sub">앱: 우리하루 (구 투투리스트·SyncLink) · 패키지: io.synclink.app · 개발자: SyncCo</p>
 
     <p>
-      우리하루 계정과 계정에 연결된 모든 데이터의 삭제를 요청하는 방법을 안내합니다.
-      삭제는 되돌릴 수 없으며, 완료 시 계정과 아래에 명시된 데이터가 서버에서 영구히 삭제됩니다.
+      우리하루 계정과 내가 남긴 데이터를 지우는 방법입니다.
+      한 번 지우면 되돌릴 수 없습니다.
     </p>
 
     <h2>앱에서 직접 삭제하기 (권장)</h2>
     <div class="card">
       <ol class="steps">
         <li>우리하루 앱을 실행하고 로그인합니다.</li>
-        <li>하단 <strong>내 정보</strong> 탭 → <strong>계정</strong> 화면으로 이동합니다.</li>
+        <li>아래 <strong>내 정보</strong> 탭 → <strong>계정</strong>으로 들어갑니다.</li>
         <li><strong>회원 탈퇴</strong>를 누르고 안내에 따라 확인합니다.</li>
         <li>확인하면 계정과 관련 데이터가 <strong>즉시 영구 삭제</strong>됩니다.</li>
       </ol>
@@ -84,13 +70,15 @@
     <div class="card">
       <p>계정 삭제 시 다음 데이터가 <strong>영구 삭제</strong>됩니다.</p>
       <ul>
-        <li>계정 정보(이메일, 이름/닉네임, 프로필 사진)</li>
-        <li>일정 · 할 일 · 노트 및 첨부</li>
-        <li>공유 스페이스 멤버십, 기념일, 메시지</li>
-        <li>AI 이용 기록 및 앱 내 설정</li>
+        <li>계정 정보(이메일, 이름, 프로필 사진)</li>
+        <li>내가 넣은 일정 · 할 일 · 기념일과 첨부 파일</li>
+        <li>내가 올린 사진 · 오늘의 질문에 쓴 답 · 보낸 그림</li>
+        <li>위치 정보 · 알림 · 문의 내용 · 앱 설정</li>
       </ul>
       <p class="note">
         보관 기간: 위 데이터는 요청 처리 시 <strong>즉시 삭제</strong>되며 별도로 보관하지 않습니다.
+        상대와 연결된 상태였다면 연결이 끊기고, <strong>상대가 직접 남긴 것</strong>(상대의 사진·답·일정)과
+        둘의 사귄 날은 상대의 기록이라 90일 동안 보관한 뒤 삭제합니다.
         단, 법령상 보존 의무가 있는 최소한의 기록(예: 결제·세금 관련)은 관련 법정 기간 동안만
         분리 보관 후 파기될 수 있습니다.
       </p>
