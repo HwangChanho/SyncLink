@@ -17,14 +17,37 @@ appId: io.synclink.app
 - takeScreenshot: e2e/screenshots/03_form
 - tapOn:
     id: "event-start"
-- extendedWaitUntil:
-    visible:
-      id: "date-modal"
-    timeout: 8000
-- waitForAnimationToEnd
-- takeScreenshot: e2e/screenshots/03_date
-- tapOn:
-    id: "date-modal-save"
+# iOS 는 우리 시트 하나, Android 는 OS 창 둘(날짜 → 시간)
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "date-modal"
+          timeout: 8000
+      - waitForAnimationToEnd
+      - takeScreenshot: e2e/screenshots/03_date
+      - tapOn:
+          id: "date-modal-save"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "android:id/date_picker_header_date"
+          timeout: 8000
+      - takeScreenshot: e2e/screenshots/03_date
+      - tapOn:
+          id: "android:id/button1"
+      - extendedWaitUntil:
+          visible:
+            id: "android:id/radial_picker"
+          timeout: 8000
+      - takeScreenshot: e2e/screenshots/03_time
+      - tapOn:
+          id: "android:id/button1"
 - waitForAnimationToEnd
 - takeScreenshot: e2e/screenshots/03_after_date
 - tapOn:

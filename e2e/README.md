@@ -1,6 +1,6 @@
 # 우리하루 E2E (Maestro)
 
-2.0(커플 앱) 화면을 iOS 시뮬레이터에서 한 바퀴 돈다. 웹은 루트의 `web-test.mjs`.
+2.0(커플 앱) 화면을 iOS 시뮬레이터나 Android 가상 기기에서 한 바퀴 돈다(둘을 함께 켜지 않는다). 웹은 루트의 `web-test.mjs`.
 
 ## 준비
 
@@ -33,3 +33,5 @@ TEST_EMAIL=e2e-web-pro@synclink.test npm run test:e2e   # 다른 시험 계정
 - iOS 의 위치 권한 창은 Maestro 가 누르지 못한다 → `xcrun simctl privacy <기기> grant location-always io.synclink.app`
 - `launchApp` 은 권한을 미리 모두 허용한다 → 권한 창 모양을 보려면 `permissions: { location: unset }` 을 준다.
 - 좌표로 누를 때는 정수 % 만 쓴다.
+- Android: `adb reverse tcp:8081 tcp:<Metro 포트>` 를 먼저 한다. 자판이 한글이면 이메일이 한글로 섞여 들어가 멈춘다
+  → 글칸을 한 번 누르고 지구본으로 영문으로 바꾼 뒤 돌린다.
