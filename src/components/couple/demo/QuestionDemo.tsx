@@ -12,14 +12,14 @@ import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { Envelope, Seat } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
+import { questionFontFor } from '@/constants/fonts';
 import { DEMO_QUESTION_ID } from '@/lib/coupleDemo';
 import { useLoginPromptStore } from '@/stores/loginPromptStore';
 
 export function QuestionDemo() {
   const { t, i18n } = useTranslation();
   const openPrompt = useLoginPromptStore((s) => s.open);
-  // 손글씨 글꼴(Gaegu)은 한글만 — 다른 언어는 기본 글꼴(질문 탭과 같은 규칙)
-  const questionFont = i18n.language.startsWith('ko') ? CRAYON_DISPLAY_FONT : undefined;
+  const questionFont = questionFontFor(i18n.language, t('couple.demo_q'));
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>

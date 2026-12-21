@@ -22,6 +22,7 @@ import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { Envelope, Seat } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
+import { questionFontFor } from '@/constants/fonts';
 import { pickQuestionView, type CoupleQuestionState, type QuestionView } from '@/lib/coupleQuestionDay';
 import type { SupportedLocale } from '@/lib/i18n';
 import {
@@ -169,8 +170,7 @@ function QuestionScreen() {
 
   // 입력 칸을 보이는 때: 아직 안 답함 · 고치는 중(기다리는 동안만 고칠 수 있다)
   const writing = view.kind === 'answer' || (editing && view.kind === 'waiting');
-  // 질문 본문 글꼴: 한국어는 손글씨(Gaegu). 일·중 손글씨 글꼴(Yomogi·ZCOOL)은 질문 서브셋과 함께 단계 E 에서 넣는다.
-  const questionFont = question?.bodyLocale === 'ko' ? CRAYON_DISPLAY_FONT : undefined;
+  const questionFont = question ? questionFontFor(question.bodyLocale, question.body) : undefined;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>

@@ -50,6 +50,9 @@ const LICENSES: LicenseEntry[] = [
   { name: '나눔스퀘어라운드 — © 2017 NAVER Corporation', license: 'SIL OFL 1.1', url: 'https://hangeul.naver.com/font' },
   // 2.0 커플 화면 — 제목·숫자 손글씨 글꼴과 크레용 외곽선
   { name: 'Gaegu (개구) — © 2018 The Gaegu Project Authors', license: 'SIL OFL 1.1', url: 'https://fonts.google.com/specimen/Gaegu/license' },
+  // 오늘의 질문 일본어·중국어 본문
+  { name: 'Yomogi — © 2020 The Yomogi Project Authors', license: 'SIL OFL 1.1', url: 'https://fonts.google.com/specimen/Yomogi/license' },
+  { name: 'ZCOOL KuaiLe (站酷快乐体) — © 2018 The ZCOOL KuaiLe Project Authors', license: 'SIL OFL 1.1', url: 'https://fonts.google.com/specimen/ZCOOL+KuaiLe/license' },
   { name: 'roughjs',                                license: 'MIT', url: 'https://github.com/rough-stuff/rough/blob/master/LICENSE' },
   { name: 'react-native-markdown-display',          license: 'MIT' },
   { name: '@react-native-community/datetimepicker', license: 'MIT' },
