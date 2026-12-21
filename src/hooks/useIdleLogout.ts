@@ -76,7 +76,8 @@ export function useIdleLogout(idleMs: number = DEFAULT_IDLE_MS): void {
       timeoutHandle = setTimeout(() => {
         // Best-effort: ignore signOut errors so a transient network blip
         // doesn't leave the timer in a stale state.
-        void supabase.auth.signOut().catch(() => {/* noop */});
+        // local = 이 브라우저만. 기본값은 «모든 기기»라 켜 둔 탭이 휴대폰까지 로그아웃시켰다(12-21).
+        void supabase.auth.signOut({ scope: 'local' }).catch(() => {/* noop */});
       }, remaining);
     };
 

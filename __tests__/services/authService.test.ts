@@ -718,6 +718,8 @@ describe('authService', () => {
 
       expect(GoogleSignin.signOut).toHaveBeenCalledTimes(1);
       expect(supabase.auth.signOut).toHaveBeenCalledTimes(1);
+      // 다른 기기는 그대로 — 인자 없이 부르면 모든 기기에서 로그아웃된다
+      expect(supabase.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
     });
 
     it('GoogleSignin.signOut 실패해도 supabase.auth.signOut 호출됨 (에러 무시)', async () => {

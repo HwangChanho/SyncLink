@@ -1148,7 +1148,8 @@ export async function signOut(): Promise<void> {
 
   // 이 기기로는 더 알리지 않는다 — 로그인 정보가 있는 동안에만 지울 수 있다
   await Promise.all([releasePushToken(), forgetLiveDrawingDevice(), leaveLocation()]);
-  const { error } = await supabase.auth.signOut();
+  // local = 이 기기만. 기본값은 «모든 기기»라 웹에서 로그아웃하면 휴대폰 위젯·위치 공유까지 끊겼다
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) throw error;
 }
 
