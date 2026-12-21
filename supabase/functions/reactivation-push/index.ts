@@ -5,13 +5,12 @@
  *
  * 대상 조건 (모두 충족):
  *   1. 가입 (auth.users.created_at) 후 7일 이상 경과
- *   2. 최근 7일 이내 events 생성 0건 (활동 없음)
+ *   2. 최근 7일 이내 일정·질문 답·사진·그림을 하나도 안 올림 (활동 없음)
  *   3. users.push_token 보유
  *   4. reactivation_pushes 에 최근 14일 발송 이력 없음 (cooldown)
  *
- * 메시지:
- *   title: "AI 비서가 기다리고 있어요"
- *   body: "한 줄 자연어로 일정을 등록해 보세요. 1초면 충분해요."
+ * 메시지(2.0): «오늘의 질문이 도착했어요» — 받는 사람 앱 언어(users.locale, 없으면 한국어)
+ * 🔴 2.0 이 공개되는 날 배포할 것 — 1.5.2 앱에는 오늘의 질문이 없다.
  *
  * 호출 방식:
  *   - pg_cron 이 매일 KST 18:00 (09:00 UTC) 에 호출
@@ -30,6 +29,17 @@ import { expoAuthHeader } from '../_shared/expoPush.ts';
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const INACTIVE_DAYS = 7;
 const COOLDOWN_DAYS = 14;
+
+/** 활동으로 치는 표(사람 칸, 만든 때는 모두 created_at) */
+const ACTIVITY = [['events', 'user_id'], ['couple_answers', 'user_id'], ['couple_photos', 'uploaded_by'], ['couple_drawings', 'sender_id']] as const;
+
+/** 언어별 문구 */
+const MESSAGE = {
+  ko: { title: '오늘의 질문이 도착했어요', body: '둘 다 답하면 편지가 열려요.' },
+  en: { title: "Today's question is here", body: 'The letter opens when you both answer.' },
+  ja: { title: '今日の質問が届きました', body: 'ふたりが答えると手紙が開きます。' },
+  zh: { title: '今天的问题来了', body: '两个人都回答，信就会打开。' },
+} as const;
 
 interface ExpoPushTicket {
   status: 'ok' | 'error';
@@ -74,7 +84,7 @@ Deno.serve(async (req: Request) => {
   //    (서비스 초기 트리거가 둘을 함께 채움). 안 그러면 listUsers 로 우회.
   const { data: candidates, error: candErr } = await sb
     .from('users')
-    .select('id, push_token, created_at')
+    .select('id, push_token, created_at, locale')
     .not('push_token', 'is', null)
     .lt('created_at', cutoffSignup);
 
@@ -91,30 +101,22 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  const targetUserIds: string[] = [];
-
-  // 2. 각 후보의 최근 활동 + cooldown 체크.
-  for (const c of candidates) {
-    // 최근 7일 내 event 등록 여부
-    const { count: recentEvents } = await sb
-      .from('events')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', c.id)
-      .gte('created_at', cutoffActivity);
-
-    if ((recentEvents ?? 0) > 0) continue;
-
-    // 최근 14일 내 reactivation push 발송 여부 (cooldown)
-    const { count: recentPush } = await sb
-      .from('reactivation_pushes')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', c.id)
-      .gte('sent_at', cutoffCooldown);
-
-    if ((recentPush ?? 0) > 0) continue;
-
-    targetUserIds.push(c.id);
+  // 2. 최근에 활동했거나 얼마 전 이미 보낸 사람은 뺀다 — 표마다 한 번씩만 읽는다(사람마다 읽으면 후보가 늘수록 느려진다)
+  const ids = candidates.map((c) => c.id as string);
+  const reads = await Promise.all([
+    ...ACTIVITY.map(([table, column]) => sb.from(table).select(column).in(column, ids).gte('created_at', cutoffActivity)),
+    sb.from('reactivation_pushes').select('user_id').in('user_id', ids).gte('sent_at', cutoffCooldown),
+  ]);
+  const failed = reads.find((r) => r.error);
+  if (failed?.error) {
+    // 못 읽은 채 보내면 활동 중인 사람에게도 간다 → 보내지 않는다
+    return new Response(JSON.stringify({ error: failed.error.message }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
+  const skip = new Set(reads.flatMap((r) => ((r.data ?? []) as unknown as Record<string, string>[]).map((row) => Object.values(row)[0])));
+  const targetUserIds = ids.filter((id) => !skip.has(id));
 
   if (dryRun) {
     return new Response(JSON.stringify({ ok: true, dryRun: true, targets: targetUserIds }), {
@@ -148,8 +150,7 @@ Deno.serve(async (req: Request) => {
         },
         body: JSON.stringify({
           to: c.push_token,
-          title: 'AI 비서가 기다리고 있어요',
-          body: '한 줄 자연어로 일정을 등록해 보세요. 1초면 충분해요.',
+          ...(MESSAGE[c.locale as keyof typeof MESSAGE] ?? MESSAGE.ko),
           sound: 'default',
           data: { type: 'reactivation' },
         }),
