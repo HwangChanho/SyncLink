@@ -28,16 +28,13 @@ export type {
 // Event domain types
 export type {
   Event, EventSummary, CreateEventInput, UpdateEventInput,
-  RepeatType, BuiltinCategory, FreeTimeSlot,
+  RepeatType, BuiltinCategory,
   DateRange,
 } from './event';
 
 // Space domain types
 export type {
-  Space, SpaceSummary, SpaceMember, SpaceType, SpaceMemberRole,
-  CreateSpaceInput, UpdateSpaceInput,
-  Anniversary, CreateAnniversaryInput,
-  Poll, PollOption, CreatePollInput, CreatePollOptionInput,
+  Space, SpaceMember, SpaceType, SpaceMemberRole, CreateSpaceInput,
 } from './space';
 
 // Todo domain types

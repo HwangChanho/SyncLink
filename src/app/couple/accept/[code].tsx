@@ -8,7 +8,7 @@
  *     로그인 뒤 탭 레이아웃(useCoupleGate)이 보관한 코드를 보고 이 화면으로 다시 데려온다.
  *   - 로그인 뒤: 미리보기 상태
  *       ok          → 두 자리 + «○○님이 불렀어요» + 봉투(먼저 남긴 답 수) + «수락»
- *       not_couple  → 그룹 공간 초대 → 옛 참여 화면(/space/join/<코드>)으로
+ *       not_couple  → 1.x 그룹 공간 초대 → «쓸 수 없는 초대» 안내
  *       그 밖       → 한 줄 안내 + «홈으로»
  *   - 수락 성공 → 보관한 코드 지우기 → 커플 다시 읽기 → 홈(홈 위에 축하 장면이 뜬다)
  */
@@ -41,6 +41,7 @@ const MESSAGE_KEY: Partial<Record<CoupleInvitePreview['status'] | CoupleInviteEr
   max_uses: 'couple.err_invite_max_uses',
   invite_max_uses: 'couple.err_invite_max_uses',
   invite_invalid: 'couple.err_invite_invalid',
+  not_couple: 'couple.err_invite_invalid', // 1.x 그룹 공간 초대
 };
 
 /** 화면 상태 */
@@ -84,12 +85,6 @@ export default function CoupleAcceptScreen() {
         const preview = await coupleService.previewCoupleInvite(code);
         if (cancelled) return;
         if (!preview) { await showMessage('couple.err_invite_invalid'); return; }
-        if (preview.status === 'not_couple') {
-          // 그룹 공간 초대 — 옛 참여 화면이 처리한다
-          await dropPendingInvite();
-          router.replace(`/space/join/${code}`);
-          return;
-        }
         if (preview.status === 'ok') { setView({ kind: 'ready', preview }); return; }
         await showMessage(MESSAGE_KEY[preview.status] ?? 'couple.err_unknown');
       } catch {

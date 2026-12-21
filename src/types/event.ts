@@ -98,22 +98,10 @@ export type UpdateEventInput = Partial<CreateEventInput>;
 // ─── Date range ───────────────────────────────────────────────────────────────
 
 /**
- * Inclusive date range used across eventService, freeTimeService, and eventStore.
+ * Inclusive date range used across eventService and eventStore.
  * Promoted from eventService.ts (ADR decision: shared domain type → @/types).
  */
 export interface DateRange {
   start: Date;
   end: Date;
-}
-
-// ─── Time slot (free-time finder) ────────────────────────────────────────────
-
-/** A contiguous free window in a calendar, shared across participants. */
-export interface FreeTimeSlot {
-  startAt: Date;
-  endAt: Date;
-  /** Duration in minutes. */
-  durationMinutes: number;
-  /** User IDs who are all free during this window. */
-  participantIds: string[];
 }

@@ -8,10 +8,7 @@
 
 import { getRandomBytes } from 'expo-crypto';
 import { supabase } from '@/lib/supabase';
-import type {
-  Space, SpaceSummary, SpaceMember, Anniversary,
-  SpaceRow, SpaceMemberRow, MemberProfileRow, AnniversaryRow,
-} from '@/types';
+import type { Space, SpaceMember, SpaceRow, SpaceMemberRow, MemberProfileRow } from '@/types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const supa = supabase as any;
@@ -46,50 +43,6 @@ export function generateCode(): string {
 }
 
 /**
- * Calculate days from today to the anniversary date (signed).
- * repeatYearly=true 면 다음 occurrence 까지의 일수.
- */
-export function calculateDaysFromToday(date: Date, repeatYearly: boolean): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  if (!repeatYearly) {
-    const target = new Date(date);
-    target.setHours(0, 0, 0, 0);
-    return Math.round((target.getTime() - today.getTime()) / 86_400_000);
-  }
-
-  const thisYear = today.getFullYear();
-  const thisYearDate = new Date(date);
-  thisYearDate.setFullYear(thisYear);
-  thisYearDate.setHours(0, 0, 0, 0);
-
-  const daysThisYear = Math.round(
-    (thisYearDate.getTime() - today.getTime()) / 86_400_000,
-  );
-  if (daysThisYear < 0) {
-    const nextYearDate = new Date(date);
-    nextYearDate.setFullYear(thisYear + 1);
-    nextYearDate.setHours(0, 0, 0, 0);
-    return Math.round((nextYearDate.getTime() - today.getTime()) / 86_400_000);
-  }
-  return daysThisYear;
-}
-
-/** owner 권한 검증 — 아니면 throw. */
-export async function assertOwner(spaceId: string, userId: string): Promise<void> {
-  const { data: membership, error } = await supa
-    .from('space_members')
-    .select('role')
-    .eq('space_id', spaceId)
-    .eq('user_id', userId)
-    .single() as { data: { role: string } | null; error: Error | null };
-
-  if (error || !membership) throw new Error('해당 Space의 멤버가 아닙니다.');
-  if (membership.role !== 'owner') throw new Error('Space 관리자만 이 작업을 수행할 수 있습니다.');
-}
-
-/**
  * DB row → 도메인 타입 매핑들.
  * toSpaceMember 의 userRow 는 공개 프로필 열(id·nickname·avatar_url)만 쓴다 — users 전체 행도, member_profiles 뷰 행도 받는다.
  */
@@ -101,16 +54,6 @@ export function toSpaceMember(memberRow: SpaceMemberRow, userRow: MemberProfileR
     role: memberRow.role,
     color: memberRow.color,
     joinedAt: new Date(memberRow.joined_at),
-  };
-}
-
-export function toSpaceSummary(spaceRow: SpaceRow, memberCount: number): SpaceSummary {
-  return {
-    id: spaceRow.id,
-    name: spaceRow.name,
-    type: spaceRow.type,
-    memberCount,
-    coverImageUrl: spaceRow.cover_image_url,
   };
 }
 
@@ -126,18 +69,5 @@ export function toSpace(spaceRow: SpaceRow, members: SpaceMember[]): Space {
     dDayCount: null,
     createdAt: new Date(spaceRow.created_at),
     updatedAt: new Date(spaceRow.updated_at),
-  };
-}
-
-export function toAnniversary(row: AnniversaryRow): Anniversary {
-  const date = new Date(row.date);
-  return {
-    id: row.id,
-    spaceId: row.space_id,
-    title: row.title,
-    date,
-    repeatYearly: row.repeat_yearly,
-    daysFromToday: calculateDaysFromToday(date, row.repeat_yearly),
-    createdBy: row.created_by,
   };
 }

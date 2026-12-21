@@ -115,6 +115,8 @@ async function signedInScreens(browser, lang) {
     const request = route.request();
     const isRead = request.method() === 'GET' || request.method() === 'HEAD' || request.method() === 'OPTIONS';
     if (!isRead && !request.url().includes('/rpc/')) return route.fulfill({ status: 204, body: '' });
+    // 시험 계정이 옛 그룹 공간에 들어 있어 뜨는 «그룹 공간은 이제 없어요» 안내를 막는다
+    if (request.url().includes('spaces.type=eq.group')) return route.fulfill({ json: [] });
     if (request.method() === 'GET' && request.url().includes('/couple_locations')) {
       const mine = await myId(page);
       return route.fulfill({ json: [

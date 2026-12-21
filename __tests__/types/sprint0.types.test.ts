@@ -30,10 +30,9 @@ import type {
   AnniversaryRow, AiChatLogRow,
   // event.ts
   Event, EventSummary, CreateEventInput, UpdateEventInput,
-  RepeatType, BuiltinCategory, FreeTimeSlot,
+  RepeatType, BuiltinCategory,
   // space.ts
-  Space, SpaceSummary, SpaceMember, SpaceType, SpaceMemberRole,
-  CreateSpaceInput, Anniversary,
+  Space, SpaceMember, SpaceType, SpaceMemberRole, CreateSpaceInput,
   // todo.ts
   Todo, TodoSummary, CreateTodoInput, TodoPriority, Note,
   // ai.ts

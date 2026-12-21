@@ -7,9 +7,9 @@
  *  - @/lib/supabase 전체를 mock → 실제 DB 호출 차단
  *  - getCurrentUserId mock → 인증 상태 제어
  *  - makeChain() 헬퍼: Supabase 쿼리 체인을 thenable + .single() 양쪽 지원
- *    (spaceService.test.ts와 동일한 패턴)
+ *    (spaceCrud.test.ts와 동일한 패턴)
  *  - 복수 from() 호출은 mockReturnValueOnce 체이닝으로 순서 보장
- *  - eventShareService, freeTimeService도 동일 mock 패턴 사용
+ *  - eventShareService도 동일 mock 패턴 사용
  *
  * 커버리지:
  *  eventService.getEventsInRange  — 자기 일정 + 공유 일정 병합, 날짜 범위 필터, 미인증
@@ -19,7 +19,6 @@
  *  eventService.deleteEvent       — DELETE 호출, 미인증
  *  eventShareService.shareEventToSpace     — event_shares UPSERT
  *  eventShareService.unshareEventFromSpace — event_shares DELETE
- *  freeTimeService.findFreeTimeSlots       — 빈 시간 계산 (merge 알고리즘)
  *
  * @task TASK-211
  */
@@ -54,7 +53,6 @@ import {
   shareEventToSpace,
   unshareEventFromSpace,
 } from '@/services/eventShareService';
-import { findFreeTimeSlots } from '@/services/freeTimeService';
 import type { EventRow } from '@/types';
 
 // ─── 헬퍼 ────────────────────────────────────────────────────────────────────
@@ -576,128 +574,5 @@ describe('eventShareService', () => {
         'DELETE failed',
       );
     });
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-
-describe('freeTimeService', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  /**
-   * findFreeTimeSlots from() 호출 순서:
-   * 1. from('space_members').select('user_id').eq('space_id', ...) → members
-   * 2. from('events').select(...).in('user_id', ...).eq('all_day', false)... → event rows
-   */
-
-  const range = {
-    start: new Date('2026-04-20T09:00:00Z'),
-    end:   new Date('2026-04-20T18:00:00Z'),
-  };
-
-  it('이벤트 없음: 전체 범위를 단일 슬롯으로 반환', async () => {
-    (supabase.from as jest.Mock)
-      .mockReturnValueOnce(makeChain({ data: [{ user_id: 'user-123' }, { user_id: 'user-456' }], error: null }))
-      .mockReturnValueOnce(makeChain({ data: [], error: null }));
-
-    const slots = await findFreeTimeSlots('space-abc', range, 60);
-
-    expect(slots).toHaveLength(1);
-    expect(slots[0]?.startAt).toEqual(range.start);
-    expect(slots[0]?.endAt).toEqual(range.end);
-    expect(slots[0]?.durationMinutes).toBe(9 * 60); // 9시간
-    expect(slots[0]?.participantIds).toEqual(['user-123', 'user-456']);
-  });
-
-  it('중간 이벤트 1개: 앞뒤 빈 슬롯 2개 반환', async () => {
-    // 11:00~12:00 이벤트 → 09:00~11:00 (120min), 12:00~18:00 (360min) 두 슬롯
-    const busyStart = new Date('2026-04-20T11:00:00Z');
-    const busyEnd   = new Date('2026-04-20T12:00:00Z');
-
-    (supabase.from as jest.Mock)
-      .mockReturnValueOnce(makeChain({ data: [{ user_id: 'user-123' }], error: null }))
-      .mockReturnValueOnce(makeChain({
-        data: [{
-          user_id:  'user-123',
-          start_at: busyStart.toISOString(),
-          end_at:   busyEnd.toISOString(),
-          all_day:  false,
-        }],
-        error: null,
-      }));
-
-    const slots = await findFreeTimeSlots('space-abc', range, 60);
-
-    expect(slots).toHaveLength(2);
-    // 첫 슬롯: 09:00 ~ 11:00 (120분)
-    expect(slots[0]?.durationMinutes).toBe(120);
-    // 두 번째 슬롯: 12:00 ~ 18:00 (360분)
-    expect(slots[1]?.durationMinutes).toBe(360);
-  });
-
-  it('이벤트 2개 겹침: merge 후 단일 busy → 빈 슬롯 반환', async () => {
-    // 10:00~12:00 + 11:00~13:00 → merged 10:00~13:00
-    // 빈 슬롯: 09:00~10:00(60min), 13:00~18:00(300min)
-    (supabase.from as jest.Mock)
-      .mockReturnValueOnce(makeChain({ data: [{ user_id: 'user-123' }], error: null }))
-      .mockReturnValueOnce(makeChain({
-        data: [
-          { user_id: 'user-123', start_at: new Date('2026-04-20T10:00:00Z').toISOString(), end_at: new Date('2026-04-20T12:00:00Z').toISOString(), all_day: false },
-          { user_id: 'user-123', start_at: new Date('2026-04-20T11:00:00Z').toISOString(), end_at: new Date('2026-04-20T13:00:00Z').toISOString(), all_day: false },
-        ],
-        error: null,
-      }));
-
-    const slots = await findFreeTimeSlots('space-abc', range, 60);
-
-    // 09:00~10:00 (60min) + 13:00~18:00 (300min) = 2슬롯
-    expect(slots).toHaveLength(2);
-    expect(slots[0]?.durationMinutes).toBe(60);
-    expect(slots[1]?.durationMinutes).toBe(300);
-  });
-
-  it('minDurationMinutes 미만 슬롯 제외', async () => {
-    // 09:00~09:30 (30min) 이벤트 → 09:30~18:00 (510min) 슬롯만
-    // 09:00~09:30 이전 갭(0min)은 제외, minDuration=60 기준
-    (supabase.from as jest.Mock)
-      .mockReturnValueOnce(makeChain({ data: [{ user_id: 'user-123' }], error: null }))
-      .mockReturnValueOnce(makeChain({
-        data: [{
-          user_id:  'user-123',
-          start_at: new Date('2026-04-20T09:00:00Z').toISOString(),
-          end_at:   new Date('2026-04-20T09:30:00Z').toISOString(),
-          all_day:  false,
-        }],
-        error: null,
-      }));
-
-    const slots = await findFreeTimeSlots('space-abc', range, 60);
-
-    // 앞 갭 0min은 제외, 뒷 갭 09:30~18:00 (510min) 1개만
-    expect(slots).toHaveLength(1);
-    expect(slots[0]?.durationMinutes).toBe(510);
-  });
-
-  it('Space 멤버 없음: 빈 배열 반환', async () => {
-    (supabase.from as jest.Mock).mockReturnValueOnce(
-      makeChain({ data: [], error: null }),
-    );
-
-    const slots = await findFreeTimeSlots('space-abc', range, 60);
-    expect(slots).toEqual([]);
-    // events 조회 없음
-    expect(supabase.from).toHaveBeenCalledTimes(1);
-  });
-
-  it('space_members DB 에러: 에러 throw', async () => {
-    (supabase.from as jest.Mock).mockReturnValueOnce(
-      makeChain({ data: null, error: new Error('space_members query failed') }),
-    );
-
-    await expect(findFreeTimeSlots('space-abc', range)).rejects.toThrow(
-      'space_members query failed',
-    );
   });
 });

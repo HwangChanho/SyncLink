@@ -172,6 +172,20 @@ export async function startCouple(input: { name: string; startedOn: string | nul
 }
 
 /**
+ * 1.x 그룹 공간에 아직 들어 있는지(그룹 공간이 없어졌다는 안내를 띄울지).
+ * @returns 그룹 공간이 하나라도 있으면 true
+ */
+export async function isInGroupSpace(): Promise<boolean> {
+  const { data, error } = await supa
+    .from('space_members').select('space_id, spaces!inner(type)')
+    .eq('user_id', await requireUserId()).eq('spaces.type', 'group').limit(1) as {
+      data: { space_id: string }[] | null; error: Error | null;
+    };
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
+/**
  * 초대 미리보기.
  * @param code - 초대 코드
  * @returns 미리보기, 없는 코드면 null

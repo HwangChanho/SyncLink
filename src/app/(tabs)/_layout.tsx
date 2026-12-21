@@ -1,7 +1,7 @@
 /**
  * Tab bar layout — defines the 5 main app tabs.
  *
- * 탭 순서(2.0 커플 앱, 12-20 LEAD): 홈 → 캘린더 → 질문 → 사진 → 마이 · 플래너·스페이스는 숨김
+ * 탭 순서(2.0 커플 앱, 12-20 LEAD): 홈 → 캘린더 → 질문 → 사진 → 마이
  * (이전: 캘린더 → 플래너 → 홈 → 스페이스 → 내정보)
  * (AI 전용 탭은 없다 — AI 는 홈과 캘린더 안에 들어가 있다)
  *
@@ -29,10 +29,6 @@
  *    자체 필터가 필요하고, 그 판정 기준은 href 가 아니라 `tabBarItemStyle.display`
  *    다(expo-router 가 그렇게 변환한다). 탭을 숨겼으면 **모바일 폭과 데스크탑 폭
  *    양쪽에서** 확인할 것.
- *
- * TASK-1301: Each tab exposes a language-picker button in the top-right header.
- * The header is now visible (headerShown: true) for all tab screens so that the
- * LanguageButton is accessible from anywhere in the app.
  */
 
 import { Redirect, Tabs } from 'expo-router';
@@ -40,7 +36,6 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useColors } from '@/hooks/useColors';
 import { useResponsive } from '@/hooks/useResponsive';
 import { ResponsiveTabBar, SIDE_NAV_WIDTH } from '@/components/common/ResponsiveTabBar';
 import { componentHeight } from '@/constants/spacing';
@@ -49,7 +44,6 @@ import { useBrandFontsReady } from '@/lib/brandFontsReady';
 // 1.5.0: 탭을 고르는 순간 아이콘이 통 튄다(체크박스 완료와 같은 컴포넌트를 재사용)
 import { PopOnActivate } from '@/components/motion/PopOnActivate';
 import { markJustActivated } from '@/components/motion/activationRegistry';
-import { LanguageButton } from '@/components/common/LanguageButton';
 // 2.0 커플 연결(단계 C): 커플이 없으면 시작 화면 · 받은 초대가 있으면 수락 화면 · 연결 순간 축하 장면
 import { useCoupleGate } from '@/hooks/useCoupleGate';
 import { ConnectedCelebration } from '@/components/couple/ConnectedCelebration';
@@ -70,25 +64,18 @@ export const unstable_settings = {
 };
 
 export default function TabLayout() {
-  // Resolve active theme colors for dark mode support (TASK-700)
-  const colors = useColors();
   const { t } = useTranslation();
   // Use the actual home-indicator inset so the tab bar always clears it.
   // The previous hardcoded `+ 20` on iOS was an approximation that left
   // child screens (NLInputBar, FAB) sitting too close to the home bar on
   // newer devices — sprint-32 user feedback "홈바에 딱 붙어있음".
   const insets = useSafeAreaInsets();
-  // 브랜드 글꼴 준비 여부 — 헤더 제목 글꼴을 준비 후에만 지정한다(lib/brandFontsReady)
+  // 브랜드 글꼴 준비 여부 — 탭 글자 글꼴을 준비 후에만 지정한다(lib/brandFontsReady)
   const brandFontsReady = useBrandFontsReady();
   // 웹 데스크탑(>=1024): 하단 탭바 → 좌측 사이드 네비 + 콘텐츠 우측 패딩. (2026-06-08 S1)
   const { isDesktop } = useResponsive();
   // 2.0 커플 연결 이동 규칙 — 판단 전에는 종이 바탕만(탭이 번쩍 보였다 넘어가는 것 방지)
   const coupleGate = useCoupleGate();
-
-  // 2.0(LEAD 12-21 «코랄 하나»): 강조색 고르기를 없앴다 → 머리글은 늘 종이 바탕 + 잉크 글자.
-  // (예전에 강조색을 골라 둔 사용자도 저장값과 무관하게 같은 모습)
-  const headerBg = colors.background;
-  const headerFg = colors.textPrimary;
 
   if (coupleGate.redirect) return <Redirect href={coupleGate.redirect} />;
   if (coupleGate.waiting) return <View style={{ flex: 1, backgroundColor: CRAYON.paper }} />;
@@ -106,48 +93,14 @@ export default function TabLayout() {
         // 데스크탑 사이드 네비(absolute) 폭만큼 콘텐츠를 우측으로 밀어 가리지 않게.
         // 모바일/태블릿은 undefined → 기존 풀폭 콘텐츠 그대로(회귀 0).
         sceneStyle: isDesktop ? { paddingLeft: SIDE_NAV_WIDTH } : undefined,
-        // Show the header so the LanguageButton is always accessible.
-        headerShown: true,
-        // Default header height — forcing a smaller `height` was clipping
-        // the calendar's view-mode tabs (월/주/일) below the status bar
-        // on iOS. Spacing between the title and content is now handled
-        // by SafeAreaView edges + headerTitleContainerStyle padding.
-        headerStyle: {
-          backgroundColor: headerBg,
-        },
-        // Bias the title to the leading edge so it reads as a section
-        // anchor rather than a centered nav-bar title — visually similar
-        // to Apple's own "Inbox" / "Today" patterns.
-        headerTitleAlign: 'left',
-        // headerTintColor drives back chevron + headerRight icon colour;
-        // matching it to the title keeps the bar visually unified.
-        headerTintColor: headerFg,
-        headerShadowVisible: false,
-        // Larger, bolder top title with auto-contrast against the header bg.
-        // 1.5.0: 네비게이션 헤더는 react-navigation 자체 Text 라 AppText 글꼴이 안 닿는다
-        //        → 제목 글꼴을 직접 지정. 커스텀 글꼴은 굵기를 파일로 고르므로 fontWeight 는 뺀다.
-        headerTitleStyle: {
-          fontSize: 22,
-          // 준비 전에는 지정하지 않는다 — 없는 글꼴로 잰 폭이 굳어 잘린다(lib/brandFontsReady)
-          fontFamily: brandFontsReady ? BRAND_FONT.display : undefined,
-          // 라이브러리 기본 헤더 굵기(600)가 남지 않게 — 탭 라벨 잘림과 같은 원인을 미리 막는다
-          fontWeight: 'normal',
-          color: headerFg,
-        },
+        // 탭 화면은 모두 머리 부분을 자체로 그린다
+        headerShown: false,
         // 2.0 LEAD 결정(12-21 «글자 넣기 — 시안대로»): 09-23 «아이콘만»을 되돌려 아이콘 아래 작은 글자.
         // 새 탭(질문=봉투·사진)은 아이콘만으로 뜻을 짐작하기 어렵다.
         // 🔴 굵기는 항상 normal + 글꼴 직접 지정 — 라이브러리 기본 굵기(500)가 남으면 iOS 에서 «캘…»처럼 잘렸다(09-23 build 190).
         //    글꼴 준비 전에는 지정하지 않는다(없는 글꼴로 잰 폭이 굳는다 — lib/brandFontsReady).
         tabBarShowLabel: true,
         tabBarLabelStyle: { fontSize: 11, fontWeight: 'normal', fontFamily: brandFontsReady ? BRAND_FONT.bodyBold : undefined },
-        // Pull the title block up against the top edge so we don't get
-        // any baked-in vertical padding from the navigation header.
-        headerTitleContainerStyle: {
-          paddingVertical: 0,
-          marginVertical: 0,
-        },
-        // 머리글 글자색과 같은 잉크색
-        headerRight: () => <LanguageButton tintColor={headerFg} />,
         // 크레용 다이어리 탭 바(시안 couple-mock.html .tabbar): 종이 바탕 · 윗줄 없음 · 고른 탭 = 잉크, 나머지 = 잉크 보조
         tabBarActiveTintColor: CRAYON.ink,
         tabBarInactiveTintColor: CRAYON.inkSub,
@@ -166,8 +119,6 @@ export default function TabLayout() {
         name="index"
         options={{
           title: t('tabs.home'),
-          // 2.0 홈(둘의 홈·둘러보기 예시·다시 시도)은 머리 부분을 자체로 그린다 → 탭 머리글 숨김
-          headerShown: false,
           // ADR-011 corrigendum (Sprint 29): React Navigation v7 정식 API
           // tabBarButtonTestID 사용. 기존 tabBarButton+Pressable 우회는 Android에서
           // ripple wrapper와 충돌해 testID 매핑 실패 (Maestro 01_login_dev FAIL).
@@ -183,8 +134,6 @@ export default function TabLayout() {
         name="calendar"
         options={{
           title: t('tabs.calendar'),
-          // 2.0 둘의 캘린더는 손글씨 달 제목을 자체로 그린다 → 탭 머리글 숨김
-          headerShown: false,
           tabBarButtonTestID: 'tab-button-calendar',
           tabBarIcon: ({ color, focused }) => (
             <PopOnActivate active={focused} activationKey="tab:calendar">
@@ -197,8 +146,6 @@ export default function TabLayout() {
         name="question"
         options={{
           title: t('tabs.question'),
-          // 자체 제목(손글씨)을 그리므로 탭 헤더는 숨긴다
-          headerShown: false,
           tabBarButtonTestID: 'tab-button-question',
           tabBarIcon: ({ color, focused }) => (
             <PopOnActivate active={focused} activationKey="tab:question">
@@ -211,8 +158,6 @@ export default function TabLayout() {
         name="photos"
         options={{
           title: t('tabs.photos'),
-          // 자체 제목(손글씨)을 그리므로 탭 헤더는 숨긴다
-          headerShown: false,
           tabBarButtonTestID: 'tab-button-photos',
           tabBarIcon: ({ color, focused }) => (
             <PopOnActivate active={focused} activationKey="tab:photos">
@@ -236,20 +181,7 @@ export default function TabLayout() {
         }}
       />
       {/* 2.0 커플 앱(12-20 LEAD «탭 5개: 홈·캘린더·질문·사진·마이»): 플래너(할 일)는 캘린더 날짜 카드 안으로
-          옮겨 화면 파일을 지웠다(12-21). 스페이스(그룹)는 단계 I(안내·유예 뒤 삭제)까지 숨김으로 남긴다. */}
-      <Tabs.Screen
-        name="spaces"
-        options={{
-          href: null,
-          title: t('tabs.spaces', { defaultValue: 'Space' }),
-          tabBarButtonTestID: 'tab-button-spaces',
-          tabBarIcon: ({ color, focused }) => (
-            <PopOnActivate active={focused} activationKey="tab:spaces">
-              <Ionicons name={focused ? 'people' : 'people-outline'} size={22} color={color} />
-            </PopOnActivate>
-          ),
-        }}
-      />
+          옮겨 화면 파일을 지웠다(12-21). 스페이스(그룹) 탭도 화면째 지웠다. */}
     </Tabs>
     {/* 연결되는 순간 홈 위에 2초 — 커플마다 한 번 */}
     <ConnectedCelebration />

@@ -9,7 +9,6 @@
  * - [x] src/app/(tabs)/calendar.tsx — 캘린더 탭 placeholder 렌더링
  * - [x] src/app/(tabs)/my.tsx — My 탭 placeholder 렌더링
  * - [x] src/app/event/[id].tsx — 이벤트 상세 placeholder 렌더링
- * - [x] src/app/space/[id].tsx — Space 상세 placeholder 렌더링
  * - [x] src/app/auth/login.tsx — 로그인 화면 placeholder 렌더링
  *
  * 검증 수준: 크래시 없이 렌더링되는지 (smoke test).
@@ -36,7 +35,6 @@ import { render } from '@testing-library/react-native';
 
 // ─── 정적 import — 동적 import(await import())는 Jest CommonJS 환경 미지원 ──
 import EventScreen from '@/app/event/[id]';
-import SpaceScreen from '@/app/space/[id]';
 import LoginScreen from '@/app/auth/login';
 import RootLayout from '@/app/_layout';
 
@@ -113,11 +111,6 @@ describe('TASK-004: Tab screens render without crashing', () => {
 describe('TASK-004: Modal screens render without crashing', () => {
   it('Event detail screen renders', () => {
     render(<EventScreen />);
-    expect(true).toBeTruthy();
-  });
-
-  it('Space detail screen renders', () => {
-    render(<SpaceScreen />);
     expect(true).toBeTruthy();
   });
 

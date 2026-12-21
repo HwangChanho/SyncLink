@@ -36,7 +36,6 @@ import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useEventStore } from '@/stores/eventStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useTodoStore } from '@/stores/todoStore';
-import { useSpaceStore } from '@/stores/spaceStore';
 import { useAppLockStore } from '@/stores/appLockStore';
 import { authenticate, isBiometricAvailable } from '@/services/appLockService';
 import { verifyPin } from '@/services/pinLockService';
@@ -50,6 +49,7 @@ import { usePushLocaleSync } from '@/hooks/usePushLocaleSync';
 import { useReminderSync } from '@/hooks/useReminderSync';
 import { PinPad } from '@/components/common/PinPad';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
+import { GroupGoodbye } from '@/components/couple/GroupGoodbye';
 import { OtaAutoUpdater } from '@/components/common/OtaAutoUpdater';
 import { LoginPromptSheet } from '@/components/common/LoginPromptSheet';
 import { useLoginPromptStore } from '@/stores/loginPromptStore';
@@ -579,7 +579,6 @@ export default function RootLayout() {
         // (2026-06-07 실측 "탈퇴하고 재로그인해도 그대로 남음" — 재설치 없이 깨끗해지게).
         useEventStore.setState({ eventsByDate: {} });
         useTodoStore.setState({ todos: [], notes: [] });
-        useSpaceStore.setState({ spaces: [] });
         useSubscriptionStore.getState().setPlan('free');
         useSubscriptionStore.getState().setPartnerPro(false);
         setUser(null); // also sets isLoading = false
@@ -684,8 +683,6 @@ export default function RootLayout() {
         // Route based on notification type carried in the data payload
         if (data['type'] === 'event' && data['eventId']) {
           router.push(`/event/${String(data['eventId'])}`);
-        } else if (data['type'] === 'space_invite' && data['inviteCode']) {
-          router.push(`/space/join?code=${encodeURIComponent(String(data['inviteCode']))}`);
         } else if (data['type'] === 'reminder' || data['type'] === 'event_reminder') {
           // Build-100 LEAD — 리마인더 푸시 클릭 시 해당 일정 detail 로
           // 직접 이동. eventId 가 payload 에 없을 때만 캘린더 fallback.
@@ -723,7 +720,7 @@ export default function RootLayout() {
     //  - synclink://join/<code>                   (legacy custom scheme)
     //  - https://synclink.app/space/join/<code>  (old universal link — kept for compatibility)
     //
-    // All patterns navigate to /couple/accept/<code> (2.0) — 그룹 공간 초대면 그 화면이 /space/join/<code> 로 넘긴다.
+    // All patterns navigate to /couple/accept/<code> (2.0). 그룹 공간 초대는 «쓸 수 없는 초대»로 안내한다.
     const handleDeepLink = (event: { url: string }) => {
       const { url } = event;
       try {
@@ -833,6 +830,7 @@ export default function RootLayout() {
           lock overlay so users still know they are offline while locked.
         */}
         <OfflineBanner />
+        <GroupGoodbye />
         {/* OTA 업데이트를 조용히 받아 두었다가 1분 이상 비운 뒤 돌아올 때(또는 다음 실행) 적용 — 화면 표시 없음 */}
         <OtaAutoUpdater />
         {/*
@@ -865,10 +863,6 @@ export default function RootLayout() {
           <Stack.Screen name="couple/accept/[code]" />
           <Stack.Screen name="event/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="event/create" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="space/[id]" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="space/create" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="space/join" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="space/join/[code]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="settings/app-lock" options={{ presentation: 'modal' }} />
           {/* Sprint 15 TASK-1510 — 4-digit PIN settings screen. */}
           <Stack.Screen name="settings/pin" options={{ presentation: 'modal' }} />

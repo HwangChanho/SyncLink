@@ -31,14 +31,13 @@
         "applinks:synclink.pages.dev"
       ],
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "프로필 사진 변경에 사용됩니다.",
+        "NSPhotoLibraryUsageDescription": "둘의 사진과 프로필 사진을 고르는 데 사용됩니다.",
         "NSPhotoLibraryAddUsageDescription": "둘의 사진을 내 앨범에 저장하는 데 사용됩니다.",
         "NSCameraUsageDescription": "프로필 사진 촬영에 사용됩니다.",
         "NSUserNotificationsUsageDescription": "일정 리마인더 알림을 전송합니다.",
         "NSMicrophoneUsageDescription": "음성으로 일정을 입력하는 데 사용됩니다.",
         "NSSpeechRecognitionUsageDescription": "음성을 텍스트로 변환하여 일정을 입력합니다.",
         "NSFaceIDUsageDescription": "앱 잠금 기능을 위해 Face ID를 사용합니다.",
-        "NSContactsUsageDescription": "Space 멤버를 초대할 때 연락처에서 친구를 검색하기 위해 사용됩니다. 선택한 연락처만 초대 메시지를 보낼 때 일시적으로 참조합니다.",
         "NSUserTrackingUsageDescription": "이 앱은 개인화된 광고를 표시하기 위해 기기 간 활동을 연결할 수 있는 권한을 요청합니다. 거부해도 앱 기능에 제한은 없으며, 광고가 개인화되지 않은 형태로 표시됩니다.",
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDisplayName": "우리하루",
@@ -84,8 +83,7 @@
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT",
-        "com.google.android.gms.permission.AD_ID",
-        "android.permission.READ_CONTACTS"
+        "com.google.android.gms.permission.AD_ID"
       ]
     },
     "web": {
@@ -145,13 +143,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "프로필 사진 변경에 사용됩니다."
-        }
-      ],
-      [
-        "expo-contacts",
-        {
-          "contactsPermission": "Space 멤버를 초대할 때 연락처에서 친구를 검색하는 데 사용됩니다."
+          "photosPermission": "둘의 사진과 프로필 사진을 고르는 데 사용됩니다."
         }
       ],
       "@sentry/react-native",

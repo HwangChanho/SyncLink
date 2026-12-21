@@ -14,7 +14,6 @@
  * Related services:
  *  - eventShareService.ts  — share/unshare an event to a space
  *  - eventRealtimeService.ts — Supabase Realtime subscription
- *  - freeTimeService.ts    — free-time slot finder
  *
  * NOTE: Uses `supabase as any` workaround for supabase-js v2 Relationships
  * type limitation — same pattern as spaceService.ts.
