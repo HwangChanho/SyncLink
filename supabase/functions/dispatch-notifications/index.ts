@@ -3,10 +3,11 @@
  *
  * Drains `notifications_queue` and delivers pending push notifications via
  * the Expo Push API. Triggered every minute by pg_cron job
- * `space-activity-dispatch` (see migration 021).
+ * `space-activity-dispatch` (see migration 021) — 커플 알림은 들어온 순간에도 불린다(092).
+ * 두 호출이 겹쳐도 같은 줄은 한쪽만 집는다(claim_notifications).
  *
  * Flow:
- *   1. Fetch up to BATCH_SIZE rows where sent_at IS NULL AND retry_count < MAX_RETRY
+ *   1. Claim up to BATCH_SIZE rows where sent_at IS NULL AND retry_count < MAX_RETRY
  *   2. Re-resolve recipient push_token (may have changed since enqueue)
  *   3. Build per-row Expo Push messages (localized title + body)
  *   4. POST to Expo Push API in chunks of 100
@@ -43,7 +44,7 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended';
+type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing';
 
 /** 받는 사람 앱 언어(users.locale, 085) — null 이면 한국어 */
 type PushLocale = 'ko' | 'en' | 'ja' | 'zh';
@@ -74,6 +75,14 @@ interface ExpoPushMessage {
     event_id: string | null;
     queue_id: string;
   };
+}
+
+/** 화면에 안 뜨는 알림 — 앱이 뒤에서 깨어나 그림 위젯을 새로 그린다(글·소리 없음) */
+interface HeadlessPushMessage {
+  to: string;
+  _contentAvailable: true;
+  priority: 'high';
+  data: { type: 'couple_drawing' };
 }
 
 interface ExpoPushTicket {
@@ -131,6 +140,20 @@ function buildCoupleEnded(name: string | undefined, locale: PushLocale): { title
   }
 }
 
+/** 그림 알림 문구(092) — 본문은 «눌러서 답장»까지 한 번에 알린다. */
+function buildCoupleDrawing(name: string | undefined, locale: PushLocale): { title: string; body: string } {
+  switch (locale) {
+    case 'en':
+      return { title: `${name || 'Your partner'} sent you a drawing 🖍️`, body: 'Tap to see it' };
+    case 'ja':
+      return { title: `${name ? name + 'さん' : '相手'}が絵を送りました 🖍️`, body: 'タップして見る' };
+    case 'zh':
+      return { title: `${name || '对方'} 给你画了一张画 🖍️`, body: '点击查看' };
+    default:
+      return { title: `${name ? `${name}님이` : '상대가'} 그림을 보냈어요 🖍️`, body: '눌러서 보기' };
+  }
+}
+
 /** 일정 알림 한 줄 — «누가 · 무엇을 했다». 본문에는 일정 제목만 둔다. */
 const EVENT_PUSH: Record<PushLocale, {
   /** 별명 → 주어(비면 기본 호칭). 띄어쓰기까지 담는다 — 일본어는 붙여 쓴다 */
@@ -172,6 +195,8 @@ function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body:
       return buildCoupleNudge(name, locale);
     case 'couple_ended':
       return buildCoupleEnded(name, locale);
+    case 'couple_drawing':
+      return buildCoupleDrawing(name, locale);
   }
 }
 
@@ -183,7 +208,7 @@ function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body:
  * Throws on network failure — caller treats whole chunk as transient failure.
  */
 async function sendExpoChunk(
-  messages: ExpoPushMessage[],
+  messages: (ExpoPushMessage | HeadlessPushMessage)[],
 ): Promise<ExpoPushTicket[]> {
   const response = await fetch(EXPO_PUSH_URL, {
     method: 'POST',
@@ -236,12 +261,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   try {
     // ─── 1. Fetch pending queue rows ──────────────────────────────────────
     const { data: rows, error: fetchError } = await supabase
-      .from('notifications_queue')
-      .select('id, space_id, recipient_user_id, actor_user_id, event_id, type, payload, retry_count')
-      .is('sent_at', null)
-      .lt('retry_count', MAX_RETRY)
-      .order('created_at', { ascending: true })
-      .limit(BATCH_SIZE);
+      .rpc('claim_notifications', { p_limit: BATCH_SIZE, p_max_retry: MAX_RETRY });
 
     if (fetchError) throw fetchError;
     if (!rows || rows.length === 0) {
@@ -277,14 +297,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // ─── 3. Build messages, separating skip / send buckets ────────────────
     const messages: ExpoPushMessage[] = [];
     const messageRowIds: string[] = []; // parallel array — index ↔ queue row id
+    const headless: HeadlessPushMessage[] = []; // 그림 위젯을 새로 그리라는 조용한 알림
     const skipRowIds: string[] = []; // mark as sent to drop from queue (no retry)
 
     for (const row of queueRows) {
       const user = userMap.get(row.recipient_user_id);
 
       // Recipient gone, push disabled, no token, or per-category toggle off → drop
-      // 커플 콕 찌르기·연결 끊김은 «Space 활동» 분류가 아니므로 그 토글을 보지 않는다(전체 푸시 끄기만 따른다).
-      const isCouple = row.type === 'couple_nudge' || row.type === 'couple_ended';
+      // 커플 콕 찌르기·연결 끊김·그림은 «Space 활동» 분류가 아니므로 그 토글을 보지 않는다(전체 푸시 끄기만 따른다).
+      const isCouple = row.type.startsWith('couple_');
       if (
         !user ||
         !user.push_token ||
@@ -311,6 +332,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
         },
       });
       messageRowIds.push(row.id);
+      if (row.type === 'couple_drawing') {
+        headless.push({ to: user.push_token, _contentAvailable: true, priority: 'high', data: { type: 'couple_drawing' } });
+      }
     }
 
     // Mark skip rows as "sent" so they're removed from the pending pool.
@@ -352,6 +376,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
         JSON.stringify({ processed: queueRows.length, sent: 0, transient_error: errMsg }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
+    }
+
+    // 위젯 갱신용은 실패해도 그만이다 — 보이는 알림은 이미 갔고, 앱을 열면 위젯이 새로 그려진다
+    if (headless.length > 0) {
+      await sendExpoChunk(headless).catch((err: unknown) => {
+        console.warn('[dispatch-notifications] headless push failed:', err instanceof Error ? err.message : String(err));
+      });
     }
 
     // ─── 5. Process per-message tickets ───────────────────────────────────
