@@ -3,7 +3,7 @@
  *
  * Flow:
  *   - No PIN yet: "Enter new" → "Confirm" → save & enable.
- *   - PIN exists + enabled: "Enter current" → disable OR "Change" → re-enter.
+ *   - PIN exists + enabled: disable / change 둘 다 "Enter current" 를 먼저 묻는다(잠깐 빌린 사람이 번호를 바꿔 주인을 못 들어오게 하지 못하도록).
  *   - PIN exists but disabled: show "enable" / "change" / "remove" options.
  *
  * Route: /settings/pin
@@ -32,7 +32,8 @@ type Step =
   | 'menu'            // options screen (existing PIN)
   | 'enter_new'       // first step of setting a fresh PIN
   | 'confirm_new'     // second step — confirm match
-  | 'verify_current'  // confirm ownership before disable / change
+  | 'verify_change'   // confirm ownership before change
+  | 'verify_disable'  // confirm ownership before disable
   | 'change_new'      // new PIN after verifying current
   | 'change_confirm'; // confirm new PIN
 
@@ -124,8 +125,8 @@ export default function PinSettingsScreen() {
         // 이미 비밀번호가 있을 때 — 바꾸기 · 끄기 두 줄
         return (
           <CrayonBox seed={103} style={SETTINGS_CARD}>
-            <CrayonRow label={t('pin_lock.change')} onPress={() => { setDraftPin(null); setStep('change_new'); bumpReset(); }} testID="pin-change" />
-            <CrayonRow label={t('pin_lock.disable')} onPress={() => { setStep('verify_current'); bumpReset(); }} danger last testID="pin-disable" />
+            <CrayonRow label={t('pin_lock.change')} onPress={() => { setDraftPin(null); setStep('verify_change'); bumpReset(); }} testID="pin-change" />
+            <CrayonRow label={t('pin_lock.disable')} onPress={() => { setStep('verify_disable'); bumpReset(); }} danger last testID="pin-disable" />
           </CrayonBox>
         );
 
@@ -151,7 +152,8 @@ export default function PinSettingsScreen() {
           />
         );
 
-      case 'verify_current':
+      case 'verify_change':
+      case 'verify_disable':
         return (
           <PinPad
             label={t('pin_lock.title')}
@@ -159,9 +161,10 @@ export default function PinSettingsScreen() {
             subLabelIsError={!!error}
             onChange={(pin) => { if (pin.length === 0) setError(null); }}
             onComplete={(pin) => void handleVerifyCurrent(pin, () => {
-              // For the disable flow we jump straight to clearing the PIN.
-              // The change flow uses a separate transition via the menu buttons.
-              void handleDisable();
+              if (step === 'verify_disable') { void handleDisable(); return; }
+              // 바꾸기 — 주인이 맞으니 이제 새 번호를 받는다
+              setStep('change_new');
+              bumpReset();
             })}
             resetKey={resetKey}
           />
