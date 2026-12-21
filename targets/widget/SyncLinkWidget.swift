@@ -39,6 +39,8 @@ enum WidgetConfig {
   static let drawURL = URL(string: "synclink://couple/draw")
   /// 오늘의 질문 탭(app.json scheme)
   static let questionURL = URL(string: "synclink://question")
+  /// 캘린더 탭 — 할 일도 여기 있다
+  static let calendarURL = URL(string: "synclink://calendar")
 }
 
 // MARK: - Snapshot model (mirror of WidgetSnapshot in widgetDataService.ts)
@@ -911,7 +913,7 @@ struct SyncLinkCalendarWidget: Widget {
 
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: Provider()) { entry in
-      CalendarEntryView(entry: entry).paperBackground()
+      CalendarEntryView(entry: entry).paperBackground().widgetURL(WidgetConfig.calendarURL)
     }
     .configurationDisplayName("달력")
     .description("이번 달 둘의 일정을 한눈에.")
@@ -926,7 +928,7 @@ struct SyncLinkCheckWidget: Widget {
 
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: Provider()) { entry in
-      CheckEntryView(entry: entry).paperBackground()
+      CheckEntryView(entry: entry).paperBackground().widgetURL(WidgetConfig.calendarURL)
     }
     .configurationDisplayName("할 일")
     .description("홈 화면에서 바로 체크해요.")

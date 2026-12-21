@@ -36,6 +36,8 @@ export const WIDGET_ACTION_TOGGLE_TODO = 'TOGGLE_TODO';
 
 /** 오늘의 질문 탭 주소(app.json scheme) */
 export const QUESTION_URI = 'synclink://question';
+/** 캘린더 탭 주소 — 할 일도 여기 있다 */
+export const CALENDAR_URI = 'synclink://calendar';
 /** 그림 그리기 화면 주소 */
 export const DRAW_URI = 'synclink://couple/draw';
 

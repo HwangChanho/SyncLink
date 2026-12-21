@@ -10,7 +10,7 @@ import { monthWeeks } from '@/lib/coupleCalendar';
 import { readWidgetCouple } from '@/lib/widgetCouple';
 import type { WidgetSnapshot } from '@/services/widgetDataService';
 import { DaysNumber, Heart } from './shared/parts';
-import { FILL_COLUMN, FILL_ROW, PAPER_STYLE, WIDGET_FONT, toLocalDateKey } from './shared/theme';
+import { CALENDAR_URI, FILL_COLUMN, FILL_ROW, PAPER_STYLE, WIDGET_FONT, toLocalDateKey } from './shared/theme';
 
 interface Props {
   snapshot: WidgetSnapshot | null;
@@ -38,7 +38,7 @@ export function CalendarWidget({ snapshot }: Props) {
   const milestones = new Set((snapshot?.couple?.milestones ?? []).map((m) => m.date));
 
   return (
-    <FlexWidget clickAction="OPEN_APP" style={PAPER_STYLE}>
+    <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: CALENDAR_URI }} style={PAPER_STYLE}>
       <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <TextWidget text={month} style={{ fontFamily: WIDGET_FONT, fontSize: 22, color: CRAYON.ink }} />
         {days != null && (

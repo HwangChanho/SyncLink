@@ -8,7 +8,7 @@ import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { CRAYON } from '@/constants/coupleTheme';
 import type { WidgetSnapshot } from '@/services/widgetDataService';
 import { TodoRow } from './shared/parts';
-import { FILL_COLUMN, PAPER_STYLE } from './shared/theme';
+import { CALENDAR_URI, FILL_COLUMN, PAPER_STYLE } from './shared/theme';
 
 interface Props {
   snapshot: WidgetSnapshot | null;
@@ -27,9 +27,10 @@ export function CheckWidget({ snapshot, height }: Props) {
 
   return (
     <FlexWidget style={PAPER_STYLE}>
-      {/* 머리줄만 앱을 연다 — 아래 줄은 체크 전용이라 헷갈리지 않는다 */}
+      {/* 머리줄만 캘린더 탭을 연다 — 아래 줄은 체크 전용이라 헷갈리지 않는다 */}
       <FlexWidget
-        clickAction="OPEN_APP"
+        clickAction="OPEN_URI"
+        clickActionData={{ uri: CALENDAR_URI }}
         style={{ width: 'match_parent', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}
       >
         <TextWidget text={snapshot?.text?.todo ?? '할 일'} style={{ fontSize: 14, fontWeight: '700', color: CRAYON.ink }} />
@@ -37,7 +38,7 @@ export function CheckWidget({ snapshot, height }: Props) {
       </FlexWidget>
 
       {todos.length === 0 ? (
-        <FlexWidget clickAction="OPEN_APP" style={{ ...FILL_COLUMN, width: 'match_parent', justifyContent: 'center', alignItems: 'center' }}>
+        <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: CALENDAR_URI }} style={{ ...FILL_COLUMN, width: 'match_parent', justifyContent: 'center', alignItems: 'center' }}>
           <TextWidget text={snapshot?.text?.todoEmpty ?? '다 했어요'} style={{ fontSize: 14, color: CRAYON.inkSub }} />
         </FlexWidget>
       ) : (
