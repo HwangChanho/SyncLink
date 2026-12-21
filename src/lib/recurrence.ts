@@ -10,10 +10,10 @@
  *  - 'daily': 매일
  *  - 'weekly': 매 7일 (start_at 의 요일에)
  *  - 'custom_weekly': repeat_weekdays 배열 (0=일 ~ 6=토) 의 각 요일
- *  - 'monthly': 매월 같은 일자
- *  - 'yearly': 매년 같은 월/일
+ *  - 'monthly': 매월 같은 일자(31일이 없는 달은 말일)
+ *  - 'yearly': 매년 같은 월/일(2월 29일은 평년에 28일)
  *
- * 안전 한도: 한 event 당 최대 366 occurrence (큰 range 에서 무한 loop 방어).
+ * 안전 한도: 한 번에 최대 366 occurrence (큰 range 에서 무한 loop 방어).
  */
 
 import { formatLocalDate } from '@/lib/coupleDays';
@@ -43,6 +43,29 @@ interface ExpandableEvent extends EventSummary {
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_OCCURRENCES = 366;
+
+/** 시작에서 months 달 뒤 — 그 달에 없는 날짜는 말일로(31일 → 2월 28일). 앞 회차가 아니라 늘 처음 날짜에서 셈해 밀리지 않는다 */
+function addMonths(start: Date, months: number): Date {
+  const next = new Date(start);
+  next.setDate(1);
+  next.setMonth(next.getMonth() + months);
+  const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+  next.setDate(Math.min(start.getDate(), lastDay));
+  return next;
+}
+/** 시작에서 days 일 뒤 — 시각은 그대로(서머타임이 있어도) */
+function addDays(start: Date, days: number): Date {
+  const next = new Date(start);
+  next.setDate(next.getDate() + days);
+  return next;
+}
+/** 규칙별 n 번째 회차와, 회차 사이의 가장 긴 간격(일) */
+const STEP: Record<string, { nth: (start: Date, n: number) => Date; maxDays: number }> = {
+  daily: { nth: addDays, maxDays: 1 },
+  weekly: { nth: (start, n) => addDays(start, 7 * n), maxDays: 7 },
+  monthly: { nth: addMonths, maxDays: 31 },
+  yearly: { nth: (start, n) => addMonths(start, 12 * n), maxDays: 366 },
+};
 
 /**
  * 한 event 를 [rangeStart, rangeEnd] 안의 occurrence array 로 펼친다.
@@ -86,26 +109,12 @@ export function expandRecurrence(
     return true;
   };
 
-  if (rt === 'daily') {
-    const cursor = new Date(originalStart);
-    let i = 0;
-    while (i < MAX_OCCURRENCES) {
-      if (!pushOccurrence(new Date(cursor))) break;
-      cursor.setTime(cursor.getTime() + ONE_DAY_MS);
-      i += 1;
-    }
-    return results;
-  }
-
-  if (rt === 'weekly') {
-    // 같은 요일에 매 7일
-    const cursor = new Date(originalStart);
-    let i = 0;
-    while (i < MAX_OCCURRENCES) {
-      if (!pushOccurrence(new Date(cursor))) break;
-      cursor.setTime(cursor.getTime() + 7 * ONE_DAY_MS);
-      i += 1;
-    }
+  const step = STEP[rt];
+  if (step) {
+    // 보이는 범위 바로 앞 회차부터 시작한다 — 처음부터 세면 오래된 반복은 한도(366)에 걸려 사라진다
+    const elapsedDays = (rangeStart.getTime() - originalEnd.getTime()) / ONE_DAY_MS;
+    let n = Math.max(0, Math.floor(elapsedDays / step.maxDays) - 1);
+    while (results.length < MAX_OCCURRENCES && pushOccurrence(step.nth(originalStart, n))) n += 1;
     return results;
   }
 
@@ -125,28 +134,6 @@ export function expandRecurrence(
         if (!pushOccurrence(new Date(dayCursor))) break;
       }
       dayCursor.setTime(dayCursor.getTime() + ONE_DAY_MS);
-      i += 1;
-    }
-    return results;
-  }
-
-  if (rt === 'monthly') {
-    const cursor = new Date(originalStart);
-    let i = 0;
-    while (i < MAX_OCCURRENCES) {
-      if (!pushOccurrence(new Date(cursor))) break;
-      cursor.setMonth(cursor.getMonth() + 1);
-      i += 1;
-    }
-    return results;
-  }
-
-  if (rt === 'yearly') {
-    const cursor = new Date(originalStart);
-    let i = 0;
-    while (i < MAX_OCCURRENCES) {
-      if (!pushOccurrence(new Date(cursor))) break;
-      cursor.setFullYear(cursor.getFullYear() + 1);
       i += 1;
     }
     return results;
