@@ -43,6 +43,8 @@ export interface CoupleHomeViewProps {
   nudging: boolean;
   nudgeNotice: string | null;
   todayItems: TodayItem[];
+  /** 오늘 일정을 아직 읽는 중(예시 화면은 늘 다 읽은 상태) */
+  todayLoading?: boolean | undefined;
   /** null = 아직 읽는 중 */
   photos: CouplePhoto[] | null;
   savingDate: boolean;
@@ -71,7 +73,7 @@ export interface CoupleHomeViewProps {
 export function CoupleHomeView(props: CoupleHomeViewProps) {
   const {
     myName, partnerName, startedOn, milestone, questionView, questionState, nudging, nudgeNotice,
-    todayItems, photos, savingDate, notice, badge, afterHero, location, refreshing, onRefresh,
+    todayItems, todayLoading, photos, savingDate, notice, badge, afterHero, location, refreshing, onRefresh,
     onPickDate, onCall, onNudge, onOpenQuestion, onOpenToday, onCompleteTodo, onOpenPhotos, onDraw,
   } = props;
 
@@ -108,7 +110,7 @@ export function CoupleHomeView(props: CoupleHomeViewProps) {
           onNudge={onNudge}
           onOpen={onOpenQuestion}
         />
-        <TodayCard items={todayItems} onCompleteTodo={onCompleteTodo} onOpen={onOpenToday} />
+        <TodayCard items={todayItems} loading={todayLoading} onCompleteTodo={onCompleteTodo} onOpen={onOpenToday} />
         <PhotoPair photos={photos} onOpen={onOpenPhotos} />
         <View style={styles.bottom} />
       </ScrollView>

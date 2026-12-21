@@ -47,6 +47,8 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
   // ── 오늘 일정·할 일(기존 store — 캘린더와 같은 값) ─────────────────────────
   const fetchEvents = useEventStore((s) => s.fetchEvents);
   const eventsByDate = useEventStore((s) => s.eventsByDate);
+  /** 오늘 일정을 한 번은 읽었거나 읽기에 실패했나(실패해도 일정은 넣을 수 있어야 한다) */
+  const todayRead = useEventStore((s) => s.fetchedDateKeys.has(formatLocalDate(new Date())) || s.error !== null);
   const todos = useTodoStore((s) => s.todos);
   const fetchTodos = useTodoStore((s) => s.fetchTodos);
   const toggleTodo = useTodoStore((s) => s.toggleTodo);
@@ -131,6 +133,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       nudging={home.nudging}
       nudgeNotice={home.nudgeNotice}
       todayItems={todayItems}
+      todayLoading={!todayRead}
       photos={home.photos}
       savingDate={savingDate}
       location={partnerName && (where || wasOn !== null) ? (

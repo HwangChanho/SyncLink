@@ -31,12 +31,14 @@ export interface TodayItem {
 
 export interface TodayCardProps {
   items: TodayItem[];
+  /** 오늘 일정을 아직 못 읽었나 — 그동안은 «비었다»고 말하지 않고 자리만 비워 둔다 */
+  loading?: boolean | undefined;
   onCompleteTodo: (todoId: string) => void;
   /** 제목·줄 글 자리를 눌렀을 때(실제 = 캘린더 · 예시 = 로그인 안내) */
   onOpen: () => void;
 }
 
-export function TodayCard({ items, onCompleteTodo, onOpen }: TodayCardProps) {
+export function TodayCard({ items, loading = false, onCompleteTodo, onOpen }: TodayCardProps) {
   const { t } = useTranslation();
   const shown = items.slice(0, TODAY_MAX_ROWS);
   const more = items.length - shown.length;
@@ -45,7 +47,7 @@ export function TodayCard({ items, onCompleteTodo, onOpen }: TodayCardProps) {
     <CrayonBox seed={23} style={styles.card} testID="couple-home-today">
       <Pressable onPress={onOpen} accessibilityRole="button" testID="couple-home-today-open">
         <Text style={styles.title}>{t('couple.h_today')}</Text>
-        {shown.length === 0 && <Text style={[styles.empty, styles.emptyGap]}>{t('couple.h_today_empty')}</Text>}
+        {shown.length === 0 && <Text style={[styles.empty, styles.emptyGap]}>{loading ? ' ' : t('couple.h_today_empty')}</Text>}
       </Pressable>
       {shown.map((item) => (
         <View key={item.key} style={styles.row}>
