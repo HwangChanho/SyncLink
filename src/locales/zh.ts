@@ -615,6 +615,8 @@ const zh = {
   },
 
   nl: {
+    /** 2.0 — 입력창에 지우기·고치기를 말로 쓰면 보여 주는 한 줄(AI 비서 뺌, LEAD 12-21) */
+    edit_by_tap: '点日历上的日程来修改',
     placeholder: '添加日程…',
     /** 홈·캘린더 하단 입력바 전용(2026-09-13 LEAD 문구). 공용 placeholder 는 노트·할 일도 쓴다. */
     inputBarPlaceholder: '添加日程…',
@@ -978,6 +980,21 @@ const zh = {
     c_prev: '上个月',
     c_next: '下个月',
     demo_calendar_cta: '登录后添加日程',
+    // 2.0 마이(시안 mock-my.png ①, 12-21)
+    my_name: '我的名字',
+    my_name_placeholder: '对方看到的名字',
+    my_started_on: '在一起的日子',
+    my_set: '设置',
+    my_pro_free_sub: '一人付费两人都能用',
+    my_pro_active: '使用中',
+    my_notifications: '通知',
+    my_language: '语言',
+    my_support: '联系我们',
+    my_account: '账号',
+    my_app_lock: '应用锁',
+    my_country: '国家',
+    my_licenses: '开源许可',
+    my_rate: '给个好评',
   },
 } as const;
 

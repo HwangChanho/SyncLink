@@ -7,7 +7,6 @@
  * - [x] src/app/_layout.tsx — 루트 레이아웃 렌더링
  * - [x] src/app/(tabs)/index.tsx — 홈 탭 placeholder 렌더링
  * - [x] src/app/(tabs)/calendar.tsx — 캘린더 탭 placeholder 렌더링
- * - [x] src/app/(tabs)/planner.tsx — 플래너 탭 placeholder 렌더링
  * - [x] src/app/(tabs)/my.tsx — My 탭 placeholder 렌더링
  * - [x] src/app/event/[id].tsx — 이벤트 상세 placeholder 렌더링
  * - [x] src/app/space/[id].tsx — Space 상세 placeholder 렌더링
@@ -76,7 +75,6 @@ jest.mock('expo-status-bar', () => ({
 
 import HomeScreen from '@/app/(tabs)/index';
 import CalendarScreen from '@/app/(tabs)/calendar';
-import PlannerScreen from '@/app/(tabs)/planner';
 import MyScreen from '@/app/(tabs)/my';
 
 // ─── TASK-004: 탭 화면 렌더링 검증 ───────────────────────────────────────────
@@ -101,11 +99,6 @@ describe('TASK-004: Tab screens render without crashing', () => {
     const { queryByText } = render(<CalendarScreen />);
     // 크래시 없이 렌더링되었는지 확인
     // (어떤 텍스트라도 렌더링되면 성공)
-    expect(true).toBeTruthy();
-  });
-
-  it('PlannerScreen renders', () => {
-    render(<PlannerScreen />);
     expect(true).toBeTruthy();
   });
 

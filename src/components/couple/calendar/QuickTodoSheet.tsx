@@ -3,14 +3,10 @@
  *
  * 제목 한 줄만 적고 저장 — 날짜는 고른 날로 정해져 있다. 옛 플래너의 할 일 시트(메모·중요도·분류·첨부)는
  * 커플 화면 원칙(«글은 적게 · 한 번 누름»)에 비해 무거워 쓰지 않는다.
- * 저장이 끝나면 닫는다. 실패하면 열린 채로 한 줄 알림.
+ * 모양·저장 흐름은 공용 CrayonInputSheet(마이 «내 이름»과 같은 시트)에 맡긴다.
  */
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Text, TextInput } from '@/components/common/AppText';
-import { CrayonButton } from '@/components/couple/CrayonButton';
-import { CRAYON } from '@/constants/coupleTheme';
+import { CrayonInputSheet } from '@/components/couple/CrayonInputSheet';
 
 export interface QuickTodoSheetProps {
   visible: boolean;
@@ -26,69 +22,16 @@ export interface QuickTodoSheetProps {
 
 export function QuickTodoSheet({ visible, dateLabel, onClose, onSave }: QuickTodoSheetProps) {
   const { t } = useTranslation();
-  const [title, setTitle] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  // 열 때마다 비운다
-  useEffect(() => {
-    if (visible) { setTitle(''); setFailed(false); }
-  }, [visible]);
-
-  const trimmed = title.trim();
-  const save = async () => {
-    if (!trimmed || saving) return;
-    setSaving(true);
-    setFailed(false);
-    const ok = await onSave(trimmed);
-    setSaving(false);
-    if (ok) onClose(); else setFailed(true);
-  };
-
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('common.close')} />
-        <View style={styles.sheet} testID="couple-cal-todo-sheet">
-          <Text style={styles.head}>{`${dateLabel} · ${t('couple.c_todo')}`}</Text>
-          <TextInput
-            value={title}
-            onChangeText={setTitle}
-            placeholder={t('couple.c_todo_placeholder')}
-            placeholderTextColor={CRAYON.inkSub}
-            style={styles.input}
-            autoFocus
-            returnKeyType="done"
-            onSubmitEditing={() => { void save(); }}
-            maxLength={200}
-            testID="couple-cal-todo-input"
-          />
-          {failed && <Text style={styles.error}>{t('couple.err_unknown')}</Text>}
-          <CrayonButton
-            label={t('common.save')}
-            onPress={() => { void save(); }}
-            disabled={!trimmed}
-            loading={saving}
-            testID="couple-cal-todo-save"
-          />
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    <CrayonInputSheet
+      visible={visible}
+      title={`${dateLabel} · ${t('couple.c_todo')}`}
+      placeholder={t('couple.c_todo_placeholder')}
+      onClose={onClose}
+      onSave={onSave}
+      testID="couple-cal-todo-sheet"
+      inputTestID="couple-cal-todo-input"
+      saveTestID="couple-cal-todo-save"
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  fill: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(30,26,23,0.35)' },
-  sheet: {
-    backgroundColor: CRAYON.paper, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32, gap: 14,
-    width: '100%', maxWidth: 480, alignSelf: 'center',
-  },
-  head: { fontSize: 15, fontWeight: '700', color: CRAYON.ink },
-  input: {
-    borderWidth: 2, borderColor: CRAYON.ink, borderRadius: 14, backgroundColor: CRAYON.card,
-    paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: CRAYON.ink,
-  },
-  error: { fontSize: 13, color: CRAYON.danger },
-});

@@ -24,7 +24,7 @@ export interface CrayonButtonProps {
   loading?: boolean;
   /** 글자 앞 작은 그림 */
   icon?: ReactNode;
-  testID?: string;
+  testID?: string | undefined;
 }
 
 /** 종류별 바탕·선·글자 색 */

@@ -612,6 +612,8 @@ const ja = {
   },
 
   nl: {
+    /** 2.0 — 입력창에 지우기·고치기를 말로 쓰면 보여 주는 한 줄(AI 비서 뺌, LEAD 12-21) */
+    edit_by_tap: 'カレンダーの予定をタップして直してね',
     placeholder: '予定を入力…',
     /** 홈·캘린더 하단 입력바 전용(2026-09-13 LEAD 문구). 공용 placeholder 는 노트·할 일도 쓴다. */
     inputBarPlaceholder: '予定を登録…',
@@ -975,6 +977,21 @@ const ja = {
     c_prev: '前の月',
     c_next: '次の月',
     demo_calendar_cta: 'ログインして予定を追加',
+    // 2.0 마이(시안 mock-my.png ①, 12-21)
+    my_name: '自分の名前',
+    my_name_placeholder: '相手に見える名前',
+    my_started_on: '付き合った日',
+    my_set: '決める',
+    my_pro_free_sub: 'ひとりが払えばふたりとも',
+    my_pro_active: '利用中',
+    my_notifications: '通知',
+    my_language: '言語',
+    my_support: 'お問い合わせ',
+    my_account: 'アカウント',
+    my_app_lock: 'アプリロック',
+    my_country: '国',
+    my_licenses: 'オープンソースライセンス',
+    my_rate: 'レビューを書く',
   },
 } as const;
 

@@ -50,11 +50,6 @@ import { useBrandFontsReady } from '@/lib/brandFontsReady';
 import { PopOnActivate } from '@/components/motion/PopOnActivate';
 import { markJustActivated } from '@/components/motion/activationRegistry';
 import { LanguageButton } from '@/components/common/LanguageButton';
-import {
-  useAppearanceStore,
-  HEADER_TITLE_COLOR_HEX,
-} from '@/stores/appearanceStore';
-import { contrastingTextColor } from '@/lib/colorContrast';
 // 2.0 커플 연결(단계 C): 커플이 없으면 시작 화면 · 받은 초대가 있으면 수락 화면 · 연결 순간 축하 장면
 import { useCoupleGate } from '@/hooks/useCoupleGate';
 import { ConnectedCelebration } from '@/components/couple/ConnectedCelebration';
@@ -78,7 +73,6 @@ export default function TabLayout() {
   // Resolve active theme colors for dark mode support (TASK-700)
   const colors = useColors();
   const { t } = useTranslation();
-  const headerTitleColor = useAppearanceStore((s) => s.headerTitleColor);
   // Use the actual home-indicator inset so the tab bar always clears it.
   // The previous hardcoded `+ 20` on iOS was an approximation that left
   // child screens (NLInputBar, FAB) sitting too close to the home bar on
@@ -91,16 +85,10 @@ export default function TabLayout() {
   // 2.0 커플 연결 이동 규칙 — 판단 전에는 종이 바탕만(탭이 번쩍 보였다 넘어가는 것 방지)
   const coupleGate = useCoupleGate();
 
-  // The colour the user picked in /settings/appearance is now applied as
-  // the **header background** (the strip surrounding the title). When the
-  // option is "default" we fall back to the theme background so dark mode
-  // still looks native. The title + back-chevron + LanguageButton tint use
-  // an automatically computed contrasting colour so any swatch stays legible.
-  const accentHex = HEADER_TITLE_COLOR_HEX[headerTitleColor];
-  const headerBg     = accentHex ?? colors.background;
-  const headerFg     = accentHex
-    ? contrastingTextColor(accentHex)
-    : colors.textPrimary;
+  // 2.0(LEAD 12-21 «코랄 하나»): 강조색 고르기를 없앴다 → 머리글은 늘 종이 바탕 + 잉크 글자.
+  // (예전에 강조색을 골라 둔 사용자도 저장값과 무관하게 같은 모습)
+  const headerBg = colors.background;
+  const headerFg = colors.textPrimary;
 
   if (coupleGate.redirect) return <Redirect href={coupleGate.redirect} />;
   if (coupleGate.waiting) return <View style={{ flex: 1, backgroundColor: CRAYON.paper }} />;
@@ -158,9 +146,7 @@ export default function TabLayout() {
           paddingVertical: 0,
           marginVertical: 0,
         },
-        // Pass headerFg so the button color matches the header title/tint
-        // when a custom accent background is active (Appearance settings).
-        // Falls back to colors.textPrimary inside LanguageButton when no accentHex.
+        // 머리글 글자색과 같은 잉크색
         headerRight: () => <LanguageButton tintColor={headerFg} />,
         // 크레용 다이어리 탭 바(시안 couple-mock.html .tabbar): 종이 바탕 · 윗줄 없음 · 고른 탭 = 잉크, 나머지 = 잉크 보조
         tabBarActiveTintColor: CRAYON.ink,
@@ -239,6 +225,8 @@ export default function TabLayout() {
         name="my"
         options={{
           title: t('tabs.my'),
+          // 2.0 마이는 화면 안에 손글씨 제목을 둔다(다른 커플 탭과 같음) — 머리글을 켜면 제목이 두 번 보인다
+          headerShown: false,
           tabBarButtonTestID: 'tab-button-my',
           tabBarIcon: ({ color, focused }) => (
             <PopOnActivate active={focused} activationKey="tab:my">
@@ -247,21 +235,8 @@ export default function TabLayout() {
           ),
         }}
       />
-      {/* 2.0 커플 앱(12-20 LEAD «탭 5개: 홈·캘린더·질문·사진·마이»): 플래너(할 일)는 캘린더 날짜 카드 안으로,
-          스페이스(그룹)는 빠진다. 라우트 파일은 옛 화면 정리(단계 D «빼는 기능 진입점 제거») 전까지 숨김으로 남긴다. */}
-      <Tabs.Screen
-        name="planner"
-        options={{
-          href: null,
-          title: t('tabs.planner'),
-          tabBarButtonTestID: 'tab-button-planner',
-          tabBarIcon: ({ color, focused }) => (
-            <PopOnActivate active={focused} activationKey="tab:planner">
-              <Ionicons name={focused ? 'list' : 'list-outline'} size={22} color={color} />
-            </PopOnActivate>
-          ),
-        }}
-      />
+      {/* 2.0 커플 앱(12-20 LEAD «탭 5개: 홈·캘린더·질문·사진·마이»): 플래너(할 일)는 캘린더 날짜 카드 안으로
+          옮겨 화면 파일을 지웠다(12-21). 스페이스(그룹)는 단계 I(안내·유예 뒤 삭제)까지 숨김으로 남긴다. */}
       <Tabs.Screen
         name="spaces"
         options={{
@@ -271,25 +246,6 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <PopOnActivate active={focused} activationKey="tab:spaces">
               <Ionicons name={focused ? 'people' : 'people-outline'} size={22} color={color} />
-            </PopOnActivate>
-          ),
-        }}
-      />
-      {/* 분석 탭 — 2026-08-28 LEAD 결정으로 제거. 코드 주석이 스스로 "Phase 2 스켈레톤"
-          이라고 밝히던 미완성 화면이었다. 탭·바로가기 어디에도 진입점을 두지 않는다.
-          라우트 파일(`analytics.tsx`)은 되살릴 수 있게 남겨 둔다 — 되살리려면
-          아래 `href: null` 을 지우면 된다(2026-06-08 에 같은 방식으로 복구한 적 있다).
-          🔑 2026-09-20 탭 재배치 때 이 블록을 **맨 아래로** 내렸다 — 숨긴 라우트라
-          위치가 탭바에 영향을 주지 않는다. 되살린다면 원하는 노출 위치로 옮길 것. */}
-      <Tabs.Screen
-        name="analytics"
-        options={{
-          href: null,
-          title: t('tabs.analytics', { defaultValue: '분석' }),
-          tabBarButtonTestID: 'tab-button-analytics',
-          tabBarIcon: ({ color, focused }) => (
-            <PopOnActivate active={focused} activationKey="tab:analytics">
-              <Ionicons name={focused ? 'analytics' : 'analytics-outline'} size={22} color={color} />
             </PopOnActivate>
           ),
         }}

@@ -111,7 +111,7 @@ interface Props {
 /**
  * v1.2.8 — 결과가 "조정 필요" 한지 판단.
  *
- * 트리거 (any → AI 비서 모달로 이동):
+ * 트리거 (any → 미리 채운 일정 만들기 화면으로 이동, 2.0 부터. 예전엔 AI 비서 모달):
  *  1. confidence === 'low'                      — 추출 실패 신호 명확
  *  2. confidence === 'medium' AND startAt 없음  — 시간 모호
  *  3. title 이 비어있거나 12자 초과              — 잡설 그대로 들어옴
@@ -477,17 +477,15 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
 
     Keyboard.dismiss();
 
-    // v1.2.9 — 삭제/취소/수정 의도가 감지되면 즉시 /chat 으로 핸드오프.
-    // AI 비서가 후보 탐색 → 한 번 더 확인 → deleteEvent/updateEvent 호출.
-    // (createEvent 와 달리 단일 미리보기 흐름으로 처리하면 위험.)
+    // 삭제/취소/수정 의도는 이 입력창이 처리하지 않는다(새 일정 만들기 전용).
+    // 예전엔 AI 비서(/chat)로 넘겼지만 2.0(LEAD 12-21 «AI 비서 뺌»)에서 비서가 없어져
+    // «일정을 눌러 고쳐요» 한 줄만 보여 준다. 쓴 글은 지우지 않는다(바로 고쳐 쓸 수 있게).
+    // (createEvent 와 달리 단일 미리보기 흐름으로 지우기·고치기를 처리하면 위험하다.)
     const intentRe = /(삭제|취소|지워|없애|제거|delete|cancel|remove)|(?:바꿔|수정|변경|옮겨|미뤄)/;
     if (!hasImages && intentRe.test(trimmed)) {
-      setInputState('idle');
-      setDraftText('');
-      router.push({
-        pathname: '/chat',
-        params: { prefill: trimmed },
-      });
+      setErrorMsg(t('nl.edit_by_tap'));
+      setInputState('error');
+      setTimeout(() => setInputState('idle'), 4000);
       return;
     }
 
@@ -567,18 +565,17 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
       return;
     }
 
-    // v1.2.8 — LEAD: "조정이 필요한 일정은 AI 비서로 넘어가서 조율" —
-    // 단일 결과인데 confidence 가 high 가 아니거나 핵심 필드 (title/startAt)
-    // 가 모호하면 ConfirmModal 안 띄우고 바로 /chat 으로 raw text 전달.
-    // AI 비서가 사용자와 채팅으로 제목·시간 조율 후 직접 등록.
+    // 단일 결과인데 confidence 가 high 가 아니거나 핵심 필드(title/startAt)가 모호하면
+    // 미리보기 대신 «읽은 만큼 채운» 일정 만들기 화면을 연다 — 거기서 제목·시간을 바로 고친다.
+    // (예전 v1.2.8 은 AI 비서(/chat)로 넘겨 대화로 조율했다 → 2.0 에서 비서를 뺌, LEAD 12-21)
     const head = results[0];
     if (results.length === 1 && head && shouldHandoffToAssistant(head)) {
       setInputState('idle');
       setDraftText('');
       if (hasImages) setDraftImages(() => []);
       router.push({
-        pathname: '/chat',
-        params: { prefill: trimmed },
+        pathname: '/event/create',
+        params: buildPrefillParams(head),
       });
       return;
     }
@@ -982,25 +979,6 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
           {...(Platform.OS === 'web' ? { rows: 1 } : {})}
         />
 
-        {/* v1.2.9 — AI 비서 명시 호출 버튼. 텍스트 있으면 prefill 로 push,
-            없으면 빈 채팅 열기. NLInputBar 와 /chat 을 단일 진입점으로 통합. */}
-        <Pressable
-          style={styles.assistantButton}
-          onPress={() => {
-            const trimmed = text.trim();
-            setDraftText('');
-            setInputState('idle');
-            router.push({
-              pathname: '/chat',
-              ...(trimmed ? { params: { prefill: trimmed } } : {}),
-            });
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="AI 비서로 이동"
-        >
-          <Ionicons name="sparkles" size={16} color={colors.primary} />
-        </Pressable>
-
         <Pressable
           style={[
             styles.sendButton,
@@ -1182,14 +1160,6 @@ function makeStyles(colors: ReturnType<typeof useColors>) {
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  assistantButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryLight,
   },
   micButtonActive: {
     backgroundColor: colors.primaryLight,

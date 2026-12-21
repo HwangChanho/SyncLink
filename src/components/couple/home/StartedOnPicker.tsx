@@ -4,9 +4,11 @@
  *   - 앱: 누르면 날짜 모달(DateTimeModal, 날짜만)
  *   - 웹: 버튼 위에 투명한 <input type="date"> 를 겹쳐, 누르면 브라우저 달력이 바로 뜬다(showPicker)
  * 미래 날짜는 받지 않는다(오늘로 맞춘다 — 시작 화면과 같은 규칙).
+ *
+ * children 을 주면 «사귄 날 정하기» 버튼 대신 그것을 누름 부분으로 쓴다(마이의 «사귄 날» 줄).
  */
-import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { DateTimeModal } from '@/components/common/DateTimeModal';
@@ -19,9 +21,16 @@ export interface StartedOnPickerProps {
   saving: boolean;
   /** 고른 날 'YYYY-MM-DD' */
   onPick: (value: string) => void;
+  /**
+   * 보이는 누름 부분(없으면 «사귄 날 정하기» 버튼). 줄 모양 등 다른 겉모습을 쓸 때 준다.
+   * 웹: 이 위에 투명 날짜 입력칸이 겹친다 · 앱: 누르면 날짜 모달.
+   */
+  children?: ReactNode | undefined;
+  /** children 을 쓸 때 앱 누름 부분의 testID */
+  testID?: string | undefined;
 }
 
-export function StartedOnPicker({ value, saving, onPick }: StartedOnPickerProps) {
+export function StartedOnPicker({ value, saving, onPick, children, testID }: StartedOnPickerProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const today = new Date();
@@ -29,8 +38,8 @@ export function StartedOnPicker({ value, saving, onPick }: StartedOnPickerProps)
 
   if (Platform.OS === 'web') {
     return (
-      <View style={styles.wrap}>
-        <CrayonButton label={t('couple.h_set_date')} variant="secondary" onPress={() => undefined} loading={saving} testID="couple-home-set-date" />
+      <View style={children ? styles.wrapFull : styles.wrap}>
+        {children ?? <CrayonButton label={t('couple.h_set_date')} variant="secondary" onPress={() => undefined} loading={saving} testID="couple-home-set-date" />}
         {!saving && (
           <input
             type="date"
@@ -52,8 +61,10 @@ export function StartedOnPicker({ value, saving, onPick }: StartedOnPickerProps)
   }
 
   return (
-    <View style={styles.wrap}>
-      <CrayonButton label={t('couple.h_set_date')} variant="secondary" onPress={() => setOpen(true)} loading={saving} testID="couple-home-set-date" />
+    <View style={children ? styles.wrapFull : styles.wrap}>
+      {children
+        ? <Pressable onPress={() => setOpen(true)} disabled={saving} accessibilityRole="button" testID={testID}>{children}</Pressable>
+        : <CrayonButton label={t('couple.h_set_date')} variant="secondary" onPress={() => setOpen(true)} loading={saving} testID="couple-home-set-date" />}
       <DateTimeModal
         visible={open}
         initialValue={(value ? parseLocalDate(value) : null) ?? today}
@@ -70,4 +81,6 @@ export function StartedOnPicker({ value, saving, onPick }: StartedOnPickerProps)
 
 const styles = StyleSheet.create({
   wrap: { width: '75%', alignSelf: 'center' },
+  /** children(줄 모양)을 쓸 때 — 부모 폭 그대로 */
+  wrapFull: { width: '100%' },
 });

@@ -63,8 +63,7 @@ import { useColors } from '@/hooks/useColors';
 import { APP_BRAND } from '@/constants/config';
 import { logError } from '@/lib/errorLogger';
 import { useOnboardingStore } from '@/stores/onboardingStore';
-import { useAppearanceStore, initAppearanceStore } from '@/stores/appearanceStore';
-import { useNoteSettingsStore } from '@/stores/noteSettingsStore';
+import { initAppearanceStore } from '@/stores/appearanceStore';
 import { trackFunnel } from '@/services/funnelService';
 import { useFonts } from 'expo-font';
 import { BRAND_FONT, BRAND_FONT_ASSETS } from '@/constants/fonts';
@@ -144,8 +143,6 @@ function useAuthGuard(): { routingReady: boolean } {
   // 앱 시작 시 1회 hydrate. 이후 갱신은 onboarding 화면의 store.complete() 가 담당.
   useEffect(() => {
     void useOnboardingStore.getState().hydrate();
-    // Restore note settings (YouTube thumbnail toggle) from AsyncStorage.
-    void useNoteSettingsStore.getState().hydrate();
     // 🔴 v1.4.13 — 이 줄이 **없어서 테마 설정이 앱을 껐다 켜면 사라졌다**
     //    (LEAD 보고 2026-09-08). 저장은 되고 있었지만 복원하는 쪽이 아무 데서도
     //    호출되지 않았다. 액센트 색뿐 아니라 **라이트/다크 설정도 같은 함수**가
@@ -161,7 +158,6 @@ function useAuthGuard(): { routingReady: boolean } {
     if (isLoading || onboardingDone === null) return;
 
     const inAuthGroup    = segments[0] === 'auth';
-    const inOnboarding   = segments[0] === 'onboarding';
     // v1.2.7 — 관리자 대시보드 (/admin/...) 는 가드 우회. 자체 isAdmin
     // RPC 가드 + 비-로그인 시 로그인 안내 자체 처리.
     const inAdmin        = segments[0] === 'admin';
@@ -178,9 +174,9 @@ function useAuthGuard(): { routingReady: boolean } {
     // Compute the target path without immediately calling replace()
     let target: string | null = null;
     if (isAuthenticated) {
-      // Post-login: new users must see onboarding before /(tabs)
-      if (!onboardingDone && !inOnboarding && !inAdmin) target = '/onboarding';
-      else if (onboardingDone && (inAuthGroup || inOnboarding)) target = '/(tabs)';
+      // 로그인 후 로그인 화면 경로에 있으면 탭으로. (2.0: 소개 화면(/onboarding) 파일을 지웠고
+      // onboardingDone 은 읽은 뒤 늘 true 라 «소개 화면으로 보내기» 갈래는 없앴다 — 옛 주소는 없는 화면으로 간다)
+      if (onboardingDone && inAuthGroup) target = '/(tabs)';
     } else {
       // Guest: free to browse the main tabs + auth screens (+ self-gated admin).
       // Only login-required STACK routes (event/create, space/*, settings, …)
@@ -202,7 +198,7 @@ function useAuthGuard(): { routingReady: boolean } {
     if (target) {
       if (lastGuardedSegRef.current !== segSig) {
         lastGuardedSegRef.current = segSig;
-        router.replace(target as '/(tabs)' | '/auth/login' | '/onboarding');
+        router.replace(target as '/(tabs)' | '/auth/login');
       }
     } else {
       // 올바른 route 에 도착 — 다음 이탈을 교정할 수 있도록 현재 위치를 기록.
@@ -220,7 +216,6 @@ function useAuthGuard(): { routingReady: boolean } {
   const segs = segments as readonly string[];
   const hydrated = !isLoading && onboardingDone !== null;
   const inAuthGroup  = segs[0] === 'auth';
-  const inOnboarding = segs[0] === 'onboarding';
   const inTabs       = segs[0] === '(tabs)' || segs.length === 0;
   // v1.2.7 — /admin/* 은 어떤 인증 상태에서도 routedCorrectly = true.
   // 자체 가드 (isAdmin RPC + 화면 내 비-로그인 안내) 가 처리.
@@ -230,7 +225,7 @@ function useAuthGuard(): { routingReady: boolean } {
     if (inAdminRoute) {
       routedCorrectly = true;
     } else if (isAuthenticated) {
-      routedCorrectly = onboardingDone ? !inAuthGroup && !inOnboarding : inOnboarding;
+      routedCorrectly = !!onboardingDone && !inAuthGroup;
     } else {
       // Guest: correct when on an allowed route — auth screens OR the main
       // tabs (2026-06-04 guest entry). Login-required stack routes stay
@@ -246,7 +241,7 @@ function useAuthGuard(): { routingReady: boolean } {
     // Modal routes (segs[0] === 'event' / 'space' / etc.) are always OK
     // when authenticated — they sit on top of (tabs) and aren't part of the
     // routing decision tree above.
-    if (isAuthenticated && onboardingDone && !inAuthGroup && !inOnboarding && !inTabs) {
+    if (isAuthenticated && onboardingDone && !inAuthGroup && !inTabs) {
       routedCorrectly = true;
     }
   }
@@ -479,11 +474,6 @@ export default function RootLayout() {
   // 모바일 앱(Platform.OS !== 'web')은 아래 분기에서 제외돼 영향 없음. (2026-06-08)
   const { width: winWidth } = useWindowDimensions();
   const colors = useColors();
-  // The status bar has to follow the *app's* theme, not the OS one. With the in-app
-  // appearance setting these diverge (OS dark + app light), and `StatusBar style="auto"`
-  // reads the OS scheme — which rendered white clock/battery glyphs on our light
-  // background, effectively invisible.
-  const resolvedScheme = useAppearanceStore((s) => s.resolvedScheme);
   // 데스크탑(>=1024): 풀폭 — (tabs) 좌측 사이드 네비가 가로를 활용하므로 중앙 maxWidth 해제.
   // 태블릿(600~1023): 720 중앙 + 여백 폴리시. 폰(<600): 520(현행). (S1 2026-06-08)
   const isTabletWeb = Platform.OS === 'web' && winWidth >= 600 && winWidth < 1024;
@@ -854,7 +844,7 @@ export default function RootLayout() {
   }, [router]);
 
   return (
-    <GestureHandlerRootView style={[{ flex: 1 }, isTabletWeb && { backgroundColor: colors.backgroundAlt }]}>
+    <GestureHandlerRootView style={[{ flex: 1, backgroundColor: colors.background }, isTabletWeb && { backgroundColor: colors.backgroundAlt }]}>
       {/* Web 에서 좌우 여백 + 가운데 정렬. 모바일 앱 (iOS/Android) 은 영향 없음.
           데스크톱/태블릿에서 viewport 전체로 늘어지지 않게 본문을 가운데 좁혀 모바일
           친화를 유지하되, 폭은 화면 크기별로 분기(폰 520 / 태블릿 720 / 데스크톱 880).
@@ -879,7 +869,8 @@ export default function RootLayout() {
       >
       <SafeAreaProvider>
         {/* 'light' = light glyphs for a dark UI, 'dark' = dark glyphs for a light UI. */}
-        <StatusBar style={resolvedScheme === 'dark' ? 'light' : 'dark'} />
+        {/* 2.0: 앱은 늘 밝은 종이(다크 모드 없음) → 상태바 글자는 늘 어두운 색 */}
+        <StatusBar style="dark" />
         {/* TASK-900: App lock overlay — rendered above all content when locked */}
         {isLocked && <LockOverlay onUnlock={unlock} />}
         {/*
@@ -904,7 +895,7 @@ export default function RootLayout() {
         <Stack
           screenOptions={{
             headerShown: false,
-            // 헤더를 켜는 화면(AI 비서 등)의 제목 — react-navigation 자체 Text 라 글꼴을 직접 준다
+            // 헤더를 켜는 화면의 제목 — react-navigation 자체 Text 라 글꼴을 직접 준다
             // fontWeight normal — 커스텀 글꼴에 굵기 값이 남으면 iOS 에서 잘린다((tabs)/_layout 참고)
             // 준비 전에는 지정하지 않는다 — 없는 글꼴로 잰 폭이 굳어 잘린다(lib/brandFontsReady)
             headerTitleStyle: brandFontsReady
@@ -912,7 +903,6 @@ export default function RootLayout() {
               : undefined,
           }}
         >
-          <Stack.Screen name="onboarding/index" />
           <Stack.Screen name="auth/login" />
           <Stack.Screen name="auth/callback" />
           <Stack.Screen name="auth/onboarding" />
@@ -922,24 +912,14 @@ export default function RootLayout() {
           <Stack.Screen name="couple/accept/[code]" />
           <Stack.Screen name="event/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="event/create" options={{ presentation: 'modal' }} />
-          {/* 2026-09-02 — 등록 종류별 전용 화면. 넷 다 events 한 테이블에 저장되고
-              캘린더에서 함께 보인다. 다른 건 입력 방식뿐이다. */}
-          <Stack.Screen name="event/create-workout" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="event/create-dday" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="event/create-relative" options={{ presentation: 'modal' }} />
           <Stack.Screen name="event/edit/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="space/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="space/create" options={{ presentation: 'modal' }} />
           <Stack.Screen name="space/join" options={{ presentation: 'modal' }} />
           <Stack.Screen name="space/join/[code]" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="note/[id]" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="note/new" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="settings/categories" options={{ presentation: 'modal' }} />
           <Stack.Screen name="settings/app-lock" options={{ presentation: 'modal' }} />
           {/* Sprint 15 TASK-1510 — 4-digit PIN settings screen. */}
           <Stack.Screen name="settings/pin" options={{ presentation: 'modal' }} />
-          {/* v1.2 Phase 2 — AI 비서 모달. ChatFab → router.push('/chat'). */}
-          <Stack.Screen name="chat" options={{ presentation: 'modal', headerShown: true, title: 'AI 비서' }} />
         </Stack>
         {/* Guest soft sign-in nudge — driven by loginPromptStore, over the Stack. */}
         <LoginPromptSheet />

@@ -20,12 +20,15 @@
  *  `useColors()` 로 교체하면 동적 테마 지원이 자동으로 활성화된다.
  *
  * TASK-502 (Sprint 5) → TASK-520 (Sprint 5 전체 테마 확장)
+ *
+ * v3 (2.0 커플 앱, LEAD 12-21): 다크 모드·강조색 고르기를 없애고 **크레용 밝은 종이 하나**로 고정.
+ *   («밝은 종이 하나로»·«코랄 하나» 결정 — 시안이 모두 종이 질감이고 다크 시안이 없다.)
+ *   그래서 이제 기기 설정·appearanceStore 와 무관하게 늘 CRAYON_PALETTE 를 돌려준다.
+ *   옛 화면 118곳이 이 훅을 쓰므로 여기 한 곳만 바꿔 전부 크레용 색이 된다.
  */
 
-import { useMemo } from 'react';
-import { useShallow } from 'zustand/react/shallow';
-import { useAppearanceStore } from '@/stores/appearanceStore';
-import { buildPalette, type ThemePalette } from '@/lib/themePalette';
+import { CRAYON_PALETTE } from '@/constants/coupleTheme';
+import type { ThemePalette } from '@/lib/themePalette';
 
 /**
  * Color token set type.
@@ -38,23 +41,13 @@ import { buildPalette, type ThemePalette } from '@/lib/themePalette';
 export type ColorTokens = ThemePalette;
 
 /**
- * 현재 테마(라이트/다크) + accent hue 에 따른 전체 색상 토큰을 반환한다.
+ * 앱 전체 색상 토큰(크레용 밝은 종이)을 반환한다.
  *
- * - resolvedScheme 또는 accentHue 가 변경될 때 자동으로 리렌더된다.
- * - 두 값을 동시에 구독하여 불필요한 리렌더를 최소화한다.
+ * - 늘 같은 객체 참조(모듈 상수)라 memo 된 하위 컴포넌트가 불필요하게 다시 그려지지 않는다.
+ * - 훅 모양은 유지한다: 호출하는 곳 118개를 건드리지 않기 위해서.
  *
  * @returns ColorTokens — 컴포넌트에서 바로 사용 가능한 색상 토큰 객체
  */
 export function useColors(): ColorTokens {
-  // useShallow: 객체 selector가 매 렌더마다 새 참조를 반환해도
-  // 내부 값이 같으면 리렌더 skip → 무한 재렌더 방지.
-  const { resolvedScheme, accentHue } = useAppearanceStore(
-    useShallow((state) => ({ resolvedScheme: state.resolvedScheme, accentHue: state.accentHue })),
-  );
-
-  const isDark = resolvedScheme === 'dark';
-
-  // useMemo: 동일 입력(accentHue, isDark)에서 같은 객체 참조 반환 →
-  // 하위 컴포넌트의 불필요한 리렌더 방지 (memo / React.PureComponent 최적화 지원).
-  return useMemo(() => buildPalette(accentHue, isDark), [accentHue, isDark]);
+  return CRAYON_PALETTE;
 }

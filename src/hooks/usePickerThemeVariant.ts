@@ -9,10 +9,11 @@
  *   거의 보이지 않았다. 나머지 피커는 OS 를 따라 앱과 어긋날 수 있었다.
  *   → 피커는 모두 이 훅으로 앱 테마를 따른다.
  *
- * @returns 'light' | 'dark' — 앱 appearanceStore 의 resolvedScheme
+ * 2.0(LEAD 12-21 «밝은 종이 하나로»): 앱에 다크 모드가 없어져 늘 'light' 다.
+ *   기기가 다크여도 피커 글자가 종이 바탕 위에서 보이도록 값을 명시해 넘기는 역할은 그대로다.
+ *
+ * @returns 'light' — 앱은 늘 밝은 종이 테마
  */
-import { useAppearanceStore } from '@/stores/appearanceStore';
-
 export function usePickerThemeVariant(): 'light' | 'dark' {
-  return useAppearanceStore((s) => (s.resolvedScheme === 'dark' ? 'dark' : 'light'));
+  return 'light';
 }

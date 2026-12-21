@@ -632,6 +632,8 @@ const ko = {
   },
 
   nl: {
+    /** 2.0 — 입력창에 지우기·고치기를 말로 쓰면 보여 주는 한 줄(AI 비서 뺌, LEAD 12-21) */
+    edit_by_tap: '일정을 눌러 고쳐요',
     placeholder: '말하듯 입력하세요…',
     /** 홈·캘린더 하단 입력바 전용(2026-09-13 LEAD 문구). 공용 placeholder 는 노트·할 일도 쓴다. */
     inputBarPlaceholder: '일정을 등록하세요…',
@@ -998,6 +1000,21 @@ const ko = {
     c_prev: '이전 달',
     c_next: '다음 달',
     demo_calendar_cta: '로그인하고 일정 넣기',
+    // 2.0 마이(시안 mock-my.png ①, 12-21)
+    my_name: '내 이름',
+    my_name_placeholder: '상대에게 보일 이름',
+    my_started_on: '사귄 날',
+    my_set: '정하기',
+    my_pro_free_sub: '한 명이 결제하면 둘 다',
+    my_pro_active: '사용 중',
+    my_notifications: '알림',
+    my_language: '언어',
+    my_support: '문의하기',
+    my_account: '계정',
+    my_app_lock: '앱 잠금',
+    my_country: '국가',
+    my_licenses: '오픈소스 라이선스',
+    my_rate: '별점 남기기',
   },
 } as const;
 
