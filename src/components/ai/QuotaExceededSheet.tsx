@@ -10,24 +10,17 @@
  */
 
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useColors } from '@/hooks/useColors';
-import type { ColorTokens } from '@/hooks/useColors';
-import { radius, spacing } from '@/constants/spacing';
-import { textStyles } from '@/constants/typography';
+import { Text } from '@/components/common/AppText';
+import { CrayonButton } from '@/components/couple/CrayonButton';
+import { CrayonSheet } from '@/components/couple/CrayonSheet';
+import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useAuthStore } from '@/stores/authStore';
-import { Text } from '@/components/common/AppText';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -63,8 +56,6 @@ export function QuotaExceededSheet({
   onRewardEarned,
 }: QuotaExceededSheetProps) {
   const { t } = useTranslation();
-  const colors = useColors();
-  const styles = makeStyles(colors);
 
   // Pass the authenticated user id into the rewarded-ad flow so AdMob's SSV
   // callback echoes it back as `custom_data` — the reward-credit Edge Function
@@ -119,136 +110,37 @@ export function QuotaExceededSheet({
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-          <View style={styles.handle} />
+    <CrayonSheet visible={visible} onClose={onClose} testID="ai-quota">
+      <Text style={styles.title}>{t('ai.quota_exceeded_title')}</Text>
+      {error !== null && <Text style={styles.error}>{error}</Text>}
 
-          <Text style={styles.title}>{t('ai.quota_exceeded_title') ?? 'AI 사용량 초과'}</Text>
-          <Text style={styles.subtitle}>
-            {t('ai.quota_exceeded_subtitle') ?? '오늘의 무료 AI 사용량을 모두 사용했어요.'}
-          </Text>
-
-          {error !== null && (
-            <Text style={styles.error}>{error}</Text>
-          )}
-
-          {/* Ad CTA — hidden on platforms where ads are unavailable. */}
-          {rewarded.isAvailable && (
-            <Pressable
-              style={[styles.primaryBtn, watching && styles.disabled]}
-              onPress={() => void handleWatchAd()}
-              disabled={watching || !rewarded.isLoaded}
-            >
-              {watching ? (
-                <ActivityIndicator color={colors.textInverse} size="small" />
-              ) : (
-                <>
-                  <Ionicons name="play" size={18} color={colors.textInverse} />
-                  <Text style={styles.primaryBtnText}>
-                    {t('ads.watch_to_unlock', {
-                      defaultValue: `광고 보고 AI ${CREDITS_PER_AD}회 더 사용`,
-                    })}
-                  </Text>
-                </>
-              )}
-            </Pressable>
-          )}
-
-          {/* Upgrade CTA — always available. */}
-          <Pressable style={styles.secondaryBtn} onPress={handleUpgrade}>
-            <Text style={styles.secondaryBtnText}>
-              {t('ai.upgrade_cta') ?? 'Pro로 업그레이드'}
-            </Text>
-          </Pressable>
-
-          <Pressable style={styles.closeBtn} onPress={onClose}>
-            <Text style={styles.closeBtnText}>{t('common.close') ?? '닫기'}</Text>
-          </Pressable>
-        </Pressable>
+      {/* 광고 — 광고를 못 받는 곳(웹 등)에서는 없다. 그때는 Pro 가 주 버튼 */}
+      {rewarded.isAvailable && (
+        <CrayonButton
+          label={t('ads.watch_to_unlock')}
+          icon={<Ionicons name="play" size={18} color={CRAYON.onCoral} />}
+          onPress={() => { void handleWatchAd(); }}
+          disabled={!rewarded.isLoaded}
+          loading={watching}
+          testID="ai-quota-ad"
+        />
+      )}
+      <CrayonButton
+        label={t('ai.upgrade_cta')}
+        variant={rewarded.isAvailable ? 'secondary' : 'primary'}
+        onPress={handleUpgrade}
+        testID="ai-quota-pro"
+      />
+      <Pressable onPress={onClose} style={styles.close} accessibilityRole="button">
+        <Text style={styles.closeText}>{t('common.close')}</Text>
       </Pressable>
-    </Modal>
+    </CrayonSheet>
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-function makeStyles(colors: ColorTokens) {
-  return StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.4)',
-      justifyContent: 'flex-end',
-    },
-    sheet: {
-      backgroundColor: colors.background,
-      borderTopLeftRadius: radius['2xl'],
-      borderTopRightRadius: radius['2xl'],
-      paddingHorizontal: spacing[6],
-      paddingTop: spacing[3],
-      paddingBottom: spacing[8],
-      gap: spacing[3],
-    },
-    handle: {
-      alignSelf: 'center',
-      width: 40,
-      height: 4,
-      borderRadius: radius.full,
-      backgroundColor: colors.border,
-      marginBottom: spacing[2],
-    },
-    title: {
-      ...textStyles.h3,
-      color: colors.textPrimary,
-    },
-    subtitle: {
-      ...textStyles.body,
-      color: colors.textSecondary,
-    },
-    error: {
-      ...textStyles.bodySm,
-      color: colors.error,
-    },
-    primaryBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing[2],
-      backgroundColor: colors.primary,
-      borderRadius: radius.md,
-      paddingVertical: spacing[4],
-    },
-    primaryBtnText: {
-      ...textStyles.labelLg,
-      color: colors.textInverse,
-    },
-    secondaryBtn: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.primary,
-      paddingVertical: spacing[4],
-    },
-    secondaryBtnText: {
-      ...textStyles.labelLg,
-      color: colors.primary,
-    },
-    closeBtn: {
-      alignItems: 'center',
-      paddingVertical: spacing[3],
-    },
-    closeBtnText: {
-      ...textStyles.body,
-      color: colors.textSecondary,
-    },
-    disabled: {
-      opacity: 0.6,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 26, color: CRAYON.ink, textAlign: 'center', paddingVertical: 4 },
+  error: { fontSize: 13, color: CRAYON.danger, textAlign: 'center' },
+  close: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  closeText: { fontSize: 15, color: CRAYON.inkSub },
+});

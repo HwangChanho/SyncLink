@@ -14,25 +14,19 @@
  *  - 등록 중에는 목록을 잠그고 진행 수(3/12)를 보여 준다 — 오래 걸리는 작업에
  *    아무 표시가 없으면 사용자가 앱이 멈춘 줄 안다.
  *
- * 1건일 때는 이 시트를 쓰지 않는다 — 색·공유·반복종료일을 고를 수 있는
- * 기존 `ConfirmModal` 이 그 경우엔 더 낫다.
+ * 1건일 때는 이 시트를 쓰지 않는다 — 반복종료일을 고를 수 있는 `ConfirmModal` 이 그 경우엔 더 낫다.
  */
 
 import { useCallback, useMemo, useState } from 'react';
-import {
-  Modal,
-  View,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useColors, type ColorTokens } from '@/hooks/useColors';
-import { spacing, radius } from '@/constants/spacing';
-import { textStyles } from '@/constants/typography';
-import type { NLParseResult } from '@/types';
+import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
+import { CrayonButton } from '@/components/couple/CrayonButton';
+import { CrayonSheet } from '@/components/couple/CrayonSheet';
+import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
+import { formatEventWhen } from '@/lib/eventWhen';
+import type { NLParseResult } from '@/types';
 
 interface Props {
   visible: boolean;
@@ -51,24 +45,8 @@ interface Props {
   onCancel: () => void;
 }
 
-/** "9월 10일 (수) 오전 9:00" 형태. 시간이 없으면 종일로 표기. */
-function formatWhen(r: NLParseResult): string {
-  const start = r.parsed.startAt?.value;
-  if (!start) return '시간 미정';
-  const d = new Date(start);
-  const days = ['일', '월', '화', '수', '목', '금', '토'];
-  const base = `${d.getMonth() + 1}월 ${d.getDate()}일 (${days[d.getDay()]})`;
-  if (r.parsed.allDay?.value) return `${base} 종일`;
-  const h = d.getHours();
-  const m = d.getMinutes();
-  const ampm = h < 12 ? '오전' : '오후';
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${base} ${ampm} ${h12}:${String(m).padStart(2, '0')}`;
-}
-
 export function MultiEventConfirmSheet({ visible, results, onConfirmOne, onFinished, onCancel }: Props) {
-  const colors = useColors();
-  const styles = makeStyles(colors);
+  const { t, i18n } = useTranslation();
 
   /** 체크된 항목의 인덱스. 처음엔 전부 선택. */
   const [selected, setSelected] = useState<Set<number>>(
@@ -123,170 +101,75 @@ export function MultiEventConfirmSheet({ visible, results, onConfirmOne, onFinis
     }
   }, [saving, selected, results, onConfirmOne, onFinished]);
 
+  /** «12월 26일 (토) 19:00 · 성수동» — 때를 못 읽었으면 장소만 */
+  const detail = ({ parsed }: NLParseResult) => [
+    parsed.startAt ? formatEventWhen(parsed.startAt.value, null, !!parsed.allDay?.value, i18n.language) : null,
+    parsed.location?.value,
+  ].filter(Boolean).join(' · ');
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          {/* ── 헤더 ── */}
-          <View style={styles.header}>
-            <View style={styles.headerText}>
-              <Text style={styles.title}>일정 {results.length}건을 찾았어요</Text>
-              <Text style={styles.subtitle}>등록할 일정을 확인하세요</Text>
-            </View>
-            <Pressable onPress={onCancel} hitSlop={12} disabled={saving} accessibilityLabel="닫기">
-              <Ionicons name="close" size={24} color={colors.textSecondary} />
-            </Pressable>
-          </View>
+    // 저장하는 동안에는 바깥을 눌러도 닫지 않는다
+    <CrayonSheet visible={visible} onClose={() => { if (!saving) onCancel(); }} testID="nl-multi">
+      <Text style={styles.title}>{t('nl.multi_title', { count: results.length })}</Text>
 
-          {/* ── 전체 선택 ── */}
-          <Pressable style={styles.selectAll} onPress={toggleAll} disabled={saving}>
-            <Ionicons
-              name={allSelected ? 'checkbox' : 'square-outline'}
-              size={20}
-              color={allSelected ? colors.primary : colors.textTertiary}
-            />
-            <Text style={styles.selectAllText}>
-              전체 선택 ({selected.size}/{results.length})
-            </Text>
-          </Pressable>
+      <Pressable style={styles.row} onPress={toggleAll} disabled={saving} accessibilityRole="checkbox" accessibilityState={{ checked: allSelected }}>
+        <Check on={allSelected} />
+        <Text style={styles.all}>{t('nl.multi_all')}</Text>
+        <Text style={styles.count}>{`${selected.size}/${results.length}`}</Text>
+      </Pressable>
 
-          {/* ── 목록 ── */}
-          <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-            {results.map((r, i) => {
-              const on = selected.has(i);
-              return (
-                <Pressable
-                  key={`${r.parsed.title?.value ?? 'event'}-${i}`}
-                  style={[styles.row, !on && styles.rowOff]}
-                  onPress={() => toggle(i)}
-                  disabled={saving}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                >
-                  <Ionicons
-                    name={on ? 'checkbox' : 'square-outline'}
-                    size={20}
-                    color={on ? colors.primary : colors.textTertiary}
-                  />
-                  <View style={styles.rowBody}>
-                    <Text style={styles.rowTitle} numberOfLines={1}>
-                      {r.parsed.title?.value ?? '제목 없음'}
-                    </Text>
-                    <Text style={styles.rowWhen} numberOfLines={1}>
-                      {formatWhen(r)}
-                      {r.parsed.location?.value ? ` · ${r.parsed.location.value}` : ''}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          {/* ── 하단 버튼 ── */}
-          <View style={styles.footer}>
+      <ScrollView style={styles.list}>
+        {results.map((r, i) => {
+          const on = selected.has(i);
+          return (
             <Pressable
-              style={[styles.button, styles.cancelButton]}
-              onPress={onCancel}
+              key={`${r.parsed.title?.value ?? 'event'}-${i}`}
+              style={[styles.row, styles.item, !on && styles.off]}
+              onPress={() => toggle(i)}
               disabled={saving}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
             >
-              <Text style={styles.cancelText}>취소</Text>
+              <Check on={on} />
+              <View style={styles.body}>
+                <Text style={styles.name} numberOfLines={1}>{r.parsed.title?.value ?? t('event.untitled')}</Text>
+                <Text style={styles.detail} numberOfLines={1}>{detail(r)}</Text>
+              </View>
             </Pressable>
-            <Pressable
-              style={[
-                styles.button,
-                styles.confirmButton,
-                (saving || selected.size === 0) && styles.confirmDisabled,
-              ]}
-              onPress={handleConfirm}
-              disabled={saving || selected.size === 0}
-            >
-              {saving ? (
-                <View style={styles.savingRow}>
-                  <ActivityIndicator size="small" color={colors.textInverse} />
-                  <Text style={styles.confirmText}>
-                    등록 중 {progress}/{selected.size}
-                  </Text>
-                </View>
-              ) : (
-                <Text style={styles.confirmText}>{selected.size}개 등록</Text>
-              )}
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    </Modal>
+          );
+        })}
+      </ScrollView>
+
+      {/* 저장하는 동안 몇 건째인지 보인다 — 오래 걸려도 멈춘 게 아님을 알게 */}
+      <CrayonButton
+        label={saving ? `${progress}/${selected.size}` : t('nl.multi_save', { count: selected.size })}
+        onPress={() => { void handleConfirm(); }}
+        disabled={saving || selected.size === 0}
+        testID="nl-multi-save"
+      />
+      <Pressable onPress={onCancel} disabled={saving} style={styles.cancel} accessibilityRole="button">
+        <Text style={styles.cancelText}>{t('common.cancel')}</Text>
+      </Pressable>
+    </CrayonSheet>
   );
 }
 
-function makeStyles(colors: ColorTokens) {
-  return StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.45)',
-      justifyContent: 'flex-end',
-    },
-    sheet: {
-      backgroundColor: colors.background,
-      borderTopLeftRadius: radius.xl,
-      borderTopRightRadius: radius.xl,
-      paddingBottom: spacing[6],
-      // 화면을 다 덮지 않게 — 뒤 맥락이 보이면 사용자가 덜 불안하다.
-      maxHeight: '85%',
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      padding: spacing[4],
-      paddingBottom: spacing[2],
-    },
-    headerText: { flex: 1 },
-    title: { ...textStyles.h3, color: colors.textPrimary },
-    subtitle: { ...textStyles.bodySm, color: colors.textTertiary, marginTop: 2 },
-    selectAll: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing[2],
-      paddingHorizontal: spacing[4],
-      paddingVertical: spacing[2],
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
-    },
-    selectAllText: { ...textStyles.label, color: colors.textSecondary },
-    list: { flexGrow: 0 },
-    listContent: { paddingVertical: spacing[1] },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing[3],
-      paddingHorizontal: spacing[4],
-      paddingVertical: spacing[3],
-    },
-    /** 체크 해제된 항목은 흐리게 — 무엇이 빠지는지 한눈에 보이게. */
-    rowOff: { opacity: 0.45 },
-    rowBody: { flex: 1 },
-    rowTitle: { ...textStyles.body, color: colors.textPrimary, fontWeight: '600' },
-    rowWhen: { ...textStyles.bodySm, color: colors.textTertiary, marginTop: 2 },
-    footer: {
-      flexDirection: 'row',
-      gap: spacing[2],
-      paddingHorizontal: spacing[4],
-      paddingTop: spacing[3],
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
-    },
-    button: {
-      flex: 1,
-      paddingVertical: spacing[3],
-      borderRadius: radius.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    cancelButton: { backgroundColor: colors.surfaceAlt },
-    cancelText: { ...textStyles.label, color: colors.textSecondary },
-    confirmButton: { backgroundColor: colors.primary },
-    confirmDisabled: { opacity: 0.5 },
-    confirmText: { ...textStyles.label, color: colors.textInverse, fontWeight: '600' },
-    savingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  });
+/** 네모 체크 */
+function Check({ on }: { on: boolean }) {
+  return <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? CRAYON.coral : CRAYON.inkSub} />;
 }
+
+const styles = StyleSheet.create({
+  title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 26, color: CRAYON.ink },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  all: { flex: 1, fontSize: 15, color: CRAYON.inkSub },
+  count: { fontSize: 14, color: CRAYON.inkSub },
+  list: { flexGrow: 0, flexShrink: 1 },
+  item: { paddingVertical: 8, borderTopWidth: 1, borderStyle: 'dashed', borderTopColor: CRAYON.divider },
+  off: { opacity: 0.45 },
+  body: { flex: 1, gap: 2 },
+  name: { fontSize: 16, color: CRAYON.ink },
+  detail: { fontSize: 13, color: CRAYON.inkSub },
+  cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  cancelText: { fontSize: 15, color: CRAYON.inkSub },
+});

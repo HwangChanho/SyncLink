@@ -39,7 +39,7 @@ import type {
   // ai.ts
   Confidence, ParsedField, ParsedEventFields,
   NLParseResult, AiParseRequest, AiParseResponse,
-  AiUsageRecord, SmartReminderMessage,
+  SmartReminderMessage,
 } from '@/types';
 
 // ─── TASK-001: 타입 구조 검증 ─────────────────────────────────────────────────
@@ -166,20 +166,6 @@ describe('TASK-001: TypeScript type definitions', () => {
     it('SpaceType accepts couple and group', () => {
       const types: SpaceType[] = ['couple', 'group'];
       expect(types).toHaveLength(2);
-    });
-  });
-
-  // ── AiUsageRecord 검증 ────────────────────────────────────────────────────────
-  describe('AiUsageRecord', () => {
-    it('stores date as YYYY-MM-DD string', () => {
-      const record: AiUsageRecord = {
-        date: '2026-04-17',
-        callCount: 3,
-        tokensUsed: 750,
-      };
-
-      expect(record.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(record.callCount).toBeGreaterThanOrEqual(0);
     });
   });
 

@@ -4,18 +4,12 @@
  * TASK-311: AI Service Test Suite (QA)
  *
  * 커버리지:
- *  parseNaturalLanguage — 로컬 파서 우선, confidence='low'일 때만 AI fallback,
- *                         일일 한도(FREE_AI_DAILY_LIMIT=5) 초과 시 에러 반환,
- *                         Edge Function 오류 처리, 자정 이후 사용량 자동 리셋
- *  getDailyUsage        — 오늘 기록 없음 → callCount=0,
- *                         어제 기록 있으면 자동 리셋 → callCount=0
- *  hasRemainingDailyLimit — 한도 미초과 → true, 초과 → false
+ *  parseNaturalLanguage — 늘 AI 를 부른다. 앱 쪽 한도는 여기서 세지 않는다(subscriptionStore.canUseAI),
+ *                         서버가 한도로 거절하면 로컬 파서로 대신, 오류는 번역된 문구로
  *
  * ── Mock 구조 ─────────────────────────────────────────────────────────────────
  *  @/lib/nlParser       — parseLocally 반환값으로 confidence 레벨 제어
  *  @/lib/supabase       — supabase.functions.invoke 호출 여부 및 반환값 제어
- *  AsyncStorage         — jest.setup.js 전역 in-memory mock 사용
- *                         키: 'synclink:ai_usage' (aiService.ts 내부 상수와 동일)
  *
  * @task TASK-311
  * @depends TASK-301 (aiService.ts implementation)
@@ -65,48 +59,15 @@ import { supabase } from '@/lib/supabase';
 import { parseLocally } from '@/lib/nlParser';
 import {
   parseNaturalLanguage,
-  getDailyUsage,
-  getTodayUsage,
-  hasRemainingDailyLimit,
   getFreeTimeRecommendations,
   recommendationCacheKey,
   invalidateRecommendationCache,
 } from '@/services/aiService';
-import type { NLParseResult, AiUsageRecord } from '@/types';
+import { t } from '@/lib/i18n';
+import type { NLParseResult } from '@/types';
 import type { FreeSlot } from '@/types/freeTime';
 
-// ─── 상수 ─────────────────────────────────────────────────────────────────────
-
-/** aiService.ts 내부 AsyncStorage 키 (변경 시 함께 수정 필요) */
-const AI_USAGE_STORAGE_KEY = 'synclink:ai_usage';
-
 // ─── 헬퍼 ────────────────────────────────────────────────────────────────────
-
-/**
- * 로컬 시간 기준 YYYY-MM-DD 문자열 반환.
- * aiService.ts의 todayDateString()과 동일한 방식으로 구성.
- */
-function localDateString(d: Date = new Date()): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function today(): string {
-  return localDateString();
-}
-
-function yesterday(): string {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return localDateString(d);
-}
-
-/**
- * AsyncStorage에 AI 사용량 기록 주입.
- * aiService.ts가 읽는 키와 동일한 키('synclink:ai_usage')에 저장.
- */
-async function setUsageRecord(record: AiUsageRecord): Promise<void> {
-  await AsyncStorage.setItem(AI_USAGE_STORAGE_KEY, JSON.stringify(record));
-}
 
 /**
  * 지정 confidence를 반환하는 NLParseResult 픽스처.
@@ -139,6 +100,14 @@ function makeAiResponse(overrides?: Partial<NLParseResult>) {
   return { data: { result, tokensUsed: 50 }, error: null };
 }
 
+/** 서버가 오류 상태로 답한 모양 — functions.invoke 는 error.context 에 Response 를 담는다 */
+function makeHttpError(status: number, reason: string) {
+  const error = Object.assign(new Error('Edge Function returned a non-2xx status code'), {
+    context: { status, json: () => Promise.resolve({ error: reason }) },
+  });
+  return { data: null, error } as unknown as Awaited<ReturnType<typeof supabase.functions.invoke>>;
+}
+
 // ─── 타입 단언 헬퍼 ───────────────────────────────────────────────────────────
 
 const mockParseLocally    = parseLocally as jest.MockedFunction<typeof parseLocally>;
@@ -157,7 +126,7 @@ describe('parseNaturalLanguage', () => {
   // v1.2.9 — LEAD 결정으로 로컬 정규식 파서를 걷어내고 모든 텍스트 입력을 AI 로
   // 통일했다(regex 가 "6~9시" 같은 경계 패턴을 놓치고 title 잔여물도 흘렸다).
   // 그래서 로컬 confidence 가 high/medium 이어도 AI 를 부른다 — parseLocally 는
-  // 이제 "일일 한도 초과 시 graceful degrade" 용도로만 남아 있다.
+  // 서버가 한도로 거절했을 때 대신 읽는 용도로만 남아 있다.
   test('confidence=high 여도 AI 를 호출한다 (v1.2.9~ AI 통일)', async () => {
     mockParseLocally.mockReturnValue(makeLocalResult('high'));
     mockFunctionsInvoke.mockResolvedValue(makeAiResponse());
@@ -168,20 +137,43 @@ describe('parseNaturalLanguage', () => {
     expect(result.source).toBe('ai');
   });
 
-  // 로컬 파서가 남아 있는 유일한 이유 — 한도 초과 시 사용자를 막는 대신,
-  // 로컬이 쓸 만한 결과(high/medium)를 냈다면 그걸 돌려준다.
-  test('한도 초과 + 로컬 confidence=medium → 로컬 결과로 degrade(AI 미호출)', async () => {
-    await setUsageRecord({ date: today(), callCount: 5, tokensUsed: 250 });
+  // 12-21 — 여기에도 하루 5회 검사가 있어 Pro·광고로 받은 사람까지 6번째부터 막혔다.
+  test('하루에 몇 번을 부르든 앱에서 막지 않는다(한도는 canUseAI·서버가 본다)', async () => {
+    mockFunctionsInvoke.mockResolvedValue(makeAiResponse());
+    for (let i = 0; i < 8; i++) {
+      const result = await parseNaturalLanguage('뭔가 있었는데');
+      expect(result.error).toBeUndefined();
+    }
+    expect(mockFunctionsInvoke).toHaveBeenCalledTimes(8);
+  });
+
+  test('서버 한도(429) + 로컬이 읽을 수 있으면 → 로컬 결과로 대신한다', async () => {
+    mockFunctionsInvoke.mockResolvedValue(makeHttpError(429, 'quota_free_daily'));
     mockParseLocally.mockReturnValue(makeLocalResult('medium'));
 
     const result = await parseNaturalLanguage('내일 점심');
 
-    expect(mockFunctionsInvoke).not.toHaveBeenCalled();
-    expect(result.confidence).toBe('medium');
     expect(result.source).toBe('local');
+    expect(result.error).toBeUndefined();
   });
 
-  test('confidence=low + 한도 미초과 → supabase.functions.invoke 호출', async () => {
+  test.each([
+    ['무료 하루 한도', 429, 'quota_free_daily', 'ai.quota_exceeded_title'],
+    ['Pro 시간 한도 — 오늘 다 쓴 게 아니다', 429, 'quota_pro_hourly', 'couple.err_unknown'],
+    ['AI 일시 중단', 503, 'ai_unavailable', 'nl.ai_unavailable'],
+    ['그 밖의 서버 오류', 500, 'internal', 'couple.err_unknown'],
+  ])('%s → 번역된 문구', async (_name, status, reason, key) => {
+    mockFunctionsInvoke.mockResolvedValue(makeHttpError(status, reason));
+    mockParseLocally.mockReturnValue(makeLocalResult('low'));
+
+    const result = await parseNaturalLanguage('뭔가 있었는데');
+
+    expect(result.confidence).toBe('low');
+    expect(result.error).toBe(t(key));
+    expect(result.error).not.toBe(key); // 문구가 실제로 있다
+  });
+
+  test('confidence=low → supabase.functions.invoke 호출', async () => {
     mockParseLocally.mockReturnValue(makeLocalResult('low'));
     mockFunctionsInvoke.mockResolvedValue(makeAiResponse());
 
@@ -195,27 +187,6 @@ describe('parseNaturalLanguage', () => {
     expect(result.source).toBe('ai');
   });
 
-  test('confidence=low + AI 호출 성공 → 사용량 callCount 1 증가', async () => {
-    mockParseLocally.mockReturnValue(makeLocalResult('low'));
-    mockFunctionsInvoke.mockResolvedValue(makeAiResponse());
-
-    await parseNaturalLanguage('뭔가 있었는데');
-
-    const usage = await getDailyUsage();
-    expect(usage.callCount).toBe(1);
-  });
-
-  test('일일 5회 초과 → invoke 미호출, error 필드 포함 결과 반환', async () => {
-    await setUsageRecord({ date: today(), callCount: 5, tokensUsed: 250 });
-    mockParseLocally.mockReturnValue(makeLocalResult('low'));
-
-    const result = await parseNaturalLanguage('뭔가 있었는데');
-
-    expect(mockFunctionsInvoke).not.toHaveBeenCalled();
-    expect(result.error).toBeDefined();
-    expect(result.confidence).toBe('low');
-  });
-
   test('Edge Function 오류 → error 필드 포함 결과 반환 (앱 크래시 없음)', async () => {
     mockParseLocally.mockReturnValue(makeLocalResult('low'));
     mockFunctionsInvoke.mockResolvedValue({
@@ -225,36 +196,10 @@ describe('parseNaturalLanguage', () => {
 
     const result = await parseNaturalLanguage('뭔가 있었는데');
 
-    // 에러가 있어도 항상 NLParseResult 구조를 반환
-    expect(result.error).toBeDefined();
+    // 에러가 있어도 항상 NLParseResult 구조를 반환 · 영어 원문은 보이지 않는다
+    expect(result.error).toBe(t('couple.err_unknown'));
     expect(result).toHaveProperty('parsed');
     expect(result).toHaveProperty('confidence');
-  });
-
-  test('Edge Function 오류 후에도 사용량 1 증가 (재시도 남용 방지)', async () => {
-    mockParseLocally.mockReturnValue(makeLocalResult('low'));
-    mockFunctionsInvoke.mockResolvedValue({
-      data: null,
-      error: new Error('Network error'),
-    });
-
-    await parseNaturalLanguage('뭔가 있었는데');
-
-    const usage = await getDailyUsage();
-    expect(usage.callCount).toBe(1);
-  });
-
-  test('날짜 자정 넘겨 어제 기록 → 사용량 리셋 후 AI 호출 가능', async () => {
-    // 어제 5회 사용 기록
-    await setUsageRecord({ date: yesterday(), callCount: 5, tokensUsed: 250 });
-    mockParseLocally.mockReturnValue(makeLocalResult('low'));
-    mockFunctionsInvoke.mockResolvedValue(makeAiResponse());
-
-    const result = await parseNaturalLanguage('뭔가 있었는데');
-
-    // 날짜가 바뀌었으므로 AI 호출이 허용되어야 함
-    expect(mockFunctionsInvoke).toHaveBeenCalledTimes(1);
-    expect(result.error).toBeUndefined();
   });
 
   test('API 키가 invoke 요청 body에 포함되지 않음 (Edge Function 경유 확인)', async () => {
@@ -268,74 +213,6 @@ describe('parseNaturalLanguage', () => {
     // Claude API 키나 anthropic 관련 정보가 클라이언트에서 전송되면 안 됨
     expect(bodyStr).not.toContain('anthropic');
     expect(bodyStr).not.toContain('api_key');
-  });
-});
-
-// ─── getDailyUsage ────────────────────────────────────────────────────────────
-
-describe('getDailyUsage', () => {
-  beforeEach(async () => {
-    await AsyncStorage.clear();
-  });
-
-  test('오늘 기록 없으면 callCount=0 반환', async () => {
-    const usage = await getDailyUsage();
-    expect(usage.callCount).toBe(0);
-    expect(usage.date).toBe(today());
-  });
-
-  test('오늘 기록 있으면 해당 callCount 반환', async () => {
-    await setUsageRecord({ date: today(), callCount: 3, tokensUsed: 150 });
-    const usage = await getDailyUsage();
-    expect(usage.callCount).toBe(3);
-    expect(usage.tokensUsed).toBe(150);
-  });
-
-  test('어제 기록만 있으면 자동 리셋 후 callCount=0 반환', async () => {
-    await setUsageRecord({ date: yesterday(), callCount: 5, tokensUsed: 250 });
-    const usage = await getDailyUsage();
-    expect(usage.callCount).toBe(0);
-    expect(usage.date).toBe(today());
-  });
-
-  test('반환된 date는 항상 오늘 날짜 형식(YYYY-MM-DD)', async () => {
-    const usage = await getDailyUsage();
-    expect(usage.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(usage.date).toBe(today());
-  });
-
-  test('getTodayUsage는 getDailyUsage의 호환 alias (동일 결과)', async () => {
-    await setUsageRecord({ date: today(), callCount: 2, tokensUsed: 100 });
-    const a = await getDailyUsage();
-    const b = await getTodayUsage();
-    expect(a).toEqual(b);
-  });
-});
-
-// ─── hasRemainingDailyLimit ───────────────────────────────────────────────────
-
-describe('hasRemainingDailyLimit', () => {
-  beforeEach(async () => {
-    await AsyncStorage.clear();
-  });
-
-  test('사용 기록 없음 → true (한도 여유 있음)', async () => {
-    await expect(hasRemainingDailyLimit()).resolves.toBe(true);
-  });
-
-  test('4회 사용 → true (FREE_AI_DAILY_LIMIT=5 미만)', async () => {
-    await setUsageRecord({ date: today(), callCount: 4, tokensUsed: 200 });
-    await expect(hasRemainingDailyLimit()).resolves.toBe(true);
-  });
-
-  test('5회 사용 → false (한도 도달)', async () => {
-    await setUsageRecord({ date: today(), callCount: 5, tokensUsed: 250 });
-    await expect(hasRemainingDailyLimit()).resolves.toBe(false);
-  });
-
-  test('어제 5회 사용 → true (오늘 새 한도로 리셋)', async () => {
-    await setUsageRecord({ date: yesterday(), callCount: 5, tokensUsed: 250 });
-    await expect(hasRemainingDailyLimit()).resolves.toBe(true);
   });
 });
 

@@ -125,10 +125,10 @@ const en = {
       demo_todo_groceries: 'Groceries',
       demo_todo_report: 'Finish the report',
       demo_todo_call: 'Call Mom',
-      sheet_title: 'Sign in to make it yours',
+      sheet_title: 'Sign in to use it together',
       sheet_desc: 'Sign in to save your schedule and sync it everywhere',
       sheet_cta: 'Sign in',
-      sheet_later: 'Maybe later',
+      sheet_later: 'Later',
     },
     login: {
       tagline: 'Our day, just the two of us',
@@ -328,7 +328,7 @@ const en = {
 
   // Sprint 14 TASK-1407 — Ad / reward strings
   ads: {
-    watch_to_unlock: 'Watch ad for 2 more AI uses',
+    watch_to_unlock: 'Watch an ad for 2 more',
     watch_failed: 'Failed to play the ad',
     reward_earned: 'Earned {{count}} AI credit(s)!',
     daily_limit_reached: "You've hit today's ad limit",
@@ -339,9 +339,9 @@ const en = {
     credit_consumed: '1 AI credit used',
   },
   ai: {
-    quota_exceeded_title: 'AI quota reached',
+    quota_exceeded_title: "That's all the AI for today",
     quota_exceeded_subtitle: "You've used today's free AI allowance.",
-    upgrade_cta: 'Upgrade to Pro',
+    upgrade_cta: 'See Pro',
   },
 
   note: {
@@ -616,6 +616,17 @@ const en = {
   },
 
   nl: {
+    until: 'Repeat until',
+    until_forever: 'Forever',
+    until_year: '1 year',
+    until_months: '{{count}} mo',
+    multi_title: 'Found {{count}} events',
+    multi_all: 'All',
+    multi_save: 'Save {{count}}',
+    multi_result: 'Saved {{ok}}, {{failed}} failed',
+    ai_unavailable: 'AI is taking a break. Try again in a bit',
+    interrupted: 'It stopped while you were away. Please send it again.',
+    listening: 'Listening…',
     /** 2.0 — 입력창에 지우기·고치기를 말로 쓰면 보여 주는 한 줄(AI 비서 뺌, LEAD 12-21) */
     edit_by_tap: 'Tap a plan on the calendar to change it',
     placeholder: 'Add an event…',

@@ -28,6 +28,7 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
+import { t } from '@/lib/i18n';
 import {
   parseNaturalLanguageWithImages,
   parseNaturalLanguageMulti,
@@ -158,8 +159,8 @@ export const useNLRequestStore = create<NLRequestStore>((set, get) => ({
         set({
           state: 'error',
           errorMessage: get().backgrounded
-            ? '앱을 벗어나 있는 동안 AI 요청이 중단됐어요. 화면을 켜 둔 채 다시 시도해 주세요.'
-            : (first?.error ?? '잠시 후 다시 시도해 주세요.'),
+            ? t('nl.interrupted')
+            : (first?.error ?? t('couple.err_unknown')),
         });
         return null;
       }
@@ -174,8 +175,8 @@ export const useNLRequestStore = create<NLRequestStore>((set, get) => ({
       set({
         state: 'error',
         errorMessage: get().backgrounded
-          ? '앱을 벗어나 있는 동안 AI 요청이 중단됐어요. 화면을 켜 둔 채 다시 시도해 주세요.'
-          : (e instanceof Error ? e.message : '요청에 실패했어요.'),
+          ? t('nl.interrupted')
+          : t('couple.err_unknown'),
       });
       return null;
     }

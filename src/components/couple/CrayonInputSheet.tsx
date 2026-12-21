@@ -6,10 +6,11 @@
  * 저장이 끝나면 닫고, 실패하면 열린 채로 한 줄 알림(쓴 글은 그대로).
  */
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text, TextInput } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
+import { CrayonSheet } from '@/components/couple/CrayonSheet';
 import { CRAYON } from '@/constants/coupleTheme';
 
 export interface CrayonInputSheetProps {
@@ -58,45 +59,33 @@ export function CrayonInputSheet({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('common.close')} />
-        <View style={styles.sheet} testID={testID}>
-          <Text style={styles.head}>{title}</Text>
-          <TextInput
-            value={value}
-            onChangeText={setValue}
-            placeholder={placeholder}
-            placeholderTextColor={CRAYON.inkSub}
-            style={styles.input}
-            autoFocus
-            returnKeyType="done"
-            onSubmitEditing={() => { void save(); }}
-            maxLength={maxLength}
-            testID={inputTestID}
-          />
-          {failed && <Text style={styles.error}>{t('couple.err_unknown')}</Text>}
-          <CrayonButton
-            label={t('common.save')}
-            onPress={() => { void save(); }}
-            disabled={!trimmed}
-            loading={saving}
-            testID={saveTestID}
-          />
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    <CrayonSheet visible={visible} onClose={onClose} testID={testID}>
+      <Text style={styles.head}>{title}</Text>
+      <TextInput
+        value={value}
+        onChangeText={setValue}
+        placeholder={placeholder}
+        placeholderTextColor={CRAYON.inkSub}
+        style={styles.input}
+        autoFocus
+        returnKeyType="done"
+        onSubmitEditing={() => { void save(); }}
+        maxLength={maxLength}
+        testID={inputTestID}
+      />
+      {failed && <Text style={styles.error}>{t('couple.err_unknown')}</Text>}
+      <CrayonButton
+        label={t('common.save')}
+        onPress={() => { void save(); }}
+        disabled={!trimmed}
+        loading={saving}
+        testID={saveTestID}
+      />
+    </CrayonSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(30,26,23,0.35)' },
-  sheet: {
-    backgroundColor: CRAYON.paper, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32, gap: 14,
-    width: '100%', maxWidth: 480, alignSelf: 'center',
-  },
   head: { fontSize: 15, fontWeight: '700', color: CRAYON.ink },
   input: {
     borderWidth: 2, borderColor: CRAYON.ink, borderRadius: 14, backgroundColor: CRAYON.card,

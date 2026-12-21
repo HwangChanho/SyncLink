@@ -125,7 +125,7 @@ const zh = {
       demo_todo_groceries: '买菜',
       demo_todo_report: '完成报告',
       demo_todo_call: '给妈妈打电话',
-      sheet_title: '登录后创建你的日程',
+      sheet_title: '登录后就能两个人一起用',
       sheet_desc: '登录后即可保存日程并随处同步',
       sheet_cta: '登录',
       sheet_later: '以后再说',
@@ -328,7 +328,7 @@ const zh = {
 
   // Sprint 14 TASK-1407 — 广告与奖励
   ads: {
-    watch_to_unlock: '观看广告再用 2 次 AI',
+    watch_to_unlock: '看广告再用2次',
     watch_failed: '广告播放失败',
     reward_earned: '已获得 {{count}} 次 AI 积分！',
     daily_limit_reached: '今天的广告次数已达上限',
@@ -339,9 +339,9 @@ const zh = {
     credit_consumed: '已使用 1 次 AI 积分',
   },
   ai: {
-    quota_exceeded_title: 'AI 额度已用尽',
+    quota_exceeded_title: '今天的 AI 次数用完了',
     quota_exceeded_subtitle: '你今天的免费 AI 额度已使用完毕。',
-    upgrade_cta: '升级到 Pro',
+    upgrade_cta: '查看 Pro',
   },
 
   note: {
@@ -616,6 +616,17 @@ const zh = {
   },
 
   nl: {
+    until: '重复到什么时候',
+    until_forever: '一直',
+    until_year: '1年',
+    until_months: '{{count}}个月',
+    multi_title: '找到{{count}}个日程',
+    multi_all: '全部',
+    multi_save: '保存{{count}}个',
+    multi_result: '已保存{{ok}}个，{{failed}}个失败',
+    ai_unavailable: 'AI 正在休息，请稍后再试',
+    interrupted: '离开应用时中断了，请再发送一次。',
+    listening: '正在听…',
     /** 2.0 — 입력창에 지우기·고치기를 말로 쓰면 보여 주는 한 줄(AI 비서 뺌, LEAD 12-21) */
     edit_by_tap: '点日历上的日程来修改',
     placeholder: '添加日程…',

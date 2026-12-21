@@ -130,10 +130,10 @@ const ko = {
       demo_todo_groceries: '장보기',
       demo_todo_report: '보고서 마무리',
       demo_todo_call: '엄마에게 전화하기',
-      sheet_title: '로그인하고 내 일정 만들기',
+      sheet_title: '로그인하면 둘이 같이 쓸 수 있어요',
       sheet_desc: '로그인하면 일정을 저장하고 어디서나 동기화할 수 있어요',
       sheet_cta: '로그인',
-      sheet_later: '다음에',
+      sheet_later: '나중에',
     },
     login: {
       tagline: '둘만의 하루를 함께',
@@ -344,7 +344,7 @@ const ko = {
 
   // Sprint 14 TASK-1407 — 광고/보상 관련 문구
   ads: {
-    watch_to_unlock: '광고 보고 AI 2회 더 사용',
+    watch_to_unlock: '광고 보고 2번 더',
     watch_failed: '광고 재생에 실패했습니다',
     reward_earned: 'AI 크레딧 {{count}}회 획득!',
     daily_limit_reached: '오늘 광고 시청 한도에 도달했습니다',
@@ -355,9 +355,9 @@ const ko = {
     credit_consumed: 'AI 크레딧 1회 사용',
   },
   ai: {
-    quota_exceeded_title: 'AI 사용량 초과',
+    quota_exceeded_title: '오늘 AI를 다 썼어요',
     quota_exceeded_subtitle: '오늘의 무료 AI 사용량을 모두 사용했어요.',
-    upgrade_cta: 'Pro로 업그레이드',
+    upgrade_cta: 'Pro 보기',
   },
 
   note: {
@@ -633,6 +633,17 @@ const ko = {
   },
 
   nl: {
+    until: '언제까지 반복할까요',
+    until_forever: '계속',
+    until_year: '1년',
+    until_months: '{{count}}개월',
+    multi_title: '일정 {{count}}개를 찾았어요',
+    multi_all: '모두',
+    multi_save: '{{count}}개 저장',
+    multi_result: '{{ok}}개 저장, {{failed}}개는 못 넣었어요',
+    ai_unavailable: '지금은 AI가 쉬고 있어요. 잠시 뒤 다시 해 주세요',
+    interrupted: '앱을 벗어난 사이 멈췄어요. 다시 보내 주세요.',
+    listening: '듣고 있어요…',
     /** 2.0 — 입력창에 지우기·고치기를 말로 쓰면 보여 주는 한 줄(AI 비서 뺌, LEAD 12-21) */
     edit_by_tap: '일정을 눌러 고쳐요',
     placeholder: '말하듯 입력하세요…',

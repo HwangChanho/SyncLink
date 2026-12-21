@@ -29,6 +29,7 @@ import {
 } from '@/services/creditService';
 import { getPartnerIsPro } from '@/services/couplePlanService';
 import {
+  FREE_AI_DAILY_LIMIT,
   FREE_REC_MONTHLY_LIMIT,
   PRO_REC_WEEKLY_LIMIT,
   REC_QUOTA_STORAGE_KEY,
@@ -39,14 +40,11 @@ import {
 /** AsyncStorage key for persisting subscription state. */
 const SUBSCRIPTION_STORAGE_KEY = 'synclink:subscription';
 
-/** Free plan: max AI fallback calls per day. */
-export const FREE_AI_DAILY_LIMIT = 5;
-
 /** Free plan: max weekly review generations per month. */
 export const FREE_WEEKLY_REVIEW_MONTHLY_LIMIT = 1;
 
-// Free Time Recommendation 한도 상수를 config에서 재-export (편의)
-export { FREE_REC_MONTHLY_LIMIT, PRO_REC_WEEKLY_LIMIT };
+// 한도 상수를 config에서 재-export (편의)
+export { FREE_AI_DAILY_LIMIT, FREE_REC_MONTHLY_LIMIT, PRO_REC_WEEKLY_LIMIT };
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

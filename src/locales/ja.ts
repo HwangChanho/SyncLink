@@ -125,10 +125,10 @@ const ja = {
       demo_todo_groceries: '買い物',
       demo_todo_report: 'レポート仕上げ',
       demo_todo_call: '母に電話する',
-      sheet_title: 'ログインして予定を作ろう',
+      sheet_title: 'ログインするとふたりで使えます',
       sheet_desc: 'ログインすると予定を保存し、どこでも同期できます',
       sheet_cta: 'ログイン',
-      sheet_later: '後で',
+      sheet_later: 'あとで',
     },
     login: {
       tagline: 'ふたりだけの一日を、いっしょに',
@@ -328,7 +328,7 @@ const ja = {
 
   // Sprint 14 TASK-1407 — 広告・報酬
   ads: {
-    watch_to_unlock: '広告を見て AI をあと 2 回使う',
+    watch_to_unlock: '広告を見てあと2回',
     watch_failed: '広告の再生に失敗しました',
     reward_earned: 'AI クレジットを {{count}} 回獲得しました！',
     daily_limit_reached: '本日の広告視聴回数に達しました',
@@ -339,9 +339,9 @@ const ja = {
     credit_consumed: 'AI クレジットを 1 回使用しました',
   },
   ai: {
-    quota_exceeded_title: 'AI の利用上限に達しました',
+    quota_exceeded_title: '今日のAIは使い切りました',
     quota_exceeded_subtitle: '本日の無料 AI 枠をすべて使い切りました。',
-    upgrade_cta: 'Pro にアップグレード',
+    upgrade_cta: 'Proを見る',
   },
 
   note: {
@@ -613,6 +613,17 @@ const ja = {
   },
 
   nl: {
+    until: 'いつまで繰り返しますか',
+    until_forever: 'ずっと',
+    until_year: '1年',
+    until_months: '{{count}}か月',
+    multi_title: '予定が{{count}}件見つかりました',
+    multi_all: 'すべて',
+    multi_save: '{{count}}件を保存',
+    multi_result: '{{ok}}件保存、{{failed}}件は保存できませんでした',
+    ai_unavailable: '今はAIがお休み中です。少し後でもう一度どうぞ',
+    interrupted: 'アプリを離れている間に止まりました。もう一度送ってください。',
+    listening: '聞いています…',
     /** 2.0 — 입력창에 지우기·고치기를 말로 쓰면 보여 주는 한 줄(AI 비서 뺌, LEAD 12-21) */
     edit_by_tap: 'カレンダーの予定をタップして直してね',
     placeholder: '予定を入力…',

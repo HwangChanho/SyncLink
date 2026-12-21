@@ -1,196 +1,128 @@
 /**
- * ConfirmModal
+ * ConfirmModal — 말로 넣은 일정 한 건을 저장하기 전에 보여 주는 시트.
+ *   제목 · 언제 · 어디 · 반복 → «저장» 한 번. 아래 작은 글 «고치기»(만들기 화면) · «취소».
  *
- * Overlay modal that shows the EventPreviewCard and presents two actions:
- *  - "확인" → triggers onConfirm() → caller creates the event
- *  - "직접 입력" → triggers onEdit() → caller navigates to create.tsx with pre-fill
- *
- * Pressing the dimmed backdrop dismisses the modal without action.
+ * 묻지 않는 것: 공유(늘 둘의 캘린더) · 색(2.0 화면은 색을 «내가/상대»로만 쓴다, 12-21).
+ * 반복 일정만 «언제까지»를 고른다(LEAD «연속적인 일정은 데드라인 한 번 되물어보게») — 처음 값 1년.
+ * 읽기가 확실하지 않은 칸은 뒤에 코랄 «?» 를 붙인다.
  */
-
 import { useEffect, useState } from 'react';
-import { Modal, View, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { EventPreviewCard } from './EventPreviewCard';
-import type { NLParseResult } from '@/types';
-import { useColors } from '@/hooks/useColors';
-import { spacing, radius } from '@/constants/spacing';
-import { textStyles } from '@/constants/typography';
 import { Text } from '@/components/common/AppText';
+import { CrayonBox } from '@/components/couple/CrayonBox';
+import { CrayonButton } from '@/components/couple/CrayonButton';
+import { CrayonSheet } from '@/components/couple/CrayonSheet';
+import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
+import { formatEventWhen } from '@/lib/eventWhen';
+import type { Confidence, NLParseResult } from '@/types';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+/** 반복 끝 고르기 — 개월 수, null = 계속 */
+const UNTIL_MONTHS = [1, 3, 6, 12, null] as const;
+type UntilMonths = (typeof UNTIL_MONTHS)[number];
 
-interface Props {
-  /** Whether the modal is currently visible. */
+export interface ConfirmModalProps {
   visible: boolean;
-  /** The parse result to display in the preview card. */
+  /** 읽은 결과 한 건 */
   result: NLParseResult;
-  /**
-   * "확인" 콜백. color: null = 기본색. repeatUntil: null = 무기한.
-   * 공유는 묻지 않는다 — 2.0 은 늘 둘의 캘린더(부르는 쪽 NLInputBar 가 커플 공간을 붙인다).
-   */
-  onConfirm: (color: string | null, repeatUntil: Date | null) => void;
-  /** Called when the user taps "직접 입력" (navigate to create form). */
+  /** «저장». repeatUntil: 반복이 끝나는 날(null = 계속 또는 반복 아님) */
+  onConfirm: (repeatUntil: Date | null) => void;
+  /** «고치기» — 읽은 만큼 채운 만들기 화면으로 */
   onEdit: () => void;
-  /** Called when the user dismisses the modal without acting. */
+  /** «취소»·바깥 누름 */
   onDismiss: () => void;
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
+export function ConfirmModal({ visible, result, onConfirm, onEdit, onDismiss }: ConfirmModalProps) {
+  const { t, i18n } = useTranslation();
+  const { parsed } = result;
+  const repeatType = parsed.repeatType?.value ?? 'none';
+  const repeats = repeatType !== 'none';
 
-export function ConfirmModal({ visible, result, onConfirm, onEdit, onDismiss }: Props) {
-  // Resolve active theme colors for dark mode support (TASK-700)
-  const { t } = useTranslation();
-  const colors = useColors();
-  const styles = makeStyles(colors);
+  // 열릴 때마다 처음 값(1년)으로
+  const [months, setMonths] = useState<UntilMonths>(12);
+  useEffect(() => { if (visible) setMonths(12); }, [visible, result]);
 
-  // v1.2.9 — 선택된 색상 + 반복 데드라인 (모달이 다시 열릴 때마다 reset).
-  // 반복 데드라인 기본 = 시작일 + 1년 (LEAD: "연속적인 일정 데드라인 무조건 묻기").
-  const [selectedColor, setSelectedColor] = useState<string | null>(null);
-  const [selectedRepeatUntil, setSelectedRepeatUntil] = useState<Date | null>(null);
-  useEffect(() => {
-    if (visible) {
-      setSelectedColor(null);
-      // 반복 일정이면 기본 1년 후로 사전 설정 (사용자가 chip 으로 변경 가능).
-      const rt = result.parsed.repeatType?.value;
-      if (rt && rt !== 'none') {
-        const d = new Date(result.parsed.startAt?.value ?? new Date());
-        d.setFullYear(d.getFullYear() + 1);
-        setSelectedRepeatUntil(d);
-      } else {
-        setSelectedRepeatUntil(null);
-      }
+  const save = () => {
+    if (!repeats || months === null) { onConfirm(null); return; }
+    const until = new Date(parsed.startAt?.value ?? new Date());
+    until.setMonth(until.getMonth() + months);
+    onConfirm(until);
+  };
+
+  /** 반복 한 줄 — 매일·매주·매월·매년, 요일을 골랐으면 «매주 월·수» */
+  const repeatLabel = () => {
+    if (repeatType === 'custom_weekly') {
+      const names = t('time.week_days', { returnObjects: true }) as string[];
+      const days = [...(parsed.weeklyDays?.value ?? [])].sort().map((n) => names[n]).filter(Boolean).join('·');
+      return `${t('time.weekly')} ${days}`.trim();
     }
-  }, [visible, result]);
+    const keys: Record<string, string> = { daily: 'time.daily', weekly: 'time.weekly', monthly: 'time.monthly', yearly: 'time.annual' };
+    const key = keys[repeatType];
+    return key ? t(key) : repeatType;
+  };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onDismiss}
-      statusBarTranslucent
-    >
-      {/* Dimmed backdrop — tap to dismiss */}
-      <Pressable style={styles.backdrop} onPress={onDismiss}>
-        {/* Stop propagation so tapping the card doesn't dismiss */}
-        <Pressable style={styles.sheet} onPress={() => { /* noop */ }}>
+    <CrayonSheet visible={visible} onClose={onDismiss} testID="nl-confirm">
+      <Text style={styles.title} numberOfLines={2}>{parsed.title?.value ?? t('event.untitled')}</Text>
 
-          <Text style={styles.heading}>{t('common.preview')}</Text>
+      <View style={styles.lines}>
+        {parsed.startAt && (
+          <Line icon="calendar-outline" text={formatEventWhen(parsed.startAt.value, parsed.endAt?.value ?? null, !!parsed.allDay?.value, i18n.language)} />
+        )}
+        {parsed.location && <Line icon="location-outline" text={parsed.location.value} confidence={parsed.location.confidence} />}
+        {repeats && <Line icon="repeat-outline" text={repeatLabel()} confidence={parsed.repeatType?.confidence} />}
+      </View>
 
-          <EventPreviewCard
-            result={result}
-            selectedColor={selectedColor}
-            onColorChange={setSelectedColor}
-            repeatUntil={selectedRepeatUntil}
-            onRepeatUntilChange={setSelectedRepeatUntil}
-          />
-
-          {/* Action buttons. Build-75 — 사용자: "AI 일정 등록할때 취소도
-              있어야해". 백드롭 탭 dismiss 외 명시적 취소 버튼 추가. */}
-          <View style={styles.actions}>
-            <Pressable
-              style={[styles.button, styles.cancelButton]}
-              onPress={onDismiss}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.cancel')}
-            >
-              <Text style={styles.cancelButtonText}>{t('common.cancel')}</Text>
+      {repeats && (
+        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t('nl.until')}>
+          {UNTIL_MONTHS.map((m, i) => (
+            <Pressable key={String(m)} onPress={() => setMonths(m)} accessibilityRole="radio" accessibilityState={{ selected: months === m }}>
+              <CrayonBox seed={111 + i} radius={20} strokeWidth={1.8} roughness={0.6} fill={months === m ? CRAYON.butter : CRAYON.card} style={styles.chip}>
+                <Text style={styles.chipText}>
+                  {m === null ? t('nl.until_forever') : m === 12 ? t('nl.until_year') : t('nl.until_months', { count: m })}
+                </Text>
+              </CrayonBox>
             </Pressable>
-            <Pressable
-              style={[styles.button, styles.editButton]}
-              onPress={onEdit}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.a11y_manual_input')}
-            >
-              <Text style={styles.editButtonText}>{t('common.edit')}</Text>
-            </Pressable>
-            <Pressable
-              style={[styles.button, styles.confirmButton]}
-              onPress={() => onConfirm(selectedColor, selectedRepeatUntil)}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.a11y_confirm')}
-            >
-              <Text style={styles.confirmButtonText}>{t('common.ok')}</Text>
-            </Pressable>
-          </View>
+          ))}
+        </View>
+      )}
 
+      <CrayonButton label={t('common.save')} onPress={save} testID="nl-confirm-save" />
+      <View style={styles.links}>
+        <Pressable onPress={onEdit} style={styles.link} accessibilityRole="button" testID="nl-confirm-edit">
+          <Text style={styles.linkText}>{t('common.edit')}</Text>
         </Pressable>
-      </Pressable>
-    </Modal>
+        <Pressable onPress={onDismiss} style={styles.link} accessibilityRole="button" testID="nl-confirm-cancel">
+          <Text style={styles.linkText}>{t('common.cancel')}</Text>
+        </Pressable>
+      </View>
+    </CrayonSheet>
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-/**
- * Dynamic styles factory — receives current theme color tokens.
- * Must be called inside the component to react to theme changes.
- *
- * @param colors - Active theme color tokens from useColors()
- */
-function makeStyles(colors: ReturnType<typeof useColors>) {
-  return StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.background,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    padding: spacing[5],
-    gap: spacing[4],
-    // Ensure the sheet doesn't get hit-slop from the backdrop
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  heading: {
-    ...(textStyles.h4 as object),
-    color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing[3],
-  },
-  button: {
-    flex: 1,
-    paddingVertical: spacing[3],
-    borderRadius: radius.md,
-    alignItems: 'center',
-  },
-  cancelButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  cancelButtonText: {
-    ...(textStyles.body as object),
-    color: colors.textSecondary,
-    fontWeight: '500',
-  },
-  editButton: {
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  editButtonText: {
-    ...(textStyles.body as object),
-    color: colors.textSecondary,
-    fontWeight: '500',
-  },
-  confirmButton: {
-    backgroundColor: colors.primary,
-  },
-  confirmButtonText: {
-    ...(textStyles.body as object),
-    color: colors.textInverse,
-    fontWeight: '600',
-  },
-  });
+/** 그림 + 글 한 줄. 확실하지 않으면 뒤에 코랄 «?» */
+function Line({ icon, text, confidence }: { icon: keyof typeof Ionicons.glyphMap; text: string; confidence?: Confidence | undefined }) {
+  const unsure = confidence === 'medium' || confidence === 'low';
+  return (
+    <View style={styles.line}>
+      <Ionicons name={icon} size={20} color={CRAYON.inkSub} />
+      <Text style={styles.lineText}>{text}{unsure && <Text style={styles.unsure}> ?</Text>}</Text>
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 28, color: CRAYON.ink },
+  lines: { gap: 8 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  lineText: { flex: 1, fontSize: 16, lineHeight: 22, color: CRAYON.ink },
+  unsure: { color: CRAYON.coral, fontWeight: '700' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { minHeight: 44, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  chipText: { fontSize: 14, color: CRAYON.ink },
+  links: { flexDirection: 'row', justifyContent: 'center', gap: 24 },
+  link: { minHeight: 44, minWidth: 60, alignItems: 'center', justifyContent: 'center' },
+  linkText: { fontSize: 15, color: CRAYON.inkSub },
+});

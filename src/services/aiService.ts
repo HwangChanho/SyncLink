@@ -1,75 +1,26 @@
 /**
  * AI service — orchestrates NL parsing and smart reminder generation.
  *
- * Architecture:
- *  1. Try local parser first (nlParser.ts) — 0 API cost, < 10ms
- *  2. If confidence === 'low', call parse-event Edge Function (Claude Haiku)
- *  3. Check daily limit before any API call
- *
  * The Edge Function acts as a secure proxy — the Claude API key NEVER
  * leaves the server. This file only calls the Edge Function endpoint.
  *
- * Daily limits (FREE tier):
- *  - FREE_AI_DAILY_LIMIT = 5 calls/day (from config.ts)
- *  - Tracked in AsyncStorage under AI_USAGE_STORAGE_KEY
+ * 하루 한도는 여기서 세지 않는다 — 앱은 subscriptionStore.canUseAI(Pro·광고 횟수를 앎),
+ * 서버는 _shared/quota.ts 가 막는다. 예전엔 여기에도 5회 검사가 있어 Pro 도 6번째부터 막혔다(12-21).
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { supabase } from '@/lib/supabase';
 import { parseLocally, parseMultiple } from '@/lib/nlParser';
-import { FREE_AI_DAILY_LIMIT, EDGE_FUNCTIONS } from '@/constants/config';
+import { EDGE_FUNCTIONS } from '@/constants/config';
+import i18n, { t } from '@/lib/i18n';
 import { getRuleBaseline } from '@/lib/activitySuggestions';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
-import type { NLParseResult, AiUsageRecord, AiParseResponse } from '@/types';
+import type { NLParseResult, AiParseResponse } from '@/types';
 import type { FreeSlot } from '@/types/freeTime';
 import type { SupportedLocale } from '@/lib/activitySuggestions';
 
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-/** AsyncStorage key for daily AI usage tracking. */
-const AI_USAGE_STORAGE_KEY = 'synclink:ai_usage';
-
-/** YYYY-MM-DD string for today in local time. */
-const todayDateString = (): string => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-
-// ─── Storage helpers ──────────────────────────────────────────────────────────
-
-/**
- * Reads the stored AiUsageRecord.
- * Returns a fresh record with callCount=0 when:
- *  - nothing is stored yet, or
- *  - the stored record is from a previous day (auto-reset).
- */
-async function readUsageRecord(): Promise<AiUsageRecord> {
-  const today = todayDateString();
-  try {
-    const raw = await AsyncStorage.getItem(AI_USAGE_STORAGE_KEY);
-    if (!raw) return { date: today, callCount: 0, tokensUsed: 0 };
-
-    const stored: AiUsageRecord = JSON.parse(raw);
-    // Auto-reset when the stored date is different from today
-    if (stored.date !== today) {
-      return { date: today, callCount: 0, tokensUsed: 0 };
-    }
-    return stored;
-  } catch {
-    // Corrupted storage — return clean record
-    return { date: today, callCount: 0, tokensUsed: 0 };
-  }
-}
-
-/**
- * Persists an AiUsageRecord to AsyncStorage.
- */
-async function writeUsageRecord(record: AiUsageRecord): Promise<void> {
-  await AsyncStorage.setItem(AI_USAGE_STORAGE_KEY, JSON.stringify(record));
-}
-
-/** Internal return type that bundles NLParseResult with token accounting. */
+/** callEdgeFunction 의 결과 */
 interface EdgeFunctionResult {
   nlResult: NLParseResult;
   /**
@@ -77,7 +28,8 @@ interface EdgeFunctionResult {
    * 1건이면 undefined (그때는 `nlResult` 하나만 쓰면 된다).
    */
   nlResults?: NLParseResult[];
-  tokensUsed: number;
+  /** 서버가 하루·시간 한도로 거절했다(429·403) */
+  overQuota?: boolean;
 }
 
 /** 비서에게 보낼 사진 한 장. */
@@ -104,27 +56,17 @@ export const MAX_NL_IMAGES = 10;
  * and an error field so the caller can degrade gracefully.
  *
  * @param text - Raw user input text
- * @returns EdgeFunctionResult — NLParseResult + token count for usage tracking
+ * @returns 읽은 결과. 실패면 confidence='low' 와 네 언어 안내 문구(error)가 담긴다
  */
 async function callEdgeFunction(
   text: string,
   images?: AiImageAttachment[],
 ): Promise<EdgeFunctionResult> {
-  // Build-51 — pull live i18n locale so the Edge Function picks the right
-  // system prompt instead of always using Korean. Fallback to 'ko' for
-  // safety if the i18n module hasn't been initialised yet.
-  let locale = 'ko';
-  try {
-    // Lazy import to avoid pulling i18next into every aiService caller's
-    // bundle (it's already loaded by the app shell so this is free).
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const i18nMod = require('@/lib/i18n');
-    const i18n = i18nMod?.default ?? i18nMod;
-    if (typeof i18n?.language === 'string') locale = i18n.language;
-  } catch {
-    // fall through with 'ko'
-  }
+  // Build-51 — 화면 언어에 맞는 서버 지시문을 고르게 한다
+  const locale = i18n.language || 'ko';
 
+  let overQuota = false;
+  let errorKey = 'couple.err_unknown';
   try {
     const { data, error } = await supabase.functions.invoke<AiParseResponse>(
       EDGE_FUNCTIONS.PARSE_EVENT,
@@ -141,23 +83,17 @@ async function callEdgeFunction(
     );
 
     if (error || !data) {
-      // 크레딧 소진 등 AI 일시 중단(503 ai_unavailable) → 명확한 안내로 치환.
-      let bodyKey = '';
-      try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const ctx = (error as any)?.context;
-        if (ctx && typeof ctx.json === 'function') {
-          const b = await ctx.json();
-          bodyKey = typeof b?.error === 'string' ? b.error : '';
-        }
-      } catch { /* 무시 */ }
-      if (/ai_unavailable/i.test(bodyKey) || /503/.test(error?.message ?? '')) {
-        throw new Error('AI 기능을 일시적으로 사용할 수 없어요. 직접 입력하거나 잠시 후 다시 시도해 주세요.');
-      }
-      throw new Error(error?.message ?? 'Empty response from Edge Function');
+      // 서버가 답한 오류면 context 가 Response 다. 영어 원문(«Failed to send a request…»)은 보이지 않는다
+      const res = (error as { context?: Partial<Response> } | null)?.context;
+      const reason = ((await res?.json?.().catch(() => null)) as { error?: string } | null | undefined)?.error;
+      overQuota = res?.status === 429 || res?.status === 403;
+      if (res?.status === 503) errorKey = 'nl.ai_unavailable';
+      // Pro 의 시간 한도는 조금 뒤면 풀리므로 «오늘 다 썼어요»라고 하지 않는다
+      else if (overQuota && reason !== 'quota_pro_hourly') errorKey = 'ai.quota_exceeded_title';
+      throw new Error(reason ?? 'parse-event failed');
     }
 
-    const { result, tokensUsed: tokens } = data;
+    const { result } = data;
     // v1.4.11 — 사진 여러 장이면 서버가 results 배열을 함께 준다.
     // 구버전 서버(배포 전)는 이 필드가 없으므로 result 하나로 되돌아간다.
     const rawItems = Array.isArray(data.results) && data.results.length > 0
@@ -195,10 +131,8 @@ async function callEdgeFunction(
     return {
       nlResult: firstResult,
       ...(nlResults.length > 1 && { nlResults }),
-      tokensUsed: tokens,
     };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'AI parsing failed';
+  } catch {
     return {
       nlResult: {
         parsed: {},
@@ -206,9 +140,9 @@ async function callEdgeFunction(
         source: 'ai',
         rawInput: text,
         processingMs: null,
-        error: message,
+        error: t(errorKey),
       },
-      tokensUsed: 0,
+      overQuota,
     };
   }
 }
@@ -217,14 +151,6 @@ async function callEdgeFunction(
 
 /**
  * Parse natural language text into event fields.
- *
- * Pipeline:
- *  1. Run local parser synchronously (always, no API cost)
- *  2. Return immediately if confidence !== 'low'
- *  3. Check daily AI limit — return error result if exceeded
- *  4. Call parse-event Edge Function (Claude Haiku)
- *  5. Record usage in AsyncStorage
- *  6. Return AI result
  *
  * @param text - Raw user input (e.g. "내일 오후 3시 카페 미팅")
  * @returns NLParseResult (always returns something; may have empty parsed fields)
@@ -297,82 +223,22 @@ export async function parseNaturalLanguageWithImages(
   text: string,
   images?: AiImageAttachment[],
 ): Promise<NLParseResult[]> {
-  const hasImage = !!images?.length;
-
   // v1.2.9 — LEAD 결정: 로컬 정규식 파서를 제거하고 모든 입력을 AI 로
   // 통일. 이유: regex 가 "6~9시" 같은 경계 패턴을 자주 놓치고 (시 첫 숫자
   // 누락 → endHour 만 시작점으로 잡힘) title 잔여물도 흘림. AI 통일 시
   // 일관된 품질 + UX. 비용 영향 ~$10/월 (100 사용자 기준) 으로 미미.
   // parseLocally 는 quota 도달 시 graceful fallback 으로만 사용.
 
-  // Step 3: client-side daily limit (text 만). image 한도는 server quota 가
-  // 별도 (parse-event-vision: free 2/day). 클라이언트에선 굳이 사전 차단 X.
-  // v1.2.9 — quota 초과 시 로컬 파서로 graceful degrade (사용자 차단 대신).
-  if (!hasImage) {
-    const usage = await readUsageRecord();
-    if (usage.callCount >= FREE_AI_DAILY_LIMIT) {
-      const localFallback = parseLocally(text);
-      if (localFallback.confidence !== 'low') return [localFallback];
-      return [{
-        parsed: {},
-        confidence: 'low',
-        source: 'local',
-        rawInput: text,
-        processingMs: null,
-        error: `오늘 AI 파싱 한도(${FREE_AI_DAILY_LIMIT}회)에 도달했어요. 직접 입력해주세요.`,
-      }];
-    }
-  }
+  const { nlResult, nlResults, overQuota } = await callEdgeFunction(text, images);
 
-  // Step 4: call Edge Function — image 가 있으면 함께 전달 (서버에서 vision
-  // 모델 + vision quota 사용).
-  const { nlResult, nlResults, tokensUsed } = await callEdgeFunction(text, images);
-
-  // Step 5: record usage — text 흐름만 클라 카운트 (image 는 server-only).
-  if (!hasImage) {
-    const usage = await readUsageRecord();
-    await writeUsageRecord({
-      date:       usage.date,
-      callCount:  usage.callCount + 1,
-      tokensUsed: usage.tokensUsed + tokensUsed,
-    });
+  // 서버 한도에 걸렸고 글만 보냈으면, 글자 규칙으로 읽어 본다(막기보다 덜 정확해도 넣어 주기 — v1.2.9)
+  if (overQuota && !images?.length) {
+    const local = parseLocally(text);
+    if (local.confidence !== 'low') return [local];
   }
 
   // 서버가 여러 건을 줬으면 전부, 아니면 한 건짜리 배열.
   return nlResults ?? [nlResult];
-}
-
-/**
- * Get today's AI API usage for the current user.
- *
- * @returns AiUsageRecord for today (callCount 0 if no calls yet)
- */
-export async function getDailyUsage(): Promise<AiUsageRecord> {
-  return readUsageRecord();
-}
-
-/** @deprecated Use getDailyUsage() instead */
-export async function getTodayUsage(): Promise<AiUsageRecord> {
-  return getDailyUsage();
-}
-
-/**
- * Check if the user has remaining AI calls today.
- *
- * @returns true if the user can make more AI calls today
- */
-export async function hasRemainingDailyLimit(): Promise<boolean> {
-  const usage = await readUsageRecord();
-  return usage.callCount < FREE_AI_DAILY_LIMIT;
-}
-
-/**
- * Reset daily AI usage counter (for testing / date rollover).
- * In production, the counter resets automatically at midnight via readUsageRecord().
- */
-export async function resetDailyUsage(): Promise<void> {
-  const today = todayDateString();
-  await writeUsageRecord({ date: today, callCount: 0, tokensUsed: 0 });
 }
 
 // ─── Weekly review cache key ──────────────────────────────────────────────────

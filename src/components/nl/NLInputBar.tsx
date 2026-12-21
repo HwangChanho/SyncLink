@@ -87,7 +87,7 @@ const INPUT_MAX_HEIGHT = 90;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type InputState = 'idle' | 'loading' | 'preview' | 'error';
+type InputState = 'idle' | 'loading' | 'preview';
 
 interface Props {
   /** Called after a new event is successfully created (e.g. to refresh the view). */
@@ -205,7 +205,19 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
   // 2.0 — 말로 넣은 일정은 늘 둘의 캘린더에 올라간다(만들기 화면의 기본값과 같다). 전에는 확인 창에서
   //        공간을 직접 고르지 않으면 상대에게 안 보였다.
   const coupleSpaceId = useCoupleStore((s) => s.couple?.spaceId ?? null);
-  const [errorMsg, setErrorMsg] = useState('');
+  /** 입력창 위 안내 한 줄 — showNotice 로만 바꾼다 */
+  const [notice, setNotice] = useState('');
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * 안내 한 줄을 잠깐 보인다. 입력 상태와 따로 둔다 — 예전엔 상태가 'error' 일 때만 그려서
+   * 저장 뒤 바로 'idle' 이 되는 «겹치는 일정»·«몇 개 실패» 안내가 한 번도 안 보였다(12-21).
+   */
+  const showNotice = useCallback((message: string) => {
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    setNotice(message);
+    noticeTimer.current = setTimeout(() => setNotice(''), 4000);
+  }, []);
+  useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); }, []);
   const [isListening, setIsListening] = useState(false);
   // v1.1 Phase 1 — STT 결과를 AI 로 후보정한 뒤 모호한 해석이 둘 이상이면
   // 사용자가 한 번에 고를 수 있도록 chip 으로 노출. 비어있으면 chip 영역
@@ -465,9 +477,7 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     // (createEvent 와 달리 단일 미리보기 흐름으로 지우기·고치기를 처리하면 위험하다.)
     const intentRe = /(삭제|취소|지워|없애|제거|delete|cancel|remove)|(?:바꿔|수정|변경|옮겨|미뤄)/;
     if (!hasImages && intentRe.test(trimmed)) {
-      setErrorMsg(t('nl.edit_by_tap'));
-      setInputState('error');
-      setTimeout(() => setInputState('idle'), 4000);
+      showNotice(t('nl.edit_by_tap'));
       return;
     }
 
@@ -486,7 +496,7 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     }
 
     setInputState('loading');
-    setErrorMsg('');
+    setNotice('');
     backgroundedDuringRequest.current = false;
 
     // image 첨부 흐름: multi-splitter 우회 (single 결과). server vision quota
@@ -502,9 +512,8 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     if (results.length === 0) {
       // store 가 에러 메시지를 갖고 있다 — 사유를 그대로 보여 준다.
       const storeError = useNLRequestStore.getState().errorMessage;
-      setErrorMsg(storeError || '잠시 후 다시 시도해 주세요.');
-      setInputState('error');
-      setTimeout(() => setInputState('idle'), 4000);
+      showNotice(storeError || t('couple.err_unknown'));
+      setInputState('idle');
       useNLRequestStore.getState().clearError();
       return;
     }
@@ -537,13 +546,8 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     if (firstError && results.length === 1) {
       // 앱을 벗어나 있는 동안 OS 가 요청을 끊은 경우 — 원인을 그대로 알려 준다.
       // 입력 텍스트와 첨부 사진은 지우지 않으므로 바로 다시 보내면 된다.
-      setErrorMsg(
-        backgroundedDuringRequest.current
-          ? '앱을 벗어나 있는 동안 AI 요청이 중단됐어요. 화면을 켜 둔 채 다시 시도해 주세요.'
-          : (firstError.error ?? ''),
-      );
-      setInputState('error');
-      setTimeout(() => setInputState('idle'), 4000);
+      showNotice(backgroundedDuringRequest.current ? t('nl.interrupted') : (firstError.error ?? ''));
+      setInputState('idle');
       return;
     }
 
@@ -564,8 +568,8 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
 
     // 그 외: 미리보기 → 사용자 확인.
     if (results.length > 1) {
-      // 여러 건이면 리스트에서 한 번에. (1건은 색·공유·반복종료일을 고를 수 있는
-      // 기존 ConfirmModal 이 더 낫다.)
+      // 여러 건이면 리스트에서 한 번에. (1건은 반복종료일을 고를 수 있는
+      // ConfirmModal 이 더 낫다.)
       setMultiResults(results);
       setInputState('preview');
       if (hasImages) setDraftImages(() => []);
@@ -576,7 +580,7 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     setPendingResults(tail);
     setInputState('preview');
     if (hasImages) setDraftImages(() => []);
-  }, [text, inputState, canUseAI, consumeAI, attachedImages, t, router, handleAttachImage]);
+  }, [text, inputState, canUseAI, consumeAI, attachedImages, t, router, handleAttachImage, showNotice]);
 
   /**
    * Returns true when [startAt, endAt) overlaps any existing event on
@@ -639,17 +643,13 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
 
     // 실패가 섞였으면 숨기지 않는다 — 몇 건이 안 들어갔는지 그대로 알린다.
     if (failed > 0) {
-      setErrorMsg(`${ok}개 등록, ${failed}개 실패했어요.`);
-      setTimeout(() => setErrorMsg(''), 4000);
+      showNotice(t('nl.multi_result', { ok, failed }));
     }
-  }, [onEventCreated]);
+  }, [onEventCreated, showNotice, t]);
 
   // ── Confirm: create event and close (or advance queue) ────────────────────
 
-  const handleConfirm = useCallback(async (
-    chosenColor: string | null = null,
-    repeatUntil: Date | null = null,
-  ) => {
+  const handleConfirm = useCallback(async (repeatUntil: Date | null) => {
     if (!parseResult) return;
     // v1.2.9 — 더블탭/중복 트리거 방지. 이미 saving 진행 중이면 무시.
     // (DB 에 같은 일정 2개 row 가 0.7s 간격으로 들어가던 회귀 원인.)
@@ -657,7 +657,6 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     setInputState('loading');
 
     const createInput = buildCreateInput(parseResult, {
-      color: chosenColor,
       repeatUntil,
       fallbackTitle: text.trim(),
       untitledLabel: t('event.untitled'),
@@ -686,8 +685,7 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
       // is already visible — the user can see what overlapped and
       // choose to delete via long-press if needed.
       if (conflict) {
-        setErrorMsg(t('nl.conflict_with', { title: conflict.title }));
-        setTimeout(() => setErrorMsg(''), 3000);
+        showNotice(t('nl.conflict_with', { title: conflict.title }));
       }
 
       // If there are queued events from a multi-event input, advance to
@@ -712,11 +710,10 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     } catch (err) {
       void logError({ context: 'nl.confirm', error: err });
       console.error('[NLInputBar] handleConfirm failed:', err);
-      setErrorMsg(t('nl.save_failed'));
-      setInputState('error');
-      setTimeout(() => setInputState('idle'), 4000);
+      showNotice(t('nl.save_failed'));
+      setInputState('idle');
     }
-  }, [parseResult, pendingResults, text, upsertEvent, onEventCreated, colors.primary, t, hasConflict, inputState, coupleSpaceId]);
+  }, [parseResult, pendingResults, text, upsertEvent, onEventCreated, colors.primary, t, hasConflict, inputState, coupleSpaceId, showNotice]);
 
   // ── Edit: navigate to /event/create with pre-fill ──────────────────────────
 
@@ -762,15 +759,16 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
      * 위로 올린다. 웹은 브라우저가 알아서 처리하므로 0.
      */
     <Animated.View style={[styles.container, keyboardLift]}>
+      <View style={styles.column}>
       {/* Suggestion chips removed (2026-06-28) — quick-add moved to the AI
           assistant empty state (QuickAddSuggestions). The chip/chipsRow styles
           below are still used by the STT voiceAlternatives block. */}
 
       {/* Error snackbar */}
-      {inputState === 'error' && errorMsg ? (
+      {notice ? (
         <View style={styles.snackbar} accessibilityRole="alert">
           <Ionicons name="information-circle-outline" size={14} color={colors.textInverse} />
-          <Text style={styles.snackbarText} numberOfLines={2}>{errorMsg}</Text>
+          <Text style={styles.snackbarText} numberOfLines={2}>{notice}</Text>
         </View>
       ) : null}
 
@@ -882,7 +880,7 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
           // 2026-09-13 LEAD: "말하듯 입력하세요" → "일정을 등록하세요".
           // 🔑 공용 nl.placeholder 는 노트 편집기·할 일 시트 등 5곳이 같이 쓴다 —
           //    거기에 "일정을 등록하세요" 가 뜨면 틀린 안내가 되므로 입력바 전용 키를 쓴다.
-          placeholder={isListening ? '듣는 중…' : t('nl.inputBarPlaceholder')}
+          placeholder={isListening ? t('nl.listening') : t('nl.inputBarPlaceholder')}
           placeholderTextColor={isListening ? colors.error : colors.textTertiary}
           editable={inputState !== 'loading'}
           /*
@@ -923,9 +921,11 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
         </Pressable>
       </View>
 
+      </View>
+
       {/*
         v1.4.12 — 결과가 여러 건이면 리스트에서 한 번에 등록한다.
-        (1건이면 아래 ConfirmModal — 색·공유·반복종료일을 고를 수 있다.)
+        (1건이면 아래 ConfirmModal — 반복종료일을 고를 수 있다.)
       */}
       {multiResults.length > 1 && (
         <MultiEventConfirmSheet
@@ -988,6 +988,12 @@ function makeStyles(colors: ReturnType<typeof useColors>) {
     backgroundColor: colors.background,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  // 넓은 화면(태블릿·웹)에서는 달력과 같은 폭으로 가운데 — 한 줄짜리 입력창이 화면 끝까지 늘어나지 않게
+  column: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
     // Build-102 — chip ↔ input row 간격 축소 (이전 spacing[2]).
     gap: spacing[1],
   },

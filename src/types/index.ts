@@ -57,5 +57,5 @@ export type {
 export type {
   Confidence, ParsedField, ParsedEventFields,
   NLParseResult, AiParseRequest, AiParseResponse,
-  AiUsageRecord, SmartReminderMessage,
+  SmartReminderMessage,
 } from './ai';
