@@ -19,7 +19,7 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useEventStore } from '@/stores/eventStore';
 import { useTodoStore } from '@/stores/todoStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -28,6 +28,7 @@ import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
 import i18n from '@/lib/i18n';
 import { buildWidgetCouple, buildWidgetText, type WidgetCouple } from '@/lib/widgetCouple';
 import { refreshWidgetData, drainWidgetPendingToggles, readWidgetSnapshot } from '@/services/widgetDataService';
+import { clearWidgetDrawing, refreshWidgetDrawing } from '@/services/widgetDrawingService';
 import { toggleTodoComplete } from '@/services/todoService';
 
 /** Debounce window — short enough to feel instant, long enough to coalesce sync bursts. */
@@ -85,6 +86,21 @@ async function currentWidgetCouple(): Promise<WidgetCouple | null> {
   return built.question ? built : { ...built, question: previous?.question ?? null };
 }
 
+/**
+ * 그림 위젯을 서버의 가장 새 그림에 맞춘다(앱이 꺼진 동안 조용한 푸시를 못 받았을 때의 뒷받침).
+ * 커플을 아직 못 읽었으면 그대로 둔다 — 비우면 앱을 켤 때마다 그림이 깜빡인다.
+ */
+async function syncDrawing(): Promise<void> {
+  const { user, isLoading } = useAuthStore.getState();
+  const { couple, state } = useCoupleStore.getState();
+  try {
+    if ((!user && !isLoading) || (user && state === 'ready' && !couple)) await clearWidgetDrawing();
+    else if (couple?.partner) await refreshWidgetDrawing(couple.spaceId, couple.partner.nickname);
+  } catch (err) {
+    console.warn('[widget] drawing sync failed:', err);
+  }
+}
+
 export function useWidgetSync(): void {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -121,6 +137,18 @@ export function useWidgetSync(): void {
     const unsubCouple = useCoupleStore.subscribe(scheduleFlush);
     const unsubCoupleData = useWidgetCoupleStore.subscribe(scheduleFlush);
     const unsubAuth = useAuthStore.subscribe(scheduleFlush);
+
+    // 그림 — 커플·로그인이 바뀌거나 앱이 앞으로 올 때만 서버에 묻는다
+    void syncDrawing();
+    const unsubDrawing = useCoupleStore.subscribe((now, before) => {
+      if (now.couple !== before.couple || now.state !== before.state) void syncDrawing();
+    });
+    const unsubDrawingAuth = useAuthStore.subscribe((now, before) => {
+      if (now.user?.id !== before.user?.id) void syncDrawing();
+    });
+    const appState = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void syncDrawing();
+    });
     i18n.on('languageChanged', scheduleFlush);
 
     // Midnight rollover — "today" semantics changed, so the widget must
@@ -143,6 +171,9 @@ export function useWidgetSync(): void {
       unsubCouple();
       unsubCoupleData();
       unsubAuth();
+      unsubDrawing();
+      unsubDrawingAuth();
+      appState.remove();
       i18n.off('languageChanged', scheduleFlush);
     };
   }, []);

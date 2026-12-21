@@ -35,6 +35,8 @@ export const WIDGET_ACTION_TOGGLE_TODO = 'TOGGLE_TODO';
 
 /** 오늘의 질문 탭 주소(app.json scheme) */
 export const QUESTION_URI = 'synclink://question';
+/** 그림 그리기 화면 주소 */
+export const DRAW_URI = 'synclink://couple/draw';
 
 /** Local-time date key in YYYY-MM-DD form. Mirrors widgetDataService.toDateKey.
  *  Local time (not UTC) because "today" for the user is a wall-clock concept. */

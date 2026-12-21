@@ -12,6 +12,7 @@ import { Text } from '@/components/common/AppText';
 import { AlbumViewer } from '@/components/couple/AlbumViewer';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CRAYON } from '@/constants/coupleTheme';
+import { SAMPLE_DRAWING } from '@/lib/drawing';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { deleteDrawing, listDrawings, type CoupleDrawing } from '@/services/coupleDrawingService';
 import { useAuthStore } from '@/stores/authStore';
@@ -99,7 +100,7 @@ export function CoupleDrawings({ header }: { header: ReactNode }) {
         )}
         {phase === 'ready' && (
           <View style={styles.center} testID="couple-drawings-empty">
-            <View style={styles.card}><DrawingView strokes={SAMPLE} size={150} /></View>
+            <View style={styles.card}><DrawingView strokes={SAMPLE_DRAWING} size={150} /></View>
             <View style={styles.wideBtn}>
               {partner
                 ? <CrayonButton label={t('couple.d_first')} onPress={openCanvas} testID="couple-drawings-first" />
@@ -161,15 +162,6 @@ export function CoupleDrawings({ header }: { header: ReactNode }) {
     </>
   );
 }
-
-/** 빈 낙서장의 본보기 — 크레용 하트와 반짝이 */
-const SAMPLE = [
-  { c: 1, w: 2, p: [500, 780, 330, 610, 250, 470, 270, 340, 380, 290, 470, 330, 500, 400, 530, 330, 620, 290, 730, 340, 750, 470, 670, 610, 500, 780] },
-  { c: 2, w: 1, p: [170, 300, 110, 270] },
-  { c: 2, w: 1, p: [160, 420, 90, 430] },
-  { c: 2, w: 1, p: [830, 300, 890, 270] },
-  { c: 2, w: 1, p: [840, 420, 910, 430] },
-];
 
 const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: COLUMN_MAX, alignSelf: 'center', paddingHorizontal: SIDE },

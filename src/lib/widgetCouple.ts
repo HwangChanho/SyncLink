@@ -47,6 +47,10 @@ export interface WidgetText {
   start: string;
   /** 사귄 날을 아직 안 정했을 때 */
   pickDate: string;
+  /** 그림 위젯 — 받은 그림이 없을 때 */
+  draw: string;
+  /** 그림 위젯 — 받은 그림 옆 */
+  reply: string;
 }
 
 /** 다음 날 0시 */
@@ -67,6 +71,8 @@ export function buildWidgetText(t: TFunction, locale: string): WidgetText {
     todoEmpty: t('couple.w_todo_empty'),
     start: t('couple.demo_start'),
     pickDate: t('couple.h_set_date'),
+    draw: t('couple.d_first'),
+    reply: t('couple.d_reply'),
   };
 }
 

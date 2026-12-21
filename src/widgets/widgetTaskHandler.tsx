@@ -21,7 +21,9 @@ import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { DaysWidget } from './DaysWidget';
 import { CalendarWidget } from './CalendarWidget';
 import { CheckWidget } from './CheckWidget';
+import { DrawingWidget } from './DrawingWidget';
 import { WIDGET_ACTION_TOGGLE_TODO } from './shared/theme';
+import { readWidgetDrawing } from '@/lib/widgetDrawing';
 import {
   readWidgetSnapshot,
   patchWidgetSnapshotTodo,
@@ -46,8 +48,20 @@ const NAME_TO_COMPONENT = {
 
 type WidgetName = keyof typeof NAME_TO_COMPONENT;
 
+/** 그림 위젯 — 스냅숏이 아니라 그림(widgetDrawing)을 읽어 따로 그린다 */
+const DRAWING_WIDGET = 'SyncLinkDrawingWidget';
+
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
   const { widgetInfo } = props;
+  if (widgetInfo.widgetName === DRAWING_WIDGET) {
+    // 누르면 주소로 열리므로(OPEN_URI) 여기로 오는 것은 그리기뿐이다
+    if (props.widgetAction === 'WIDGET_DELETED' || props.widgetAction === 'WIDGET_CLICK') return;
+    const [drawing, snapshot] = await Promise.all([readWidgetDrawing(), readWidgetSnapshot()]);
+    props.renderWidget(
+      <DrawingWidget drawing={drawing} text={snapshot?.text ?? null} width={widgetInfo.width} height={widgetInfo.height} />,
+    );
+    return;
+  }
   const Component = NAME_TO_COMPONENT[widgetInfo.widgetName as WidgetName];
   if (!Component) return; // unknown widget — ignore
 

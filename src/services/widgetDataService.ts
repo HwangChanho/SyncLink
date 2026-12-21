@@ -411,6 +411,16 @@ function appGroupBridge(): AppGroupBridgeModule | undefined {
   return (NativeModules as { AppGroupBridge?: AppGroupBridgeModule }).AppGroupBridge;
 }
 
+/** App Group 에 값 하나를 쓴다(쓰면 iOS 위젯이 모두 다시 그려진다). 그림 위젯(widgetDrawingService)도 쓴다 */
+export async function writeIOSAppGroupValue(key: string, value: string): Promise<void> {
+  await appGroupBridge()?.write?.(IOS_APP_GROUP, key, value);
+}
+
+/** App Group 의 값을 지운다. ⚠️ 쓰기와 달리 위젯을 다시 그리지 않는다 — 다음 갱신 때 비워진다 */
+export async function removeIOSAppGroup(key: string): Promise<void> {
+  await appGroupBridge()?.remove?.(IOS_APP_GROUP, key);
+}
+
 async function writeIOSAppGroup(json: string): Promise<void> {
   const Bridge = appGroupBridge();
   if (!Bridge?.write) return;
@@ -460,7 +470,8 @@ async function clearPendingQueue(): Promise<void> {
 }
 
 /**
- * Every widget name declared in app.json's react-native-android-widget config.
+ * Every widget name declared in app.json's react-native-android-widget config
+ * that renders this snapshot(그림 위젯은 자료가 따로라 widgetDrawingService 가 갱신한다).
  *
  * ⚠️ Must stay in sync with app.json and with widgetTaskHandler's
  * NAME_TO_COMPONENT map. A name missing here means that widget keeps showing
@@ -482,6 +493,14 @@ const ANDROID_WIDGET_NAMES = [
  * Loaded lazily so iOS / web bundles don't pay the require cost.
  */
 async function writeAndroidWidget(_json: string): Promise<void> {
+  // One widget type failing to refresh must not stop the others — a user who
+  // only placed the calendar shouldn't lose updates because the check widget
+  // has no instances.
+  await Promise.all(ANDROID_WIDGET_NAMES.map(updateAndroidWidget));
+}
+
+/** Android 위젯 한 종류를 다시 그린다(놓인 것이 없거나 모듈이 없으면 조용히 넘어간다) */
+export async function updateAndroidWidget(widgetName: string): Promise<void> {
   // require() rather than dynamic import so TS doesn't choke and so the
   // package can be missing without a build error in development.
   let mod: { requestWidgetUpdate?: (opts: { widgetName: string }) => Promise<void> };
@@ -492,16 +511,7 @@ async function writeAndroidWidget(_json: string): Promise<void> {
     // Package missing in dev builds without prebuild → silent fall-through.
     return;
   }
-  if (!mod.requestWidgetUpdate) return;
-
-  // One widget type failing to refresh must not stop the others — a user who
-  // only placed the calendar shouldn't lose updates because the check widget
-  // has no instances.
-  await Promise.all(
-    ANDROID_WIDGET_NAMES.map((widgetName) =>
-      mod.requestWidgetUpdate!({ widgetName }).catch(() => undefined),
-    ),
-  );
+  await mod.requestWidgetUpdate?.({ widgetName }).catch(() => undefined);
 }
 
 // ─── Date helpers ─────────────────────────────────────────────────────────────

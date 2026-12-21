@@ -137,7 +137,8 @@
         {
           "icon": "./assets/notification-icon.png",
           "color": "#EE8577",
-          "sounds": []
+          "sounds": [],
+          "enableBackgroundRemoteNotifications": true
         }
       ],
       [
@@ -173,7 +174,9 @@
       [
         "react-native-android-widget",
         {
-          "fonts": ["./targets/widget/UriharuWidget.ttf"],
+          "fonts": [
+            "./targets/widget/UriharuWidget.ttf"
+          ],
           "widgets": [
             {
               "name": "SyncLinkWidget",
@@ -215,6 +218,20 @@
               "resizeMode": "horizontal|vertical",
               "description": "홈 화면에서 바로 체크해요.",
               "previewImage": "./assets/widget-preview-check.png",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "SyncLinkDrawingWidget",
+              "label": "그림",
+              "minWidth": "140dp",
+              "minHeight": "140dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 3,
+              "maxResizeWidth": "640dp",
+              "maxResizeHeight": "640dp",
+              "resizeMode": "horizontal|vertical",
+              "description": "상대가 보낸 그림이 여기 떠요.",
+              "previewImage": "./assets/widget-preview-drawing.png",
               "updatePeriodMillis": 1800000
             }
           ]

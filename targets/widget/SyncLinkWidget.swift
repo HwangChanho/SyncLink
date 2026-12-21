@@ -7,7 +7,9 @@
 //    - 할 일(SyncLinkCheckWidget): 홈 화면에서 바로 체크
 //  잠금 화면(SyncLinkLockScreenWidget): 동그라미 = 날수 · 네모 = 오늘의 질문 · 한 줄 = 날수
 //
-//  🔴 kind 문자열 네 개는 바꾸지 말 것 — 이미 놓인 위젯이 모두 깨진다.
+//  그림(SyncLinkDrawingWidget) — DrawingWidget.swift 에 따로 있다(자료도 따로).
+//
+//  🔴 kind 문자열은 바꾸지 말 것 — 이미 놓인 위젯이 모두 깨진다.
 //  ⚠️ 뷰 안에서 Date() 를 쓰지 말 것 — WidgetKit 은 자정 뒤 모습을 미리 그려 두므로 entry.date 로 세야 한다.
 //
 //  자료는 앱의 src/services/widgetDataService.ts 가 App Group 에 써 둔다.
@@ -22,7 +24,7 @@ import AppIntents
 
 // Wrapped in a caseless enum so the file contains no top-level bindings,
 // which keeps `@main` happy under stricter Swift toolchains.
-private enum WidgetConfig {
+enum WidgetConfig {
   static let appGroupSuite = "group.io.synclink.app.widget"
   static let widgetDataKey = "synclink.widgetSnapshot.v1"
   /// v2 adds `done` on todos. Read first, with v1 as fallback so a widget that
@@ -31,6 +33,10 @@ private enum WidgetConfig {
   /// Checkbox taps waiting for the app to push them to Supabase.
   /// The extension has no session, so queueing here is the only option.
   static let pendingTogglesKey = "synclink.widgetPendingToggles.v1"
+  /// 상대가 보낸 그림(src/lib/widgetDrawing.ts 의 WIDGET_DRAWING_KEY)
+  static let drawingKey = "synclink.widgetDrawing.v1"
+  /// 그림 그리기 화면
+  static let drawURL = URL(string: "synclink://couple/draw")
   /// 오늘의 질문 탭(app.json scheme)
   static let questionURL = URL(string: "synclink://question")
 }
@@ -335,7 +341,7 @@ struct ToggleTodoIntent: AppIntent {
 
 // MARK: - 크레용 색·글꼴 — src/constants/coupleTheme.ts 의 CRAYON 과 같은 값
 
-private extension Color {
+extension Color {
   static let paper    = Color(hex: "#FBF4E8")
   static let card     = Color(hex: "#FFFDF8")
   static let ink      = Color(hex: "#3E3631")
@@ -851,7 +857,7 @@ private struct LockScreenEntryView: View {
 
 // MARK: - 바탕
 
-private extension View {
+extension View {
   /// 홈 위젯 바탕 = 크림 종이 한 장. iOS 17 부터는 containerBackground 로 넘겨야
   /// 틴티드·클리어·스탠바이에서 시스템이 바탕을 걷어낼 수 있다.
   @ViewBuilder
@@ -942,5 +948,6 @@ struct SyncLinkWidgetBundle: WidgetBundle {
     SyncLinkCalendarWidget()
     SyncLinkCheckWidget()
     SyncLinkLockScreenWidget()
+    SyncLinkDrawingWidget()
   }
 }

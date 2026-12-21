@@ -82,7 +82,8 @@ interface HeadlessPushMessage {
   to: string;
   _contentAvailable: true;
   priority: 'high';
-  data: { type: 'couple_drawing' };
+  /** 앱(src/lib/drawingPushTask.ts)이 읽는 값 */
+  data: { type: 'couple_drawing'; spaceId: string; name: string };
 }
 
 interface ExpoPushTicket {
@@ -333,7 +334,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
       messageRowIds.push(row.id);
       if (row.type === 'couple_drawing') {
-        headless.push({ to: user.push_token, _contentAvailable: true, priority: 'high', data: { type: 'couple_drawing' } });
+        headless.push({ to: user.push_token, _contentAvailable: true, priority: 'high', data: { type: 'couple_drawing', spaceId: row.space_id, name: row.payload.actor_nickname ?? '' } });
       }
     }
 

@@ -43,6 +43,15 @@ export function isOverLimit(strokes: Stroke[]): boolean {
   return strokes.length > MAX_STROKES || bytes > MAX_BYTES;
 }
 
+/** 아직 그림이 없을 때 보이는 본보기 — 크레용 하트와 반짝이(빈 낙서장·빈 위젯). iOS 위젯에도 같은 값이 있다 */
+export const SAMPLE_DRAWING: Stroke[] = [
+  { c: 1, w: 2, p: [500, 780, 330, 610, 250, 470, 270, 340, 380, 290, 470, 330, 500, 400, 530, 330, 620, 290, 730, 340, 750, 470, 670, 610, 500, 780] },
+  { c: 2, w: 1, p: [170, 300, 110, 270] },
+  { c: 2, w: 1, p: [160, 420, 90, 430] },
+  { c: 2, w: 1, p: [830, 300, 890, 270] },
+  { c: 2, w: 1, p: [840, 420, 910, 430] },
+];
+
 /** 점 (px,py)에서 선분 (ax,ay)-(bx,by) 까지 거리의 제곱 */
 function distanceSq(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
   const dx = bx - ax;
