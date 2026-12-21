@@ -148,8 +148,23 @@ serve(async (req: Request): Promise<Response> => {
     //    spaces 부터 정리해야 public.users 삭제 가능.
     //  - linked_accounts / user_categories / user_settings / user_lock_settings
     //    / user_devices / ai_usage 는 schema 에 미존재 (PGRST205). 목록 제거.
-    // 지우기 전에 이 사용자가 만든 Space id 를 받아 둔다 — Space 커버 사진(avatars/space-covers/{spaceId}/)
-    // 정리에 필요한데, spaces 행을 지우고 나면 더는 알 수 없다.
+    //
+    // 커플(089, LEAD 2026-12-21): 떠난 사람 것만 지우고 남은 사람 것은 90일 보관한다.
+    // 이 호출이 커플 공간을 «끊김»으로 바꾸고 남은 사람에게 넘긴 뒤, 지울 사진·그림 경로를 돌려준다.
+    // 🔴 실패하면 여기서 멈춘다 — 그대로 가면 아래 spaces 삭제가 남은 사람의 기록까지 지운다.
+    const { data: couplePaths, error: coupleErr } = await adminClient
+      .rpc('leave_couples_for_account_delete', { p_user: userId });
+    if (coupleErr) {
+      await logToDb('delete-account.couple', new Error(coupleErr.message), { userId, pgCode: coupleErr.code });
+      return new Response(
+        JSON.stringify({ error: '계정 삭제에 실패했습니다. 잠시 후 다시 시도해 주세요.' }),
+        { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } },
+      );
+    }
+    const coupleFiles = (couplePaths ?? []) as string[];
+
+    // 지우기 전에 이 사용자가 만든 Space id 를 받아 둔다 — Space 커버 사진(avatars/space-covers/{spaceId}/)과
+    // 혼자 쓰던 커플 공간의 파일(couple-media/{spaceId}/) 정리에 필요한데, spaces 행을 지우고 나면 더는 알 수 없다.
     const { data: ownedSpaces } = await adminClient
       .from('spaces')
       .select('id')
@@ -172,6 +187,7 @@ serve(async (req: Request): Promise<Response> => {
       // user 가 owner/creator 인 spaces — 삭제 시 space_members/events 등이
       // CASCADE 로 함께 정리되어야 (DB schema 가정). 현재 user 가 만든 모든
       // space 가 사라지는 영향이 있어 운영 정책으로 의식적인 결정.
+      // (상대가 있는 커플 공간은 위에서 이미 상대에게 넘어가 여기 걸리지 않는다.)
       // anniversaries.created_by 는 RESTRICT — 남의 Space 에 만든 기념일이 있으면 users 삭제가 막힌다.
       // (내 Space 의 기념일은 spaces 삭제 때 space_id CASCADE 로 함께 지워진다.)
       { table: 'anniversaries', column: 'created_by' },
@@ -209,13 +225,20 @@ serve(async (req: Request): Promise<Response> => {
 
     // ── 2-b. Storage 파일 정리 ────────────────────────────────────────────────
     // 경로 규칙: 프로필 사진 avatars/{userId}/ · 일정 사진 event-images/{userId}/{eventId}/ ·
-    // Space 커버 avatars/space-covers/{spaceId}/ (authService·eventImageService·space/crud 참고).
+    // Space 커버 avatars/space-covers/{spaceId}/ · 커플 사진·그림 couple-media/{spaceId}/(photos|drawings)/
+    // (authService·eventImageService·space/crud·couplePhotoService 참고).
     // 실패해도 탈퇴는 계속한다 — 로그로 남겨 수동 정리할 수 있게 한다.
     const storageTargets: { bucket: string; prefix: string }[] = [
       { bucket: 'avatars',      prefix: userId },
       { bucket: 'event-images', prefix: userId },
       ...ownedSpaceIds.map((id) => ({ bucket: 'avatars', prefix: `space-covers/${id}` })),
+      ...ownedSpaceIds.map((id) => ({ bucket: 'couple-media', prefix: id })),
     ];
+    // 상대에게 넘어간 공간에서는 이 사람이 올린 파일만 지운다.
+    if (coupleFiles.length > 0) {
+      const { error: fileErr } = await adminClient.storage.from('couple-media').remove(coupleFiles);
+      if (fileErr) await logToDb('delete-account.storage', fileErr, { userId, bucket: 'couple-media' });
+    }
     for (const { bucket, prefix } of storageTargets) {
       try {
         await removeStoragePrefix(adminClient, bucket, prefix);
