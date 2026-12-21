@@ -13,8 +13,9 @@ import { Text } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CoupleHomeView } from '@/components/couple/home/CoupleHomeView';
 import type { TodayItem } from '@/components/couple/home/TodayCard';
+import { LocationCard } from '@/components/couple/location/LocationCard';
 import { CRAYON } from '@/constants/coupleTheme';
-import { DEMO_QUESTION_STATE, demoPhotoDates, demoStartedOn } from '@/lib/coupleDemo';
+import { DEMO_LOCATION, DEMO_QUESTION_STATE, demoPhotoDates, demoStartedOn } from '@/lib/coupleDemo';
 import { nextMilestone } from '@/lib/coupleMilestones';
 import { pickQuestionView } from '@/lib/coupleQuestionDay';
 import type { CouplePhoto } from '@/services/couplePhotoService';
@@ -59,6 +60,7 @@ export function CoupleHomeDemo() {
       photos={demo.photos}
       savingDate={false}
       notice={null}
+      location={<LocationCard {...DEMO_LOCATION} myName={me} partnerName={partner} onOpen={prompt} />}
       badge={(
         <View style={styles.badgeRow}>
           <View style={styles.badge} testID="couple-demo-badge">

@@ -10,6 +10,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useCoupleHome } from '@/hooks/useCoupleHome';
+import { useCoupleLocation } from '@/hooks/useCoupleLocation';
 import { getViewRange } from '@/lib/calendarRange';
 import { formatLocalDate } from '@/lib/coupleDays';
 import * as coupleService from '@/services/coupleService';
@@ -19,6 +20,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useEventStore } from '@/stores/eventStore';
 import { useTodoStore } from '@/stores/todoStore';
+import { LocationCard } from '@/components/couple/location/LocationCard';
 import { CoupleHomeView } from './CoupleHomeView';
 import type { TodayItem } from './TodayCard';
 
@@ -40,6 +42,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
   const partnerName = couple.partner ? (couple.partner.nickname || t('couple.q_partner_default')) : null;
 
   const home = useCoupleHome(couple.spaceId, couple.startedOn);
+  const { value: where } = useCoupleLocation(couple.spaceId);
 
   // ── 오늘 일정·할 일(기존 store — 캘린더와 같은 값) ─────────────────────────
   const fetchEvents = useEventStore((s) => s.fetchEvents);
@@ -130,6 +133,9 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       todayItems={todayItems}
       photos={home.photos}
       savingDate={savingDate}
+      location={where && partnerName ? (
+        <LocationCard {...where} myName={myName} partnerName={partnerName} onOpen={() => router.push('/couple/location')} />
+      ) : undefined}
       notice={notice}
       refreshing={refreshing}
       onRefresh={() => { void handleRefresh(); }}

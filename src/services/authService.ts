@@ -33,6 +33,7 @@ import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase';
 import { logError } from '@/lib/errorLogger';
 import { captureMessage } from '@/lib/sentry';
 import { forgetLiveDrawingDevice } from '@/lib/liveDrawingDevice';
+import { leaveLocation } from '@/lib/locationShare';
 import { classifyProfileResponse, PROFILE_FETCH_TIMEOUT_MS, type ProfileLookup } from '@/lib/bootConnection';
 import { releasePushToken } from './notificationService';
 import type { UserRow } from '@/types';
@@ -1146,7 +1147,7 @@ export async function signOut(): Promise<void> {
   }
 
   // 이 기기로는 더 알리지 않는다 — 로그인 정보가 있는 동안에만 지울 수 있다
-  await Promise.all([releasePushToken(), forgetLiveDrawingDevice()]);
+  await Promise.all([releasePushToken(), forgetLiveDrawingDevice(), leaveLocation()]);
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
 }
@@ -1495,6 +1496,9 @@ export async function deleteAccount(): Promise<void> {
     // error.message may contain a server-side message; fall back to generic Korean message
     throw new Error(error.message ?? '계정 삭제에 실패했습니다. 잠시 후 다시 시도해 주세요.');
   }
+
+  // 서버 것은 계정과 함께 지워졌다 — 이 휴대폰이 위치를 계속 재지 않게 멈춘다
+  await leaveLocation();
 
   // Clear local session after successful server-side deletion.
   // We downgrade the previous "silent catch" to a console.warn so Metro still

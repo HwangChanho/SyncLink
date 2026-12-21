@@ -163,6 +163,9 @@ export function CoupleMy({ couple }: CoupleMyProps) {
           <CrayonRow label={t('couple.my_notifications')} onPress={() => router.push('/settings/notifications')} testID="couple-my-notifications" />
           <CrayonRow label={t('couple.my_language')} value={LANGUAGE_NAME[lang] ?? lang} onPress={() => router.push('/settings/language')} testID="couple-my-language" />
           {couple.partner && (
+            <CrayonRow label={t('couple.loc_title')} onPress={() => router.push('/couple/location')} testID="couple-my-location" />
+          )}
+          {couple.partner && (
             <CrayonRow label={t('couple.my_connection')} onPress={() => router.push('/couple/end')} testID="couple-my-connection" />
           )}
           {hasEnded && (

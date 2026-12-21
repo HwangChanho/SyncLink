@@ -373,3 +373,6 @@ console.warn = (...args) => {
   }
   originalWarn(...args);
 };
+
+// expo-task-manager — 불러오는 순간 네이티브 모듈을 찾는다(위치 공유·그림 푸시 작업이 쓴다). 시험에서는 정의만 받는다.
+jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));

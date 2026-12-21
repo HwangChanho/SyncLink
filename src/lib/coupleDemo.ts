@@ -47,3 +47,10 @@ export const DEMO_QUESTION_STATE: CoupleQuestionState = {
   doneCount: DEMO_QUESTION_ID - 1,
   nudgeBlock: null,
 };
+
+/** 예시 위치 — 서울 안 3km 남짓(예시 홈의 위치 카드 · 위치 공유 안내 그림) */
+export const DEMO_LOCATION = {
+  mine: { point: { lat: 37.558, lng: 126.92, at: 0 } },
+  partner: { point: { lat: 37.54, lng: 126.948, at: 0 } },
+  now: 0,
+};

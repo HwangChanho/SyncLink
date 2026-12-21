@@ -41,6 +41,7 @@ import { useAppLockStore } from '@/stores/appLockStore';
 import { authenticate, isBiometricAvailable } from '@/services/appLockService';
 import { verifyPin } from '@/services/pinLockService';
 import { useIdleLogout } from '@/hooks/useIdleLogout';
+import { restoreLocation } from '@/lib/locationShare';
 import { useRouteBreadcrumb } from '@/hooks/useRouteBreadcrumb';
 import { useWebPush } from '@/hooks/useWebPush';
 import { useWidgetSync } from '@/hooks/useWidgetSync';
@@ -667,6 +668,11 @@ export default function RootLayout() {
       void logError({ context: 'rootLayout.initNotifications', error: err });
     });
 
+    // 위치 공유를 켜 둔 휴대폰이면 이어서 잰다(휴대폰을 껐다 켠 뒤)
+    if (Platform.OS !== 'web') {
+      restoreLocation().catch((err) => { void logError({ context: 'rootLayout.restoreLocation', error: err }); });
+    }
+
     // Wire notification tap → in-app routing
     // Returns a cleanup function to remove listeners on unmount
     const cleanup = setupNotificationHandlers(
@@ -694,6 +700,9 @@ export default function RootLayout() {
         } else if (data['type'] === 'couple_drawing') {
           // 상대가 그림을 보냄(092) — 낙서장으로
           router.push('/(tabs)/photos?tab=drawings');
+        } else if (data['type'] === 'couple_location_digest') {
+          // 30일 동안 위치를 준 내역(095)
+          router.push('/couple/location-history');
         } else if (data['type'] === 'couple_ended') {
           // 상대가 연결을 끊음(090) — 다시 읽으면 이동 규칙이 지난 기록 화면을 보여 준다
           void useCoupleStore.getState().refresh();
@@ -791,7 +800,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={[{ flex: 1, backgroundColor: colors.background }, isTabletWeb && { backgroundColor: colors.backgroundAlt }]}>
-      {/* Web 에서 좌우 여백 + 가운데 정렬. 모바일 앱 (iOS/Android) 은 영향 없음.
+      {/* Web 에서 가운데 정렬(좌우 여백은 화면마다 스스로 둔다 — 지도·사진은 끝까지 채운다). 모바일 앱 (iOS/Android) 은 영향 없음.
           데스크톱/태블릿에서 viewport 전체로 늘어지지 않게 본문을 가운데 좁혀 모바일
           친화를 유지하되, 폭은 화면 크기별로 분기(폰 520 / 태블릿 720 / 데스크톱 880).
           넓어진 좌우 여백은 backgroundAlt 배경 + 본문 좌우 보더로 "앱이 가운데 떠 있는"
@@ -803,7 +812,6 @@ export default function RootLayout() {
             maxWidth:        webMaxWidth,
             width:           '100%',
             alignSelf:       'center',
-            paddingHorizontal: winWidth >= 1024 ? 0 : 16,
           },
           isTabletWeb && {
             backgroundColor:  colors.background,

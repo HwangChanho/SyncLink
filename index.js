@@ -35,6 +35,8 @@ if (Platform.OS === 'ios') {
 if (Platform.OS !== 'web') {
   // 상대가 그림을 보내면 앱이 꺼져 있어도 깨어나 위젯을 새로 그린다 — 화면보다 먼저 등록해야 한다
   require('./src/lib/drawingPushTask').registerDrawingPushTask();
+  // 위치 공유를 켠 휴대폰은 앱이 꺼져 있어도 움직일 때 깨어난다
+  require('./src/lib/locationShare').defineLocationTask();
 }
 
 // Hand off to expo-router so the rest of the app boots normally. Must come
