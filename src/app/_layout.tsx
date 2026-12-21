@@ -34,6 +34,7 @@ import { supabase } from '@/lib/supabase';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 // 로그아웃/탈퇴 시 로컬 데이터 캐시를 비우기 위해 데이터 스토어를 참조한다.
 import { useEventStore } from '@/stores/eventStore';
+import { useCoupleStore } from '@/stores/coupleStore';
 import { useTodoStore } from '@/stores/todoStore';
 import { useSpaceStore } from '@/stores/spaceStore';
 import { useAppLockStore } from '@/stores/appLockStore';
@@ -690,6 +691,10 @@ export default function RootLayout() {
         } else if (data['type'] === 'couple_nudge') {
           // 2.0 콕 찌르기(085 → dispatch-notifications) — 오늘의 질문으로
           router.push('/(tabs)/question');
+        } else if (data['type'] === 'couple_ended') {
+          // 상대가 연결을 끊음(090) — 다시 읽으면 이동 규칙이 지난 기록 화면을 보여 준다
+          void useCoupleStore.getState().refresh();
+          router.push('/(tabs)');
         }
       },
     );

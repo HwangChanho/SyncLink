@@ -3,8 +3,9 @@
  *
  *   1. 로그인 안 함(둘러보기)      → 그대로 탭
  *   2. 로그인 전에 받은 초대가 있음 → 수락 화면
- *   3. 커플이 없음                 → 시작 화면(사귄 날 + 부르기)
- *   4. 커플 있음(혼자 기다림 포함)   → 그대로 탭
+ *   3. 커플이 없음, 지난 기록 있음    → 지난 기록 화면(끊긴 뒤 90일 — 내보내기 · 새로 연결하기)
+ *   4. 커플이 없음                 → 시작 화면(사귄 날 + 부르기)
+ *   5. 커플 있음(혼자 기다림 포함)   → 그대로 탭
  * 서버를 못 읽으면(오프라인) 막지 않고 탭을 보여 준다 — 다음 앞으로 오기(foreground) 때 다시 읽는다.
  *
  * 🔴 waiting 이 되면 탭 전체가 치워지고, 다시 그려질 때 가려던 화면(위젯·링크로 연 질문 탭)을 잊어 홈으로 간다.
@@ -24,6 +25,7 @@ export function useCoupleGate(): { redirect: Href | null; waiting: boolean } {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isAuthLoading = useAuthStore((s) => s.isLoading);
   const couple = useCoupleStore((s) => s.couple);
+  const hasEnded = useCoupleStore((s) => s.ended.length > 0);
   const state = useCoupleStore((s) => s.state);
   const pendingInvite = useCoupleStore((s) => s.pendingInvite);
   const refresh = useCoupleStore((s) => s.refresh);
@@ -54,6 +56,6 @@ export function useCoupleGate(): { redirect: Href | null; waiting: boolean } {
   if (pendingInvite === undefined) return { redirect: null, waiting: true };
   if (pendingInvite) return { redirect: `/couple/accept/${pendingInvite}`, waiting: false };
   if (state === 'idle' || state === 'loading') return { redirect: null, waiting: true };
-  if (state === 'ready' && !couple) return { redirect: '/couple/start', waiting: false };
+  if (state === 'ready' && !couple) return { redirect: hasEnded ? '/couple/ended' : '/couple/start', waiting: false };
   return { redirect: null, waiting: false };
 }

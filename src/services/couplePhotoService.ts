@@ -76,7 +76,7 @@ async function requireUserId(): Promise<string> {
  * @param paths - 버킷 안 경로들
  * @returns 경로 → URL. 실패한 경로는 빠진다(화면은 빈 칸으로 보인다)
  */
-async function signPaths(paths: string[]): Promise<Map<string, string>> {
+export async function signPhotoPaths(paths: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (paths.length === 0) return out;
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(paths, SIGNED_URL_TTL);
@@ -89,7 +89,7 @@ async function signPaths(paths: string[]): Promise<Map<string, string>> {
 
 /** 행들 → 서명 URL 을 붙인 사진들 */
 async function toPhotos(rows: PhotoRow[]): Promise<CouplePhoto[]> {
-  const urls = await signPaths(rows.map((r) => r.storage_path));
+  const urls = await signPhotoPaths(rows.map((r) => r.storage_path));
   return rows.map((r) => ({
     id: r.id,
     spaceId: r.space_id,

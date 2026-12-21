@@ -4,12 +4,13 @@
  *   - Seat      : 사람 자리 동그라미(실선 = 들어옴 · 점선 = 아직 비어 있음)
  *   - Envelope  : 오늘의 질문 봉투(숫자 배지 · 자물쇠 선택)
  *   - LoveLetter: 하트로 봉한 편지(앱 아이콘과 같은 그림) — 로그인·시작·잠금·안내 화면
+ *   - KeepBox   : 뚜껑 덮인 보관 상자(글자 하나) — 연결 끊기 화면
  * 얼굴·캐릭터는 그리지 않는다(LEAD 기각 이력 — 메모리 project_cute_diary_mascot).
  */
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { Text } from '@/components/common/AppText';
-import { CRAYON } from '@/constants/coupleTheme';
+import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 
 /** 코랄 하트 */
 export function HeartMark({ size = 18, color = CRAYON.coral }: { size?: number; color?: string }) {
@@ -30,24 +31,27 @@ export interface SeatProps {
   color?: string;
   /** true = 비어 있는 자리(코랄 점선) */
   empty?: boolean;
+  /** true = 떠난 사람의 자리(회색 점선) — empty 와 함께 쓴다 */
+  gone?: boolean;
   size?: number;
 }
 
 /** 사람 자리 — 이름 글자는 크기의 1/5(최소 13) */
-export function Seat({ label, color = CRAYON.butter, empty = false, size = 96 }: SeatProps) {
+export function Seat({ label, color = CRAYON.butter, empty = false, gone = false, size = 96 }: SeatProps) {
+  const emptyColor = gone ? CRAYON.inkSub : CRAYON.coral;
   const fontSize = Math.max(13, Math.round(size / 5));
   const stroke = 3;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={label}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         {empty ? (
-          <Circle cx={size / 2} cy={size / 2} r={size / 2 - stroke} stroke={CRAYON.coral} strokeWidth={stroke} strokeDasharray="7 7" fill="none" />
+          <Circle cx={size / 2} cy={size / 2} r={size / 2 - stroke} stroke={emptyColor} strokeWidth={stroke} strokeDasharray="7 7" fill="none" />
         ) : (
           <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={color} />
         )}
       </Svg>
       {/* 긴 이름은 동그라미 안에서 두 줄까지, 그 뒤는 말줄임(폭 = 지름 - 16) */}
-      <Text style={{ fontSize, fontWeight: '700', color: empty ? CRAYON.coral : CRAYON.ink, maxWidth: size - 16, textAlign: 'center' }} numberOfLines={2}>
+      <Text style={{ fontSize, fontWeight: '700', color: empty ? emptyColor : CRAYON.ink, maxWidth: size - 16, textAlign: 'center' }} numberOfLines={2}>
         {label}
       </Text>
     </View>
@@ -119,7 +123,22 @@ export function LoveLetter({ width = 128 }: { width?: number }) {
   );
 }
 
+/** 보관 상자 — 뚜껑·몸통 두 네모, 몸통에 글자 하나(«90일»). 96×80 격자 */
+export function KeepBox({ label, width = 132 }: { label: string; width?: number }) {
+  const height = width * (80 / 96);
+  return (
+    <View style={{ width, height }} accessibilityLabel={label}>
+      <Svg width={width} height={height} viewBox="0 0 96 80">
+        <Rect x={9} y={22} width={78} height={56} rx={4} fill={CRAYON.envelope} stroke={CRAYON.ink} strokeWidth={2.4} />
+        <Rect x={2} y={2} width={92} height={22} rx={4} fill={CRAYON.envelopeFlap} stroke={CRAYON.ink} strokeWidth={2.4} />
+      </Svg>
+      <Text style={[envStyles.keep, { fontSize: width * 0.21, top: height * 0.4, lineHeight: height * 0.46 }]}>{label}</Text>
+    </View>
+  );
+}
+
 const envStyles = StyleSheet.create({
+  keep: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontFamily: CRAYON_DISPLAY_FONT, color: CRAYON.ink },
   badge: { position: 'absolute', backgroundColor: CRAYON.coral, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: CRAYON.onCoral, fontWeight: '700' },
 });

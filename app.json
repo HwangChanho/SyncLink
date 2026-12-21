@@ -32,6 +32,7 @@
       ],
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "프로필 사진 변경에 사용됩니다.",
+        "NSPhotoLibraryAddUsageDescription": "둘의 사진을 내 앨범에 저장하는 데 사용됩니다.",
         "NSCameraUsageDescription": "프로필 사진 촬영에 사용됩니다.",
         "NSUserNotificationsUsageDescription": "일정 리마인더 알림을 전송합니다.",
         "NSMicrophoneUsageDescription": "음성으로 일정을 입력하는 데 사용됩니다.",

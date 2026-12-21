@@ -8,20 +8,24 @@ import { useCoupleGate } from '@/hooks/useCoupleGate';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import * as coupleService from '@/services/coupleService';
+import { listEndedCouples, type EndedCouple } from '@/services/coupleEndService';
 import type { CoupleSummary } from '@/services/coupleService';
 import type { UserRow } from '@/types';
 
 jest.mock('@/services/coupleService');
+jest.mock('@/services/coupleEndService');
 jest.mock('@/lib/coupleInvite', () => ({
   readPendingInvite: jest.fn().mockResolvedValue(null), savePendingInvite: jest.fn(), clearPendingInvite: jest.fn(),
 }));
 
 const getMyCouple = jest.mocked(coupleService.getMyCouple);
+const listEnded = jest.mocked(listEndedCouples);
 const COUPLE = { spaceId: 's1', partner: null } as unknown as CoupleSummary;
 
 beforeEach(() => {
   useAuthStore.setState({ user: null, isAuthenticated: false, isLoading: true });
-  useCoupleStore.setState({ couple: null, state: 'idle', pendingInvite: undefined });
+  useCoupleStore.setState({ couple: null, ended: [], state: 'idle', pendingInvite: undefined });
+  listEnded.mockResolvedValue([]);
 });
 
 describe('useCoupleGate', () => {
@@ -43,6 +47,17 @@ describe('useCoupleGate', () => {
     await act(async () => { useAuthStore.getState().setUser({ id: 'u1' } as UserRow); });
     expect(seen.at(-1)).toBe(false);
     expect(seen.lastIndexOf(true)).toBeLessThan(seen.indexOf(false));
+  });
+
+  it('커플이 없으면 시작 화면, 끊긴 지 90일이 안 된 기록이 있으면 지난 기록 화면', async () => {
+    getMyCouple.mockResolvedValue(null);
+    const { result } = renderHook(() => useCoupleGate());
+    await act(async () => { useAuthStore.getState().setUser({ id: 'u1' } as UserRow); });
+    expect(result.current.redirect).toBe('/couple/start');
+
+    listEnded.mockResolvedValue([{ spaceId: 'old' } as EndedCouple]);
+    await act(async () => { await useCoupleStore.getState().refresh(); });
+    expect(result.current.redirect).toBe('/couple/ended');
   });
 
   it('못 읽은 뒤 다시 읽는 동안에도 탭을 치우지 않는다', async () => {

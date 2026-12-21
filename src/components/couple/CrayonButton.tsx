@@ -12,8 +12,8 @@ import { Text } from '@/components/common/AppText';
 import { CRAYON } from '@/constants/coupleTheme';
 import { CrayonBox } from './CrayonBox';
 
-/** 버튼 종류 — primary(코랄 채움) · secondary(외곽선만) · danger(빨간 외곽선) */
-export type CrayonButtonVariant = 'primary' | 'secondary' | 'danger';
+/** 버튼 종류 — primary(코랄 채움) · soft(버터 채움 — 권하는 다른 길) · secondary(외곽선만) · danger(빨간 외곽선) */
+export type CrayonButtonVariant = 'primary' | 'soft' | 'secondary' | 'danger';
 
 export interface CrayonButtonProps {
   label: string;
@@ -30,6 +30,7 @@ export interface CrayonButtonProps {
 /** 종류별 바탕·선·글자 색 */
 const LOOK: Record<CrayonButtonVariant, { fill: string; stroke: string; text: string }> = {
   primary:   { fill: CRAYON.coral, stroke: CRAYON.coral, text: CRAYON.onCoral },
+  soft:      { fill: CRAYON.butter, stroke: CRAYON.butter, text: CRAYON.ink },
   secondary: { fill: 'transparent', stroke: CRAYON.ink, text: CRAYON.ink },
   danger:    { fill: 'transparent', stroke: CRAYON.danger, text: CRAYON.danger },
 };

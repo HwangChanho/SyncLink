@@ -14,7 +14,7 @@
  *
  * 여는 곳: 마이의 Pro 줄 · 사진 100장이 찼을 때(?from=photos) · AI 하루 한도 시트.
  */
-import { useCallback, useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -25,6 +25,7 @@ import { Text } from '@/components/common/AppText';
 import { SeatPair } from '@/components/couple/CoupleArt';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
+import { CrayonPerk, CrayonPerks, PERK_FILL } from '@/components/couple/CrayonPerk';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { logError } from '@/lib/errorLogger';
 import { COUPLE_PHOTO_FREE_LIMIT } from '@/services/couplePhotoService';
@@ -151,12 +152,12 @@ export default function PaywallScreen() {
         )}
 
         {/* 혜택 그림 4개 */}
-        <View style={styles.perks}>
-          <Perk seed={61} fill={PERK_FILL.pink} label={t('paywall.perk_ads')}><NoAdsMark /></Perk>
-          <Perk seed={67} fill={PERK_FILL.sky} label={t('paywall.perk_photos')} icon="images-outline" />
-          <Perk seed={71} fill={PERK_FILL.butter} label={t('paywall.perk_nudge')} icon="hand-left-outline" />
-          <Perk seed={73} fill={PERK_FILL.pink} label={t('paywall.perk_ai')} icon="mic-outline" />
-        </View>
+        <CrayonPerks>
+          <CrayonPerk seed={61} fill={PERK_FILL.pink} label={t('paywall.perk_ads')}><NoAdsMark /></CrayonPerk>
+          <CrayonPerk seed={67} fill={PERK_FILL.sky} label={t('paywall.perk_photos')} icon="images-outline" />
+          <CrayonPerk seed={71} fill={PERK_FILL.butter} label={t('paywall.perk_nudge')} icon="hand-left-outline" />
+          <CrayonPerk seed={73} fill={PERK_FILL.pink} label={t('paywall.perk_ai')} icon="mic-outline" />
+        </CrayonPerks>
 
         {/* 이미 Pro — 내 구독이면 스토어 구독 관리로 */}
         {isPro && ownPlan === 'pro' && CAN_PURCHASE && (
@@ -217,32 +218,6 @@ export default function PaywallScreen() {
   );
 }
 
-/** 혜택 동그라미 바탕 — 시안의 옅은 세 색 */
-const PERK_FILL = { pink: '#FBE3DE', sky: '#DCEAF5', butter: '#FFF4D2' } as const;
-
-interface PerkProps {
-  /** 두세 단어(줄바꿈 포함) */
-  label: string;
-  fill: string;
-  /** 외곽선 모양 씨앗 */
-  seed: number;
-  icon?: ComponentProps<typeof Ionicons>['name'];
-  /** icon 대신 직접 그린 그림 */
-  children?: ReactNode;
-}
-
-/** 혜택 하나 — 크레용 동그라미 그림 + 두세 단어 */
-function Perk({ label, fill, seed, icon, children }: PerkProps) {
-  return (
-    <View style={styles.perk}>
-      <CrayonBox seed={seed} fill={fill} radius={PERK_SIZE / 2} style={styles.perkCircle}>
-        {icon ? <Ionicons name={icon} size={26} color={CRAYON.ink} /> : children}
-      </CrayonBox>
-      <Text style={styles.perkLabel}>{label}</Text>
-    </View>
-  );
-}
-
 /** «AD» 네모에 빨간 사선 — 광고 없음 */
 function NoAdsMark() {
   return (
@@ -252,8 +227,6 @@ function NoAdsMark() {
     </View>
   );
 }
-
-const PERK_SIZE = 64;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: CRAYON.paper },
@@ -265,10 +238,6 @@ const styles = StyleSheet.create({
   title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 30, lineHeight: 38, color: CRAYON.ink },
   highlight: { position: 'absolute', left: -4, right: -4, bottom: 4, height: 12, backgroundColor: CRAYON.highlight, borderRadius: 3 },
   reason: { fontSize: 14, color: CRAYON.inkSub, textAlign: 'center', marginTop: -10 },
-  perks: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
-  perk: { flex: 1, alignItems: 'center', gap: 8 },
-  perkCircle: { width: PERK_SIZE, height: PERK_SIZE, alignItems: 'center', justifyContent: 'center' },
-  perkLabel: { fontSize: 13, lineHeight: 18, color: CRAYON.ink, textAlign: 'center' },
   adBox: { borderWidth: 2, borderColor: CRAYON.ink, borderRadius: 5, paddingHorizontal: 5, paddingVertical: 1 },
   adText: { fontSize: 12, fontWeight: '700', color: CRAYON.ink },
   adSlash: {

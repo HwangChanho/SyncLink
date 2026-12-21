@@ -7,7 +7,10 @@
  */
 import { create } from 'zustand';
 import * as coupleService from '@/services/coupleService';
+import { listEndedCouples, type EndedCouple } from '@/services/coupleEndService';
+import { useEventStore } from '@/stores/eventStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
+import { useTodoStore } from '@/stores/todoStore';
 import type { CoupleSummary } from '@/services/coupleService';
 import { clearPendingInvite, readPendingInvite, savePendingInvite } from '@/lib/coupleInvite';
 
@@ -17,6 +20,8 @@ type LoadState = 'idle' | 'loading' | 'ready' | 'error';
 interface CoupleState {
   /** 내 커플. state 가 ready 일 때만 의미가 있다(null = 아직 시작 안 함) */
   couple: CoupleSummary | null;
+  /** 끊긴 지 90일이 안 된 지난 기록(최근 것부터) — couple 과 같은 때에 읽는다 */
+  ended: EndedCouple[];
   state: LoadState;
   /** 로그인 전에 받은 초대 코드. undefined = 아직 기기에서 안 읽음 */
   pendingInvite: string | null | undefined;
@@ -46,16 +51,28 @@ function syncPartnerPro(couple: CoupleSummary | null): void {
   else subscription.setPartnerPro(false);
 }
 
-export const useCoupleStore = create<CoupleState>((set) => ({
+/**
+ * 연결이 바뀌면(끊김·새로 연결·되살림) 기기에 읽어 둔 일정·할 일을 버린다 — 상대 것이 섞여 있어 다시 읽어야 한다.
+ * 처음 읽을 때(idle·loading)는 버리지 않는다: 막 읽어 온 오늘 일정이 지워졌다 다시 나타난다.
+ */
+function dropSharedCache(prev: CoupleState, next: CoupleSummary | null): void {
+  if (prev.state !== 'ready' || prev.couple?.spaceId === next?.spaceId) return;
+  useEventStore.setState({ eventsByDate: {}, fetchedDateKeys: new Set() });
+  useTodoStore.setState({ todos: [] });
+}
+
+export const useCoupleStore = create<CoupleState>((set, get) => ({
   couple: null,
+  ended: [],
   state: 'idle',
   pendingInvite: undefined,
   refresh: async () => {
     // 처음 읽을 때만 loading — 못 읽은(error) 뒤 다시 읽을 때 loading 으로 돌아가면 보던 화면이 치워진다(useCoupleGate)
     set((s) => ({ state: s.state === 'idle' ? 'loading' : s.state }));
     try {
-      const couple = await coupleService.getMyCouple();
-      set({ couple, state: 'ready' });
+      const [couple, ended] = await Promise.all([coupleService.getMyCouple(), listEndedCouples()]);
+      dropSharedCache(get(), couple);
+      set({ couple, ended, state: 'ready' });
       syncPartnerPro(couple);
       return couple;
     } catch {
@@ -64,6 +81,7 @@ export const useCoupleStore = create<CoupleState>((set) => ({
     }
   },
   setCouple: (couple) => {
+    dropSharedCache(get(), couple);
     set({ couple, state: 'ready' });
     syncPartnerPro(couple);
   },
@@ -82,5 +100,5 @@ export const useCoupleStore = create<CoupleState>((set) => ({
     set({ pendingInvite: null });
     await clearPendingInvite();
   },
-  reset: () => set({ couple: null, state: 'idle' }),
+  reset: () => set({ couple: null, ended: [], state: 'idle' }),
 }));

@@ -8,12 +8,11 @@
  *   3. 카드: 사귄 날(누르면 날짜 고르기)
  *   4. Pro 카드(버터색): Free → 결제 화면 · 내가 결제 → 스토어 구독 관리(Apple 3.1.2 — 앱 안에 관리 진입 필수) ·
  *      상대가 결제 → «○○님 덕분에»(내가 관리할 구독이 없으니 혜택 화면을 연다)
- *   5. 카드: 알림 · 언어 · 문의하기
+ *   5. 카드: 알림 · 언어 · 연결 관리(상대가 있을 때) · 지난 기록(끊긴 지 90일 안) · 문의하기
  *   6. 카드: 계정(로그아웃·탈퇴 — 스토어 필수) · 앱 잠금(앱만) · 국가
  *   7. 아래 작은 글: 별점 남기기 · 오픈소스 라이선스 · 앱 버전
  *
- * 시안에 있지만 아직 안 넣은 줄(보고에 적음): 기념일(관리 화면 없음) · 위치 공유(2.0 위치 단계) ·
- *   연결 관리(연결 끊기 흐름 미구현).
+ * 시안에 있지만 아직 안 넣은 줄(보고에 적음): 기념일(관리 화면 없음) · 위치 공유(2.0 위치 단계).
  * 옛 마이(사진 올리기·이름 자동 저장·다크 모드 토글·분류·노트·운동 통계)는 12-21 에 빠졌다 — git 기록에 있다.
  */
 import { useState, useCallback } from 'react';
@@ -59,6 +58,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
   const plan = useSubscriptionStore((s) => s.plan);
   const ownPlan = useSubscriptionStore((s) => s.ownPlan);
   const refreshCouple = useCoupleStore((s) => s.refresh);
+  const hasEnded = useCoupleStore((s) => s.ended.length > 0);
 
   const [nameOpen, setNameOpen] = useState(false);
   const [savingDate, setSavingDate] = useState(false);
@@ -162,6 +162,12 @@ export function CoupleMy({ couple }: CoupleMyProps) {
         <CrayonBox seed={47} style={styles.card}>
           <CrayonRow label={t('couple.my_notifications')} onPress={() => router.push('/settings/notifications')} testID="couple-my-notifications" />
           <CrayonRow label={t('couple.my_language')} value={LANGUAGE_NAME[lang] ?? lang} onPress={() => router.push('/settings/language')} testID="couple-my-language" />
+          {couple.partner && (
+            <CrayonRow label={t('couple.my_connection')} onPress={() => router.push('/couple/end')} testID="couple-my-connection" />
+          )}
+          {hasEnded && (
+            <CrayonRow label={t('couple.my_past')} onPress={() => router.push('/couple/ended')} testID="couple-my-past" />
+          )}
           <CrayonRow label={t('couple.my_support')} onPress={() => router.push('/settings/support')} testID="couple-my-support" last />
         </CrayonBox>
 
