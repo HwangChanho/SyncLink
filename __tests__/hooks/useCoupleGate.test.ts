@@ -1,0 +1,58 @@
+/**
+ * 탭 이동 규칙 — «기다림»이 되는 순간 탭 전체가 치워지고, 다시 그려질 때 가려던 화면을 잊는다.
+ * 그래서 앱을 켤 때 탭이 한 번 그려졌다 치워지거나, 쓰는 중에 기다림으로 돌아가면 안 된다
+ * (12-21 재현: 위젯·링크로 질문 화면을 열면 0.5초 뒤 홈으로 갔다).
+ */
+import { act, renderHook } from '@testing-library/react-native';
+import { useCoupleGate } from '@/hooks/useCoupleGate';
+import { useAuthStore } from '@/stores/authStore';
+import { useCoupleStore } from '@/stores/coupleStore';
+import * as coupleService from '@/services/coupleService';
+import type { CoupleSummary } from '@/services/coupleService';
+import type { UserRow } from '@/types';
+
+jest.mock('@/services/coupleService');
+jest.mock('@/lib/coupleInvite', () => ({
+  readPendingInvite: jest.fn().mockResolvedValue(null), savePendingInvite: jest.fn(), clearPendingInvite: jest.fn(),
+}));
+
+const getMyCouple = jest.mocked(coupleService.getMyCouple);
+const COUPLE = { spaceId: 's1', partner: null } as unknown as CoupleSummary;
+
+beforeEach(() => {
+  useAuthStore.setState({ user: null, isAuthenticated: false, isLoading: true });
+  useCoupleStore.setState({ couple: null, state: 'idle', pendingInvite: undefined });
+});
+
+describe('useCoupleGate', () => {
+  it('로그인 확인이 끝나기 전에는 탭을 그리지 않는다', () => {
+    const { result } = renderHook(() => useCoupleGate());
+    expect(result.current).toEqual({ redirect: null, waiting: true });
+  });
+
+  it('로그인 안 한 사람은 확인이 끝나면 바로 탭', () => {
+    useAuthStore.setState({ isLoading: false });
+    const { result } = renderHook(() => useCoupleGate());
+    expect(result.current).toEqual({ redirect: null, waiting: false });
+  });
+
+  it('로그인한 사람은 커플을 읽은 뒤에 탭 — 그 사이 탭이 그려졌다 치워지지 않는다', async () => {
+    getMyCouple.mockResolvedValue(COUPLE);
+    const seen: boolean[] = [];
+    renderHook(() => { seen.push(useCoupleGate().waiting); });
+    await act(async () => { useAuthStore.getState().setUser({ id: 'u1' } as UserRow); });
+    expect(seen.at(-1)).toBe(false);
+    expect(seen.lastIndexOf(true)).toBeLessThan(seen.indexOf(false));
+  });
+
+  it('못 읽은 뒤 다시 읽는 동안에도 탭을 치우지 않는다', async () => {
+    getMyCouple.mockRejectedValue(new Error('offline'));
+    const { result } = renderHook(() => useCoupleGate());
+    await act(async () => { useAuthStore.getState().setUser({ id: 'u1' } as UserRow); });
+    expect(result.current.waiting).toBe(false);
+
+    getMyCouple.mockReturnValue(new Promise(() => undefined));
+    act(() => { void useCoupleStore.getState().refresh(); });
+    expect(result.current.waiting).toBe(false);
+  });
+});

@@ -51,7 +51,8 @@ export const useCoupleStore = create<CoupleState>((set) => ({
   state: 'idle',
   pendingInvite: undefined,
   refresh: async () => {
-    set((s) => ({ state: s.state === 'ready' ? 'ready' : 'loading' }));
+    // 처음 읽을 때만 loading — 못 읽은(error) 뒤 다시 읽을 때 loading 으로 돌아가면 보던 화면이 치워진다(useCoupleGate)
+    set((s) => ({ state: s.state === 'idle' ? 'loading' : s.state }));
     try {
       const couple = await coupleService.getMyCouple();
       set({ couple, state: 'ready' });

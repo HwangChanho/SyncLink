@@ -7,6 +7,9 @@
  *   4. 커플 있음(혼자 기다림 포함)   → 그대로 탭
  * 서버를 못 읽으면(오프라인) 막지 않고 탭을 보여 준다 — 다음 앞으로 오기(foreground) 때 다시 읽는다.
  *
+ * 🔴 waiting 이 되면 탭 전체가 치워지고, 다시 그려질 때 가려던 화면(위젯·링크로 연 질문 탭)을 잊어 홈으로 간다.
+ *    그래서 로그인 확인 전에는 처음부터 waiting 이고, 한 번 탭이 나온 뒤에는 다시 waiting 이 되지 않게 한다.
+ *
  * 앱이 다시 앞으로 올 때마다 커플을 다시 읽는다 — 초대한 쪽이 «상대가 들어왔음»을 알게 되는 길(축하 장면).
  *
  * @returns { redirect: 보낼 경로 또는 null, waiting: 아직 판단 전(빈 바탕을 보여 깜박임을 막는다) }
@@ -19,6 +22,7 @@ import { useCoupleStore } from '@/stores/coupleStore';
 
 export function useCoupleGate(): { redirect: Href | null; waiting: boolean } {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isAuthLoading = useAuthStore((s) => s.isLoading);
   const couple = useCoupleStore((s) => s.couple);
   const state = useCoupleStore((s) => s.state);
   const pendingInvite = useCoupleStore((s) => s.pendingInvite);
@@ -45,6 +49,7 @@ export function useCoupleGate(): { redirect: Href | null; waiting: boolean } {
     return () => sub.remove();
   }, [isAuthenticated, refresh]);
 
+  if (isAuthLoading) return { redirect: null, waiting: true };
   if (!isAuthenticated) return { redirect: null, waiting: false };
   if (pendingInvite === undefined) return { redirect: null, waiting: true };
   if (pendingInvite) return { redirect: `/couple/accept/${pendingInvite}`, waiting: false };
