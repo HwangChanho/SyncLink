@@ -1,0 +1,35 @@
+# 캘린더 → 일정 넣기 화면 → 날짜 고르기 창(저장하지 않는다)
+appId: io.synclink.app
+---
+- tapOn:
+    id: "tab-button-calendar"
+- extendedWaitUntil:
+    visible:
+      id: "couple-cal-grid"
+    timeout: 20000
+- takeScreenshot: e2e/screenshots/03_calendar
+- tapOn:
+    id: "couple-cal-add-event"
+- extendedWaitUntil:
+    visible:
+      id: "event-form"
+    timeout: 15000
+- takeScreenshot: e2e/screenshots/03_form
+- tapOn:
+    id: "event-start"
+- extendedWaitUntil:
+    visible:
+      id: "date-modal"
+    timeout: 8000
+- waitForAnimationToEnd
+- takeScreenshot: e2e/screenshots/03_date
+- tapOn:
+    id: "date-modal-save"
+- waitForAnimationToEnd
+- takeScreenshot: e2e/screenshots/03_after_date
+- tapOn:
+    id: "crayon-screen-back"
+- extendedWaitUntil:
+    visible:
+      id: "couple-cal-grid"
+    timeout: 8000

@@ -1,0 +1,27 @@
+# 연결된 둘의 질문·사진·내 정보·위치·Pro 화면
+appId: io.synclink.app
+---
+- tapOn:
+    id: "tab-button-question"
+- extendedWaitUntil:
+    visible:
+      id: "couple-question-card"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: e2e/screenshots/04_question
+- tapOn:
+    id: "tab-button-photos"
+- extendedWaitUntil:
+    visible:
+      id: "couple-photos-add"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: e2e/screenshots/04_photos
+- tapOn:
+    id: "tab-button-my"
+- extendedWaitUntil:
+    visible:
+      id: "couple-my"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: e2e/screenshots/04_my

@@ -1,98 +1,35 @@
-# SyncLink E2E 테스트 (Maestro)
+# 우리하루 E2E (Maestro)
 
-Maestro + iOS 시뮬레이터/Android 에뮬레이터 기반 E2E 자동화.
-테스트 실행 중 시뮬레이터 화면을 직접 보면서 진행 상황을 확인할 수 있다.
+2.0(커플 앱) 화면을 iOS 시뮬레이터에서 한 바퀴 돈다. 웹은 루트의 `web-test.mjs`.
 
----
+## 준비
 
-## 1회 설치
+1. 시뮬레이터 **개발 빌드**를 설치한다(로그인 화면의 «개발자 로그인» 칸은 개발 빌드에만 있다).
+2. Metro 를 띄운다: `EXPO_PUBLIC_APP_ENV=development npx expo start`
+3. 앱을 새로 설치한 상태에서 시작한다(로그인돼 있으면 `00_guest` 가 실패한다).
 
-```bash
-# Maestro 설치
-brew tap mobile-dev-inc/tap && brew install maestro
-
-# 설치 확인
-maestro --version
-```
-
----
-
-## 앱 빌드 및 시뮬레이터 설치
+## 실행
 
 ```bash
-# iOS 시뮬레이터에 개발 빌드 설치 (처음 한 번)
-npx expo run:ios --simulator
-
-# 이후 실행은
-npx expo start --ios
+npm run test:e2e                               # 전부, 순서대로
+maestro test e2e/flows/02_draw.yaml            # 하나만(앞 흐름이 끝난 화면에서)
+TEST_EMAIL=e2e-web-pro@synclink.test npm run test:e2e   # 다른 시험 계정
 ```
 
----
+캡처는 `e2e/screenshots/` 에 남는다(git 에 안 올라감). 통과했더라도 캡처를 눈으로 본다.
 
-## 테스트 실행
+| 흐름 | 보는 것 |
+|---|---|
+| `00_guest` | 로그인 없이 예시 화면 다섯 탭 |
+| `01_login` | 시험 계정 로그인 → 둘의 홈 |
+| `02_draw` | 그림 두 획 → 보내지 않고 닫기(확인 창) |
+| `03_event` | 캘린더 → 일정 넣기 → 날짜 창 |
+| `04_tabs` | 질문 · 사진 · 내 정보 |
 
-### 서버 불필요 — 앱 실행 + 로그인 화면 검증
-```bash
-npm run test:e2e:launch
-```
+개발 빌드는 **운영 DB** 에 붙는다. 흐름은 저장·보내기를 누르지 않는다.
 
-### Dev 로그인 후 탭 네비게이션 검증
-```bash
-TEST_EMAIL=your@email.com TEST_PASSWORD=yourpassword \
-  maestro test e2e/flows/01_login_dev.yaml e2e/flows/02_tab_navigation.yaml
-```
+## 알아 둘 것
 
-### 골든 패스 전체 실행
-```bash
-TEST_EMAIL=your@email.com TEST_PASSWORD=yourpassword \
-  npm run test:e2e:golden
-```
-
-### 전체 플로우 순서대로 실행
-```bash
-TEST_EMAIL=your@email.com TEST_PASSWORD=yourpassword \
-  npm run test:e2e
-```
-
----
-
-## 실시간 화면 확인 (Maestro Studio)
-
-```bash
-npm run test:e2e:studio
-```
-
-브라우저에서 GUI가 열리고 현재 시뮬레이터 화면을 실시간으로 보면서
-시나리오를 작성하고 바로 실행할 수 있다.
-
----
-
-## 스크린샷
-
-테스트 실행 후 각 스텝의 스크린샷이 `e2e/screenshots/` 폴더에 저장된다.
-
----
-
-## 플로우 목록
-
-| 파일 | 설명 | 로그인 필요 |
-|------|------|------------|
-| `00_launch.yaml` | 앱 실행 + 로그인 화면 확인 | ❌ |
-| `01_login_dev.yaml` | Dev 이메일 로그인 | ✅ (Dev 빌드) |
-| `02_tab_navigation.yaml` | 4개 탭 이동 + 각 화면 확인 | ✅ |
-| `03_event_create.yaml` | 이벤트 생성 플로우 | ✅ |
-| `04_planner_todo.yaml` | 할일 생성 플로우 | ✅ |
-| `05_golden_path.yaml` | 전체 골든 패스 (위 모두 합친 것) | ✅ (Dev 빌드) |
-
----
-
-## Claude가 실행하는 방법
-
-Claude Code가 테스트를 실행할 때:
-```bash
-# 시뮬레이터가 이미 실행 중이어야 함
-maestro test e2e/flows/00_launch.yaml
-```
-
-결과는 터미널에 출력되고 스크린샷은 `e2e/screenshots/`에 저장된다.
-사용자는 시뮬레이터 화면에서 실시간으로 테스트 진행을 확인할 수 있다.
+- iOS 의 위치 권한 창은 Maestro 가 누르지 못한다 → `xcrun simctl privacy <기기> grant location-always io.synclink.app`
+- `launchApp` 은 권한을 미리 모두 허용한다 → 권한 창 모양을 보려면 `permissions: { location: unset }` 을 준다.
+- 좌표로 누를 때는 정수 % 만 쓴다.

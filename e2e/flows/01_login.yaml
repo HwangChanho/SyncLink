@@ -1,0 +1,41 @@
+# 시험 계정으로 로그인 → 둘의 홈 (개발 빌드에만 있는 입력칸 · 00_guest 다음에 돌린다)
+# 이메일 칸에서 Return 을 누르면 @synclink.test 공용 비밀번호로 바로 로그인한다(auth/login.tsx)
+appId: io.synclink.app
+env:
+  TEST_EMAIL: ${TEST_EMAIL || "e2e-web-free@synclink.test"}
+---
+- tapOn:
+    id: "tab-button-my"
+- tapOn:
+    id: "guest-gate-login"
+- extendedWaitUntil:
+    visible:
+      id: "login-dev-email"
+    timeout: 20000
+- takeScreenshot: e2e/screenshots/01_login
+- tapOn:
+    id: "login-dev-email"
+- inputText: ${TEST_EMAIL}
+- pressKey: enter
+# 처음 로그인이면 알림 권한 창과 «그룹 공간은 이제 없어요» 안내가 뜬다(다른 권한은 maestro 가 미리 허용)
+- extendedWaitUntil:
+    visible: "허용"
+    timeout: 40000
+    optional: true
+- tapOn:
+    text: "허용"
+    optional: true
+# 개발 빌드의 노란 경고 띠가 아래 탭과 단추를 덮는다 → 눌러 치운다
+- tapOn:
+    point: 93%,95%
+- tapOn:
+    id: "group-goodbye-ok"
+    optional: true
+- tapOn:
+    id: "tab-button-home"
+- extendedWaitUntil:
+    visible:
+      id: "couple-home-days"
+    timeout: 40000
+- waitForAnimationToEnd
+- takeScreenshot: e2e/screenshots/01_home

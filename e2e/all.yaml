@@ -1,0 +1,8 @@
+# 2.0 화면 한 바퀴 — 앞 흐름이 끝난 화면에서 다음이 이어진다(순서대로 · 약 4분)
+appId: io.synclink.app
+---
+- runFlow: flows/00_guest.yaml
+- runFlow: flows/01_login.yaml
+- runFlow: flows/02_draw.yaml
+- runFlow: flows/03_event.yaml
+- runFlow: flows/04_tabs.yaml

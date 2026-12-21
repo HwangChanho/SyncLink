@@ -1,0 +1,33 @@
+# 그림 — 색을 골라 두 획 긋고, 보내지 않고 나온다(보내기는 상대에게 진짜로 간다)
+appId: io.synclink.app
+---
+- tapOn:
+    id: "tab-button-home"
+- tapOn:
+    id: "couple-draw-open"
+- extendedWaitUntil:
+    visible:
+      id: "couple-draw-canvas"
+    timeout: 15000
+- tapOn:
+    id: "couple-draw-color-1"
+- swipe:
+    start: 30%,45%
+    end: 70%,55%
+    duration: 600
+- tapOn:
+    id: "couple-draw-color-2"
+- swipe:
+    start: 70%,42%
+    end: 30%,56%
+    duration: 600
+- takeScreenshot: e2e/screenshots/02_draw
+- tapOn:
+    id: "couple-draw-close"
+- waitForAnimationToEnd
+- takeScreenshot: e2e/screenshots/02_draw_close
+- tapOn: "지우기"
+- extendedWaitUntil:
+    visible:
+      id: "couple-home-days"
+    timeout: 8000
