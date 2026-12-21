@@ -12,7 +12,7 @@ export interface CrayonChipProps {
   on: boolean;
   onPress: () => void;
   role?: 'radio' | 'checkbox';
-  /** 동그라미(요일 한 글자)로 그린다 */
+  /** 동그라미(요일)로 그린다 — 첫 글자만 보이고, 화면 읽기는 이름 전체를 읽는다(영어 Mon → M) */
   round?: boolean;
   testID?: string | undefined;
 }
@@ -35,7 +35,7 @@ export function CrayonChip({ label, on, onPress, role = 'radio', round = false, 
         fill={on ? CRAYON.butter : CRAYON.card}
         style={round ? styles.round : styles.chip}
       >
-        <Text style={styles.text}>{label}</Text>
+        <Text style={styles.text}>{round ? label.charAt(0) : label}</Text>
       </CrayonBox>
     </Pressable>
   );

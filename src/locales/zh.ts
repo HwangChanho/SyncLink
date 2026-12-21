@@ -70,7 +70,7 @@ const zh = {
     weekly: '每周',
     weekly_custom: '特定星期',
     daily: '每天',
-    no_repeat: '不重复',
+    no_repeat: '永不',
     /** DateTimeModal 标题 — 当 allDay=false 时显示（同时显示日期和时间选择器）。 */
     datetime: '日期和时间',
     /** DateTimeModal 标题 — 当 allDay=true 时显示（仅日期选择器）。 */
