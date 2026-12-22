@@ -5,3 +5,7 @@
 /.well-known/assetlinks.json
   Content-Type: application/json
   Access-Control-Allow-Origin: *
+
+# Google 검토용 위치 공유 시연 영상 — 검색에 안 잡히게
+/review/*
+  X-Robots-Tag: noindex
