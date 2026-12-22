@@ -158,6 +158,12 @@
           "photosPermission": "둘의 사진과 프로필 사진을 고르는 데 사용됩니다."
         }
       ],
+      [
+        "expo-media-library",
+        {
+          "granularPermissions": []
+        }
+      ],
       "@sentry/react-native",
       [
         "@react-native-community/datetimepicker",

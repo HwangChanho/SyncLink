@@ -2,6 +2,10 @@
  * saveFiles — 사진을 폰 앨범에 저장하고, 글 파일을 공유 창으로 보낸다(앱). 웹은 saveFiles.web.ts.
  *
  * 앨범은 «추가» 권한만 묻는다 — 앱이 회원의 다른 사진을 볼 일이 없다(iOS 추가 전용 · Android 13 이상은 권한 없이 저장).
+ * ⚠️ 그래서 Android 사진·영상·오디오 «읽기» 권한(READ_MEDIA_*)은 app.json 의 expo-media-library
+ *    `granularPermissions: []` 로 뺐다. 플러그인 기본값은 셋 다 넣는데, Play 는 이 권한에 사유 신고를 요구하고
+ *    한 번 고르는 용도면 거절한다(사진 고르기는 expo-image-picker 의 시스템 선택기가 맡는다).
+ *    앨범의 사진을 «읽는» 기능을 새로 만들 때만 다시 넣을 것.
  */
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library';
