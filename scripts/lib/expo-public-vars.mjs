@@ -28,6 +28,8 @@ const EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx'];
 export const INTENTIONALLY_UNSET = {
   EXPO_PUBLIC_E2E_PASSWORD:
     '개발용 로그인 단축키. 미설정이면 버튼 자체가 사라진다(auth/login.tsx) — 프로덕션에 있으면 오히려 문제',
+  EXPO_PUBLIC_DEV_LOGIN:
+    '개발자 로그인 칸을 켜는 스위치(12-22). 시험 도구가 개발 서버를 켤 때만 1 로 준다. 미설정이면 칸이 안 보이고(auth/login.tsx), 스토어 묶음은 __DEV__ 가 false 라 어차피 안 보인다 — 프로덕션에 있으면 오히려 문제',
   EXPO_PUBLIC_INVITE_LINK_BASE:
     '초대링크를 커스텀 스킴으로 되돌리는 비상 스위치. 미설정이 기본이고 space/[id].tsx 가 ?? 로 정상값을 쓴다',
   EXPO_PUBLIC_RC_API_KEY_ANDROID:

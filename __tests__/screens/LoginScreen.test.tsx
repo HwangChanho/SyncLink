@@ -482,3 +482,54 @@ describe('LoginScreen', () => {
     });
   });
 });
+
+// ══════════════════════════════════════════════════════════════════════════
+// 개발자 로그인 칸 — 12-22 LEAD «개발자 로그인도 빼» → 기본 숨김
+// ══════════════════════════════════════════════════════════════════════════
+
+/**
+ * 보이는 조건은 login.tsx 맨 위 상수라 모듈을 처음 읽을 때 정해진다.
+ * 그래서 환경 값을 바꾼 뒤 모듈 저장소를 따로 만들어(isolateModules) 다시 읽고,
+ * 같은 저장소의 React·시험 도구로 그려야 React 가 두 벌로 갈리지 않는다.
+ *
+ * @param env 이번 렌더에만 줄 환경 값(undefined 면 지운다)
+ * @returns 개발자 로그인 칸이 보이면 true
+ */
+function devSectionShownWith(env: Record<string, string | undefined>): boolean {
+  const saved = { ...process.env };
+  for (const [k, v] of Object.entries(env)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  let shown = false;
+  try {
+    jest.isolateModules(() => {
+      /* eslint-disable @typescript-eslint/no-require-imports */
+      const mockReact = require('react');
+      // pure = 불러올 때 afterEach 등 훅을 등록하지 않는 진입점(시험 안에서 불러도 된다)
+      const rtl = require('@testing-library/react-native/pure');
+      const Screen = require('@/app/auth/login').default;
+      /* eslint-enable @typescript-eslint/no-require-imports */
+      const view = rtl.render(mockReact.createElement(Screen));
+      shown = view.queryByTestId('login-dev-section') !== null;
+      view.unmount();
+    });
+  } finally {
+    process.env = saved;
+  }
+  return shown;
+}
+
+describe('개발자 로그인 칸', () => {
+  it('EXPO_PUBLIC_DEV_LOGIN 이 없으면 개발 환경이어도 안 보인다', () => {
+    expect(devSectionShownWith({ EXPO_PUBLIC_APP_ENV: 'development', EXPO_PUBLIC_DEV_LOGIN: undefined })).toBe(false);
+  });
+
+  it('시험 도구가 EXPO_PUBLIC_DEV_LOGIN=1 을 주면 보인다', () => {
+    expect(devSectionShownWith({ EXPO_PUBLIC_APP_ENV: 'development', EXPO_PUBLIC_DEV_LOGIN: '1' })).toBe(true);
+  });
+
+  it('운영 환경이면 EXPO_PUBLIC_DEV_LOGIN=1 이어도 안 보인다', () => {
+    expect(devSectionShownWith({ EXPO_PUBLIC_APP_ENV: 'production', EXPO_PUBLIC_DEV_LOGIN: '1' })).toBe(false);
+  });
+});

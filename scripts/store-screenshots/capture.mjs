@@ -5,7 +5,8 @@
  *   node scripts/store-screenshots/capture.mjs [phone|tablet] [언어…]     예) … tablet ko en   (안 적으면 phone · 네 언어)
  *   결과: scripts/store-screenshots/shots/<phone|tablet>/<언어>/<화면>.png
  *
- * 미리: 개발 웹이 떠 있어야 한다(EXPO_PUBLIC_APP_ENV=development npx expo start --web --port 8082).
+ * 미리: 개발 웹이 떠 있어야 한다(EXPO_PUBLIC_APP_ENV=development EXPO_PUBLIC_DEV_LOGIN=1 npx expo start --web --port 8082).
+ *       `EXPO_PUBLIC_DEV_LOGIN=1` 이 없으면 «개발자 로그인» 칸이 숨어 위치·그리기 화면을 못 연다(12-22 부터 기본은 숨김).
  * 주소는 CAPTURE_BASE 로 바꿀 수 있다.
  *
  * - 홈·질문·캘린더·사진 = 로그인 안 한 «예시» 화면(이름·그림이 이미 채워져 있다). «예시» 표시와 로그인 버튼만 가린다.

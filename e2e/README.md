@@ -5,7 +5,8 @@
 ## 준비
 
 1. 시뮬레이터 **개발 빌드**를 설치한다(로그인 화면의 «개발자 로그인» 칸은 개발 빌드에만 있다).
-2. Metro 를 띄운다: `EXPO_PUBLIC_APP_ENV=development npx expo start`
+2. Metro 를 띄운다: `EXPO_PUBLIC_APP_ENV=development EXPO_PUBLIC_DEV_LOGIN=1 npx expo start`
+   (`EXPO_PUBLIC_DEV_LOGIN=1` 이 없으면 «개발자 로그인» 칸이 숨어 `01_login` 이 실패한다 — 12-22 부터 기본은 숨김)
 3. 앱을 새로 설치한 상태에서 시작한다(로그인돼 있으면 `00_guest` 가 실패한다).
 
 ## 실행

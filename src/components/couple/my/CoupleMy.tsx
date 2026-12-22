@@ -27,7 +27,6 @@ import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonInputSheet } from '@/components/couple/CrayonInputSheet';
 import { CrayonRow } from '@/components/couple/CrayonRow';
 import { StartedOnPicker } from '@/components/couple/home/StartedOnPicker';
-import { DevDashboard } from '@/components/DevDashboard';
 import { CRAYON, CRAYON_DISPLAY_FONT, SETTINGS_CARD } from '@/constants/coupleTheme';
 import { daysTogether, formatDay } from '@/lib/coupleDays';
 import { logError } from '@/lib/errorLogger';
@@ -195,9 +194,6 @@ export function CoupleMy({ couple }: CoupleMyProps) {
           </Pressable>
           <Text style={styles.footerText}>{`v${APP_VERSION}`}</Text>
         </View>
-
-        {/* 개발 빌드에서만 — AI 비용 계기판 */}
-        {process.env.EXPO_PUBLIC_APP_ENV === 'development' && <DevDashboard />}
       </ScrollView>
 
       <CrayonInputSheet

@@ -31,17 +31,16 @@ import { Text, TextInput } from '@/components/common/AppText';
 
 type Provider = 'google' | 'kakao' | 'apple' | 'dev';
 
-// Show the email/password dev shortcut only when BOTH conditions hold:
-//   1. The current bundle is a debug build (`__DEV__` — false in TestFlight / App Store).
-//   2. The configured environment is not production (`.env` `EXPO_PUBLIC_APP_ENV`).
-//
-// Why both: `__DEV__` is also true under `npm run web`, which is how the
-// production web bundle is normally previewed. Without the second check
-// the dev login appears on the live web preview — not what we want.
-// To re-enable it locally, set `EXPO_PUBLIC_APP_ENV=development` in `.env`.
-// Production 빌드에서는 Dev 섹션 숨김.
-// E2E 로컬 테스트: EXPO_PUBLIC_APP_ENV=development (in .env) 로 설정하면 표시됨.
-const IS_DEV_BUILD = __DEV__ && process.env.EXPO_PUBLIC_APP_ENV !== 'production';
+// 개발자 로그인(이메일 칸) — 기본은 어디서도 안 보인다(12-22 LEAD «개발자 로그인도 빼»).
+// 시험 도구가 시험 계정으로 들어갈 때만 켠다. 세 조건이 모두 맞아야 보인다:
+//   1. 개발 묶음(`__DEV__`) — 스토어·TestFlight·운영 웹 묶음에서는 블록째 지워진다.
+//   2. 운영 환경이 아님(`EXPO_PUBLIC_APP_ENV` ≠ production) — `npm run web` 미리보기도 __DEV__ 라서.
+//   3. 서버를 켤 때 `EXPO_PUBLIC_DEV_LOGIN=1` 을 줬음 — 스토어 그림 찍기(`scripts/store-screenshots/capture.mjs`)·
+//      Maestro 흐름(`e2e/flows/01_login.yaml`)용. `.env` 에는 넣지 않는다(넣으면 화면을 보는 사람에게도 다시 보인다).
+// 지우지 않고 숨기는 까닭: 위 두 도구가 이 칸으로 로그인한다. 소셜 로그인은 자동화로 통과할 수 없다.
+const IS_DEV_BUILD = __DEV__
+  && process.env.EXPO_PUBLIC_APP_ENV !== 'production'
+  && process.env.EXPO_PUBLIC_DEV_LOGIN === '1';
 
 // Shared password of the `@synclink.test` QA accounts, used to log in from a single
 // field because Maestro cannot reliably move focus to the password input on iOS.
