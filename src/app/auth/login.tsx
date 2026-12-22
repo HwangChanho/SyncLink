@@ -20,6 +20,7 @@ import { Ionicons, FontAwesome } from '@expo/vector-icons';
 import { LoveLetter } from '@/components/couple/CoupleArt';
 import { APP_BRAND } from '@/constants/config';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
+import { useAndroidKeyboardInset } from '@/hooks/useAndroidKeyboardInset';
 import { trackFunnel } from '@/services/funnelService';
 import {
   signInWithGoogle,
@@ -70,6 +71,8 @@ export default function LoginScreen() {
 
   // 편지 그림을 누른 횟수 — REVIEW_TAPS 에 닿으면 심사용 이메일 칸을 보인다
   const [letterTaps, setLetterTaps] = useState(0);
+  // Android 는 자판이 떠도 화면이 줄지 않아 이메일 칸이 가려진다 → 자판 높이만큼 아래를 비운다
+  const keyboard = useAndroidKeyboardInset(false);
   const showEmailLogin = IS_DEV_BUILD || (Platform.OS === 'android' && letterTaps >= REVIEW_TAPS);
 
   const isLoading = loading !== null;
@@ -112,12 +115,12 @@ export default function LoginScreen() {
       {/*
        * Wrap the login form in a KeyboardAvoidingView + ScrollView so that
        * the dev email/password TextInputs (and any future email login form)
-       * remain visible above the software keyboard on iOS. Android uses
-       * `softwareKeyboardLayoutMode="resize"` so behavior is a no-op there.
+       * remain visible above the software keyboard on iOS. Android 는
+       * useAndroidKeyboardInset 이 준 높이로 아래를 비운다(edge-to-edge 라 resize 가 안 먹는다).
        * Sprint 14 TASK-1411.
        */}
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={[styles.flex, { paddingBottom: keyboard }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
       <ScrollView
