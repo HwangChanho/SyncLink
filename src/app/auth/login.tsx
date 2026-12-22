@@ -49,6 +49,11 @@ const IS_DEV_BUILD = __DEV__
 // does nothing and the typed password is used as normal.
 const E2E_PASSWORD = process.env.EXPO_PUBLIC_E2E_PASSWORD;
 
+// 심사용 이메일 로그인 — Google Play 검토자는 새 계정·개인 계정을 쓸 수 없어 아이디·비밀번호가 필요하다.
+// 편지 그림을 이 횟수만큼 누르면 이메일 칸이 나온다(누르는 법은 Play Console «로그인 세부정보»에 적는다).
+// 비밀번호는 코드에 없다. iOS 심사는 Apple 로그인으로 통과하므로 Android 에서만 켠다.
+const REVIEW_TAPS = 5;
+
 export default function LoginScreen() {
   // 퍼널: 로그인 화면에 도달. 여기서 멈춘 사람이 곧 로그인 마찰이다.
   useEffect(() => { void trackFunnel('login_view'); }, []);
@@ -62,6 +67,10 @@ export default function LoginScreen() {
   const [devPassword, setDevPassword] = useState('');
   // Ref for password field — used for returnKeyType="next" focus transfer (E2E test support)
   const passwordInputRef = useRef<import('react-native').TextInput>(null);
+
+  // 편지 그림을 누른 횟수 — REVIEW_TAPS 에 닿으면 심사용 이메일 칸을 보인다
+  const [letterTaps, setLetterTaps] = useState(0);
+  const showEmailLogin = IS_DEV_BUILD || (Platform.OS === 'android' && letterTaps >= REVIEW_TAPS);
 
   const isLoading = loading !== null;
 
@@ -120,7 +129,14 @@ export default function LoginScreen() {
 
         {/* 그림(하트로 봉한 편지 = 앱 아이콘) · 이름 · 한 줄 */}
         <View style={styles.hero}>
-          <LoveLetter width={132} />
+          <TouchableOpacity
+            testID="login-letter"
+            activeOpacity={1}
+            accessible={false}
+            onPress={() => setLetterTaps((n) => n + 1)}
+          >
+            <LoveLetter width={132} />
+          </TouchableOpacity>
           <Text style={styles.logo}>{APP_BRAND}</Text>
           <Text style={styles.tagline}>{t('auth.login.tagline')}</Text>
         </View>
@@ -225,10 +241,10 @@ export default function LoginScreen() {
 
         </View>
 
-        {/* Dev-only email/password login — hidden in preview/production builds */}
-        {IS_DEV_BUILD && (
+        {/* 이메일 로그인 — 개발 도구 또는 Android 심사용(편지 그림 5번)일 때만 */}
+        {showEmailLogin && (
           <View testID="login-dev-section" style={styles.devSection}>
-            <Text style={styles.devLabel}>{t('auth.login.dev_section')}</Text>
+            {IS_DEV_BUILD && <Text style={styles.devLabel}>{t('auth.login.dev_section')}</Text>}
             <TextInput
               testID="login-dev-email"
               style={styles.devInput}

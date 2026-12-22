@@ -533,3 +533,28 @@ describe('개발자 로그인 칸', () => {
     expect(devSectionShownWith({ EXPO_PUBLIC_APP_ENV: 'production', EXPO_PUBLIC_DEV_LOGIN: '1' })).toBe(false);
   });
 });
+
+// ══════════════════════════════════════════════════════════════════════════
+// 심사용 이메일 로그인 — Google Play 검토자용(편지 그림 5번 · Android 에서만)
+// ══════════════════════════════════════════════════════════════════════════
+
+describe('심사용 이메일 로그인', () => {
+  /** 편지 그림을 n 번 누른 뒤 이메일 칸이 보이는지 */
+  function shownAfterTaps(os: 'ios' | 'android', n: number): boolean {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+    const view = render(<LoginScreen />);
+    for (let i = 0; i < n; i += 1) fireEvent.press(view.getByTestId('login-letter', { includeHiddenElements: true }));
+    const shown = view.queryByTestId('login-dev-email') !== null;
+    view.unmount();
+    return shown;
+  }
+
+  it('Android 에서 5번 누르면 보이고 4번까지는 안 보인다', () => {
+    expect(shownAfterTaps('android', 4)).toBe(false);
+    expect(shownAfterTaps('android', 5)).toBe(true);
+  });
+
+  it('iOS 에서는 눌러도 안 보인다', () => {
+    expect(shownAfterTaps('ios', 5)).toBe(false);
+  });
+});
