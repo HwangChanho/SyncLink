@@ -36,6 +36,7 @@ import { useTranslation } from 'react-i18next';
 // expo-speech-recognition (also adds the previously-missing mic permission request).
 import Voice, { type SpeechResultsEvent, type SpeechErrorEvent } from '@/lib/voiceCompat';
 import * as ImagePicker from 'expo-image-picker';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { ConfirmModal } from './ConfirmModal';
 import { MultiEventConfirmSheet } from './MultiEventConfirmSheet';
 import { buildCreateInput } from '@/lib/nlCreateInput';
@@ -50,7 +51,6 @@ import { useAuthStore } from '@/stores/authStore';
 import { useLoginPromptStore } from '@/stores/loginPromptStore';
 import { useNLFocusStore } from '@/stores/nlFocusStore';
 import { logError } from '@/lib/errorLogger';
-import { resolveImageMediaType } from '@/lib/imageMediaType';
 import { useEventStore } from '@/stores/eventStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
@@ -160,6 +160,30 @@ function buildPrefillParams(result: NLParseResult): Record<string, string> {
  * deps 로 요구해 경고가 10개 넘게 늘어난다(실제로 그랬다).
  * 모듈 스코프 함수는 렌더마다 바뀌지 않으므로 deps 대상이 아니다.
  */
+/** 앱 언어 → 음성 인식 언어 */
+const SPEECH_LOCALE: Record<string, string> = { ko: 'ko-KR', en: 'en-US', ja: 'ja-JP', zh: 'zh-CN' };
+
+/** AI 에 보내는 사진의 긴 변(px). 시간표·대화 캡처의 작은 글자가 읽히면서 요청이 커지지 않는 크기 */
+const AI_IMAGE_MAX_SIDE = 1568;
+
+/**
+ * 고른 사진을 AI 에 보낼 크기로 줄인다(긴 변 1568px · JPEG).
+ * @param asset - 고른 사진
+ * @returns 첨부할 사진. 못 읽으면 null
+ */
+async function shrinkForAi(asset: ImagePicker.ImagePickerAsset): Promise<NLAttachedImage | null> {
+  const { width, height } = asset;
+  const resize = Math.max(width, height) <= AI_IMAGE_MAX_SIDE ? []
+    : [{ resize: width >= height ? { width: AI_IMAGE_MAX_SIDE } : { height: AI_IMAGE_MAX_SIDE } }];
+  try {
+    const out = await manipulateAsync(asset.uri, resize, { compress: 0.7, format: SaveFormat.JPEG, base64: true });
+    return out.base64 ? { uri: out.uri, base64: out.base64, mediaType: 'image/jpeg' } : null;
+  } catch (error) {
+    void logError({ context: 'nl.attach.shrink', error });
+    return null;
+  }
+}
+
 const setDraftText = (t: string) => useNLRequestStore.getState().setText(t);
 const setDraftImages = (u: (prev: NLAttachedImage[]) => NLAttachedImage[]) =>
   useNLRequestStore.getState().setImages(u);
@@ -171,7 +195,7 @@ const hydrateDraft = () => useNLRequestStore.getState().hydrate();
 
 export function NLInputBar({ onEventCreated, palette }: Props) {
   // Resolve active theme colors for dark mode support (TASK-700)
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const appColors = useColors();
   const colors = palette ?? appColors;
   const styles = makeStyles(colors);
@@ -333,8 +357,10 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
       });
     };
 
-    Voice.onSpeechError = (_e: SpeechErrorEvent) => {
+    Voice.onSpeechError = (e: SpeechErrorEvent) => {
       setIsListening(false);
+      // 직접 멈춘 것(aborted)은 알릴 일이 아니다
+      if (e.error?.code !== 'aborted') showNotice(t('nl.voice_error'));
     };
 
     Voice.onSpeechEnd = () => {
@@ -344,7 +370,7 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     return () => {
       Voice.destroy().then(Voice.removeAllListeners).catch(() => {});
     };
-  }, [refineVoice]);
+  }, [refineVoice, showNotice, t]);
 
   const handleVoiceToggle = useCallback(async () => {
     if (isListening) {
@@ -354,12 +380,12 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     }
     try {
       setDraftText('');
-      await Voice.start('ko-KR');
+      await Voice.start(SPEECH_LOCALE[(i18n.language ?? 'ko').slice(0, 2)] ?? 'ko-KR');
       setIsListening(true);
     } catch {
       Alert.alert(t('common.error'), t('nl.voice_error'));
     }
-  }, [isListening, t]);
+  }, [isListening, t, i18n.language]);
 
   // ── 사진 첨부 (Vision NL) ────────────────────────────────────────────────────
 
@@ -423,12 +449,10 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
       return;
     }
 
-    // 1024px max + JPEG quality 0.6 → ~150KB. 더 크면 base64 가 커져
-    // Edge Function 요청 한도 (~6MB) 와 비용에 영향.
+    // 줄이기는 shrinkForAi 가 한 번만 한다(고르기 창은 크기를 줄여 주지 않는다 — 원본 10장이면 요청 한도를 넘는다)
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes:              ImagePicker.MediaTypeOptions.Images,
-      base64:                  true,
-      quality:                 0.6,
+      quality:                 1,
       allowsEditing:           false,
       allowsMultipleSelection: true,
       // selectionLimit 은 OS 피커가 직접 강제한다(iOS 14+ / Android 13+).
@@ -437,21 +461,18 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     });
     if (result.canceled) return;
 
-    // base64 가 없는 자산은 조용히 버린다. mediaType 은 확장자로 판정한다 —
-    // 🔴 하드코딩 금지: iOS 스크린샷은 PNG 라 jpeg 로 선언하면 Vision 이 거부한다.
-    const picked = result.assets
-      .filter((a) => !!a.base64)
-      .slice(0, remaining)
-      .map((a) => {
-        // 🔴 확장자로 정하면 안 된다 — ImagePicker 가 quality 로 JPEG 재인코딩해도
-        //    uri 는 .png 를 남길 수 있어 Anthropic 이 형식 불일치로 거부한다.
-        const mediaType = resolveImageMediaType(a.base64 as string, a.uri);
-        return { uri: a.uri, base64: a.base64 as string, mediaType };
-      });
+    // 한 장씩 줄인다 — 한꺼번에 하면 큰 사진 10장이 메모리에 같이 올라간다
+    const picked: NLAttachedImage[] = [];
+    const chosen = result.assets.slice(0, remaining);
+    for (const asset of chosen) {
+      const image = await shrinkForAi(asset);
+      if (image) picked.push(image);
+    }
+    if (picked.length < chosen.length) showNotice(t('couple.err_unknown'));
     if (picked.length === 0) return;
 
     setDraftImages((prev) => [...prev, ...picked]);
-  }, [inputState, t, attachedImages.length]);
+  }, [inputState, t, attachedImages.length, showNotice]);
 
   /** 미리보기에서 사진 한 장 제거 (인덱스 기준 — 같은 사진을 두 번 골랐을 수 있다). */
   const handleRemoveImage = useCallback((index: number) => {
@@ -493,7 +514,12 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     // TASK-1403: canUseAI() now returns a richer object. When the check
     // fails with 'no-credit' we open the QuotaExceededSheet (TASK-1404) so
     // the user can watch an ad or upgrade instead of a hard paywall redirect.
-    const gate = canUseAI();
+    let gate = canUseAI();
+    if (!gate.allowed) {
+      // 광고를 보고 받은 횟수가 늦게 들어왔을 수 있다 → 막기 전에 서버 값을 한 번 확인한다
+      await useSubscriptionStore.getState().refreshCredits();
+      gate = canUseAI();
+    }
     if (!gate.allowed) {
       setQuotaSheetVisible(true);
       return;
@@ -533,12 +559,12 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     if (noEventResult && results.length === 1) {
       setInputState('idle');
       Alert.alert(
-        t('nl.no_event_found_title', { defaultValue: '일정을 찾지 못했어요' }),
-        noEventResult.error ?? '이미지에서 일정 정보가 보이지 않아요. 다른 사진을 첨부하거나 직접 입력해주세요.',
+        t('nl.no_event_title'),
+        t('nl.no_event_body'),
         [
           { text: t('common.cancel'), style: 'cancel' },
-          { text: t('nl.attach_image', { defaultValue: '다른 사진' }), onPress: () => { void handleAttachImage(); } },
-          { text: t('nl.no_event_manual', { defaultValue: '직접 입력' }), onPress: () => router.push('/event/create') },
+          { text: t('nl.attach_image'), onPress: () => { void handleAttachImage(); } },
+          { text: t('nl.no_event_manual'), onPress: () => router.push('/event/create') },
         ],
       );
       return;

@@ -11,8 +11,8 @@ import { listEndedCouples, type EndedCouple } from '@/services/coupleEndService'
 import { useEventStore } from '@/stores/eventStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useTodoStore } from '@/stores/todoStore';
-import type { CoupleSummary } from '@/services/coupleService';
-import { clearPendingInvite, readPendingInvite, savePendingInvite } from '@/lib/coupleInvite';
+import type { CouplePerson, CoupleSummary } from '@/services/coupleService';
+import { clearPendingInvite, readPendingInvite, savePendingInvite, takeInstallInvite } from '@/lib/coupleInvite';
 
 /** 불러오기 상태 — idle(아직 안 불러옴) · loading · ready(couple 값 확정) · error */
 type LoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -25,6 +25,10 @@ interface CoupleState {
   state: LoadState;
   /** 로그인 전에 받은 초대 코드. undefined = 아직 기기에서 안 읽음 */
   pendingInvite: string | null | undefined;
+  /** 내 초대를 수락하고 «○○님이 맞나요?»를 기다리는 사람들. 상대가 있으면 늘 비어 있다 */
+  joinRequests: CouplePerson[];
+  /** 기다리는 사람을 다시 읽는다(혼자인 커플일 때만 서버에 묻는다). 실패하면 옛 값을 둔다 */
+  loadJoinRequests: () => Promise<void>;
   /** 서버에서 다시 읽는다. 실패하면 state = error(이동 규칙은 error 일 때 아무 데도 보내지 않는다) */
   refresh: () => Promise<CoupleSummary | null>;
   /** 화면이 방금 받은 값으로 바로 바꾼다(시작·수락 직후) */
@@ -66,6 +70,16 @@ export const useCoupleStore = create<CoupleState>((set, get) => ({
   ended: [],
   state: 'idle',
   pendingInvite: undefined,
+  joinRequests: [],
+  loadJoinRequests: async () => {
+    const { couple } = get();
+    if (!couple || couple.partner) { set({ joinRequests: [] }); return; }
+    try {
+      set({ joinRequests: await coupleService.listJoinRequests() });
+    } catch {
+      // 못 읽음(오프라인 등) — 옛 값을 두고 다음 때에 다시 읽는다
+    }
+  },
   refresh: async () => {
     // 처음 읽을 때만 loading — 못 읽은(error) 뒤 다시 읽을 때 loading 으로 돌아가면 보던 화면이 치워진다(useCoupleGate)
     set((s) => ({ state: s.state === 'idle' ? 'loading' : s.state }));
@@ -74,6 +88,7 @@ export const useCoupleStore = create<CoupleState>((set, get) => ({
       dropSharedCache(get(), couple);
       set({ couple, ended, state: 'ready' });
       syncPartnerPro(couple);
+      void get().loadJoinRequests();
       return couple;
     } catch {
       set({ state: 'error' });
@@ -87,7 +102,7 @@ export const useCoupleStore = create<CoupleState>((set, get) => ({
   },
   loadPendingInvite: async () => {
     try {
-      set({ pendingInvite: await readPendingInvite() });
+      set({ pendingInvite: (await readPendingInvite()) ?? (await takeInstallInvite()) });
     } catch {
       set({ pendingInvite: null });
     }
@@ -100,5 +115,5 @@ export const useCoupleStore = create<CoupleState>((set, get) => ({
     set({ pendingInvite: null });
     await clearPendingInvite();
   },
-  reset: () => set({ couple: null, ended: [], state: 'idle' }),
+  reset: () => set({ couple: null, ended: [], joinRequests: [], state: 'idle' }),
 }));

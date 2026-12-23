@@ -131,10 +131,10 @@ interface AiParseResponse {
  *
  * @param contextDatetime 상대 날짜("내일") 해석 기준 시각
  * @param locale          ko/en/ja/zh
- * @param imageCount      첨부된 사진 수. **2장 이상일 때만** 응답 형식을
+ * @param imageCount      첨부된 사진 수. **사진이 있을 때만** 응답 형식을
  *                        배열(`{"events":[...]}`)로 바꾸는 지시를 덧붙인다.
- *                        1장 이하면 기존 단일 형식 그대로 — 텍스트 경로와
- *                        기존 단일 사진 경로에 회귀를 만들지 않기 위해서다.
+ *                        사진 한 장(시간표)에도 일정이 여럿일 수 있다(12-23 — 전에는 첫 건만 나왔다).
+ *                        글만 보내면 기존 단일 형식 그대로.
  */
 const buildSystemPrompt = (
   contextDatetime: string,
@@ -142,12 +142,12 @@ const buildSystemPrompt = (
   imageCount = 0,
 ): string => {
   const base = buildBaseSystemPrompt(contextDatetime, locale);
-  if (imageCount < 2) return base;
+  if (imageCount < 1) return base;
   return `${base}\n\n${buildMultiImageSuffix(locale, imageCount)}`;
 };
 
 /**
- * 사진 여러 장일 때만 붙는 지시.
+ * 사진이 있을 때만 붙는 지시.
  * 단일 형식을 그대로 두고 "배열로 감싸라"만 덧붙이므로, 위 본문의 title/시각/
  * 반복 규칙은 그대로 적용된다.
  */
@@ -543,7 +543,7 @@ Deno.serve(withCors(async (req: Request): Promise<Response> => {
               ? `사용자 요청: "${text.trim()}"\n위 요청에 조건이 있으면 그 조건에 맞는 일정만 넣어라.`
               : (images.length > 1
                 ? `첨부한 사진 ${images.length}장 전부에서 일정 정보를 추출해줘.`
-                : '이 이미지에서 일정 정보를 추출해줘.'),
+                : '이 이미지에 있는 일정 정보를 모두 추출해줘.'),
           },
         ]
       : text;
@@ -560,7 +560,7 @@ Deno.serve(withCors(async (req: Request): Promise<Response> => {
        */
       max_tokens: hasImage
         ? Math.min(16000, Math.max(4000, images.length * 2000))
-        : 150,
+        : 500, // 150 이면 제목·장소가 길 때 JSON 이 잘렸다(일정 한 건 200~250 토큰)
       system: buildSystemPrompt(
         contextDatetime ?? new Date().toISOString(),
         locale ?? 'ko',
@@ -626,7 +626,7 @@ Deno.serve(withCors(async (req: Request): Promise<Response> => {
     }
 
     /**
-     * 사진이 2장 이상이면 모델이 `{"events":[...]}` 로 답한다(위 프롬프트 접미사).
+     * 사진이 있으면 모델이 `{"events":[...]}` 로 답한다(위 프롬프트 접미사).
      * 그 외에는 단일 객체 그대로다. 아래 로직이 둘 다 다루도록 **항상 배열로** 만든다.
      * ⚠️ noEventFound 응답에는 events 가 없으므로 그 분기가 먼저다.
      */

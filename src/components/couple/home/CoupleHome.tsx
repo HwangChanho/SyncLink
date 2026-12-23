@@ -6,6 +6,7 @@
  * (입력창은 캘린더에 그대로 있다 — 계획서 단계 D).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
@@ -64,7 +65,17 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
     void fetchTodos({ contentType: 'todo', dueAfter: start, dueBefore: end, withSpaceId: couple.spaceId });
   }, [fetchEvents, fetchTodos, couple.spaceId]);
 
-  useFocusEffect(useCallback(() => { loadToday(); }, [loadToday]));
+  // 들어올 때 · 이 탭을 보다가 앱이 앞으로 올 때(카드 데이터는 useCoupleHome 이 들어올 때 읽는다)
+  const { reload: reloadCards } = home;
+  useFocusEffect(useCallback(() => {
+    loadToday();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') return;
+      loadToday();
+      void reloadCards();
+    });
+    return () => sub.remove();
+  }, [loadToday, reloadCards]));
 
   useEffect(() => {
     // 퍼널: 홈까지 와야 앱을 «써 본» 것(세션당 1회는 서비스가 막는다)
@@ -136,7 +147,10 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       todayLoading={!todayRead}
       photos={home.photos}
       savingDate={savingDate}
-      location={partnerName && (where || wasOn !== null) ? (
+      location={!partnerName ? (
+        // 혼자일 때도 이런 기능이 있다는 것은 보인다 — 누르면 소개와 «부르기»
+        <LocationCard mine={null} partner={null} now={0} myName={myName} partnerName="" onOpen={() => router.push('/couple/location')} />
+      ) : where || wasOn !== null ? (
         <LocationCard {...(where ?? { mine: null, partner: null, now: 0, waiting: wasOn === true })} myName={myName} partnerName={partnerName} onOpen={() => router.push('/couple/location')} />
       ) : undefined}
       notice={notice}

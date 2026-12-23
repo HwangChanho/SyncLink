@@ -355,6 +355,22 @@ export async function toggleTodoComplete(todoId: string, isCompleted: boolean): 
 }
 
 /**
+ * 위젯에서 누른 체크를 서버에 적는다. 위젯은 누가 넣은 할 일인지 모른다 →
+ * 내 할 일로 먼저 해 보고, 아니면 둘의 할 일(상대가 넣은 것)로 다시 한다.
+ *
+ * @param todoId      - 할 일 id
+ * @param isCompleted - 완료로 바꾸면 true
+ * @throws 둘 다 안 되면(없는 할 일·네트워크 오류)
+ */
+export async function setTodoCompletedFromWidget(todoId: string, isCompleted: boolean): Promise<void> {
+  try {
+    await toggleTodoComplete(todoId, isCompleted);
+  } catch {
+    await setCoupleTodoCompleted(todoId, isCompleted);
+  }
+}
+
+/**
  * Batch update sort_order for a list of todos.
  * Used for drag-to-reorder functionality.
  *

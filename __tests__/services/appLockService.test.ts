@@ -67,10 +67,10 @@ describe('appLockService', () => {
       });
     });
 
-    it('maps UserCancel error code to human-readable message', async () => {
+    it('maps user_cancel error code to human-readable message', async () => {
       (LocalAuthentication.authenticateAsync as jest.Mock).mockResolvedValue({
         success: false,
-        error:   'UserCancel',
+        error:   'user_cancel',
       });
 
       const result = await authenticate('Unlock SyncDay');
@@ -79,10 +79,10 @@ describe('appLockService', () => {
       expect(result.error).toBe('Authentication was cancelled.');
     });
 
-    it('maps BiometryLockout error code', async () => {
+    it('maps lockout error code', async () => {
       (LocalAuthentication.authenticateAsync as jest.Mock).mockResolvedValue({
         success: false,
-        error:   'BiometryLockout',
+        error:   'lockout',
       });
 
       const result = await authenticate('Unlock SyncDay');
@@ -91,10 +91,10 @@ describe('appLockService', () => {
       expect(result.error).toBe('Too many failed attempts. Use your passcode.');
     });
 
-    it('maps PasscodeNotSet error code', async () => {
+    it('maps passcode_not_set error code', async () => {
       (LocalAuthentication.authenticateAsync as jest.Mock).mockResolvedValue({
         success: false,
-        error:   'PasscodeNotSet',
+        error:   'passcode_not_set',
       });
 
       const result = await authenticate('Unlock SyncDay');

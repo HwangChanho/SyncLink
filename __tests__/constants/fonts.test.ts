@@ -4,6 +4,7 @@
  * 공용 AppText 가 스타일의 크기·굵기만 보고 글꼴을 고르므로, 이 규칙이 틀어지면
  * 앱 전체 텍스트의 글꼴이 한꺼번에 바뀐다. 경계값을 잠가 둔다.
  */
+import { execFileSync } from 'node:child_process';
 import { BRAND_FONT, resolveBrandFont } from '@/constants/fonts';
 
 describe('resolveBrandFont', () => {
@@ -34,5 +35,12 @@ describe('resolveBrandFont', () => {
 
   it('이미 fontFamily 가 있으면 건드리지 않는다(아이콘·고정폭 글꼴)', () => {
     expect(resolveBrandFont({ fontFamily: 'Menlo', fontWeight: '700' })).toBeNull();
+  });
+});
+
+describe('본문 글꼴 파일', () => {
+  // 그림이 빈 글자가 «있다»고 돼 있으면 시스템 글꼴로 넘어가지 않아 투명하게 나온다(12-23 «내 이름» 첫 글자가 안 보임)
+  it('빈 글자가 없다', () => {
+    expect(() => execFileSync('node', ['scripts/fix-font-blanks.mjs', '--check'])).not.toThrow();
   });
 });

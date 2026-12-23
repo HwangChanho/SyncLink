@@ -168,7 +168,8 @@ export const useNLRequestStore = create<NLRequestStore>((set, get) => ({
       // 🔑 성공했을 때만 초안을 비운다. 실패하면 사용자가 쓴 것을 그대로 남겨
       //    바로 다시 보낼 수 있게 한다.
       set({ state: 'done', results });
-      get().clearDraft();
+      // «일정을 못 찾음» 하나뿐이면 쓴 글·사진을 남긴다 — 고쳐서 다시 보낼 수 있게
+      if (!(results.length === 1 && results[0]?.noEventFound)) get().clearDraft();
       return results;
     } catch (e) {
       void logError({ context: 'nl-request.submit', error: e });

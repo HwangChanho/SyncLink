@@ -59,6 +59,8 @@ async function startUpdates(partnerName: string): Promise<void> {
     accuracy: await wantedAccuracy(),
     distanceInterval: 100,
     timeInterval: SEND_GAP_MS,
+    // iOS 가 «안 움직인다»고 멈추면 앱을 다시 열 때까지 위치가 끊긴다
+    pausesUpdatesAutomatically: false,
     foregroundService: {
       notificationTitle: i18next.t('couple.loc_title'),
       notificationBody: i18next.t('couple.loc_perk_only', { name: partnerName }).replace('\n', ' '),

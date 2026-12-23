@@ -29,10 +29,13 @@ import i18n from '@/lib/i18n';
 import { buildWidgetCouple, buildWidgetText, type WidgetCouple } from '@/lib/widgetCouple';
 import { refreshWidgetData, drainWidgetPendingToggles, readWidgetSnapshot } from '@/services/widgetDataService';
 import { clearWidgetDrawing, refreshWidgetDrawing } from '@/services/widgetDrawingService';
-import { toggleTodoComplete } from '@/services/todoService';
+import { getTodos, setTodoCompletedFromWidget } from '@/services/todoService';
+import type { TodoSummary } from '@/types/todo';
 
 /** Debounce window — short enough to feel instant, long enough to coalesce sync bursts. */
 const DEBOUNCE_MS = 250;
+/** 할 일이 바뀐 뒤 «오늘까지 남은 할 일»을 다시 읽기까지 — 서버에 적히는 시간을 준다 */
+const DUE_TODOS_DELAY_MS = 1000;
 
 /**
  * Replay checkbox taps the widget could not send itself.
@@ -45,11 +48,17 @@ const DEBOUNCE_MS = 250;
  * Runs before the first snapshot flush so the widget isn't briefly repainted
  * with pre-toggle server state.
  */
-async function replayWidgetToggles(): Promise<void> {
+let replaying: Promise<void> | null = null;
+
+/** 앱을 켤 때와 앞으로 올 때가 겹쳐도 한 번만 돌게 한다(같은 누름을 두 번 적지 않게) */
+function replayWidgetToggles(): Promise<void> {
+  replaying ??= replayQueue().finally(() => { replaying = null; });
+  return replaying;
+}
+
+async function replayQueue(): Promise<void> {
   try {
-    const applied = await drainWidgetPendingToggles(
-      (todoId, done) => toggleTodoComplete(todoId, done).then(() => undefined),
-    );
+    const applied = await drainWidgetPendingToggles(setTodoCompletedFromWidget);
     // Only refetch when something actually changed — the common case is an
     // empty queue, and a needless fetch on every launch is real latency.
     if (applied > 0) await useTodoStore.getState().fetchTodos();
@@ -101,11 +110,25 @@ async function syncDrawing(): Promise<void> {
   }
 }
 
+/**
+ * 위젯에 보일 할 일 — 서버에서 따로 읽은 «오늘까지 남은 것»에 앱이 들고 있는 값을 덮는다.
+ * 앱 목록(todoStore)은 보고 있는 달·오늘 것만 담아 지난 할 일이 빠지고, 서버 값은 방금 누른 체크보다 늦다.
+ */
+function mergeTodos(due: TodoSummary[], fromStore: TodoSummary[]): TodoSummary[] {
+  return [...new Map([...due, ...fromStore].map((t) => [t.id, t])).values()];
+}
+
 export function useWidgetSync(): void {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
+
+    /** 오늘까지 남은 할 일(내 것 + 둘의 것) — 위젯 전용 */
+    let dueTodos: TodoSummary[] = [];
+    let dueTimer: ReturnType<typeof setTimeout> | null = null;
+    /** 늦게 온 옛 응답이 새 값을 덮지 않게(로그아웃 포함) */
+    let dueSeq = 0;
 
     /**
      * Pull the latest events + todos from both stores and write the snapshot.
@@ -114,7 +137,7 @@ export function useWidgetSync(): void {
      */
     const flush = () => {
       const events = Object.values(useEventStore.getState().eventsByDate).flat();
-      const todos  = useTodoStore.getState().todos ?? [];
+      const todos  = mergeTodos(dueTodos, useTodoStore.getState().todos ?? []);
       const text = buildWidgetText(i18n.t.bind(i18n), i18n.language);
       void currentWidgetCouple()
         .then((couple) => refreshWidgetData(events, todos, couple, text))
@@ -127,13 +150,41 @@ export function useWidgetSync(): void {
       debounceRef.current = setTimeout(flush, DEBOUNCE_MS);
     };
 
+    /** 오늘까지 남은 할 일을 다시 읽고 위젯을 맞춘다. 못 읽으면 앞서 읽은 값을 쓴다 */
+    const loadDueTodos = async () => {
+      const mine = ++dueSeq;
+      if (!useAuthStore.getState().user) {
+        dueTodos = [];
+      } else {
+        const spaceId = useCoupleStore.getState().couple?.spaceId;
+        try {
+          const list = await getTodos({
+            contentType: 'todo',
+            isCompleted: false,
+            dueBefore: new Date(),
+            ...(spaceId && { withSpaceId: spaceId }),
+          });
+          if (mine !== dueSeq) return;
+          dueTodos = list;
+        } catch (err) {
+          console.warn('[widget] due todos failed:', err);
+        }
+      }
+      scheduleFlush();
+    };
+
     // Drain anything the widget queued while the app was closed, then hydrate.
     // scheduleFlush() is called regardless of replay outcome so a failed replay
     // can't leave the widget showing nothing.
-    void replayWidgetToggles().finally(scheduleFlush);
+    void replayWidgetToggles().finally(loadDueTodos);
 
     const unsubEvents = useEventStore.subscribe(scheduleFlush);
-    const unsubTodos  = useTodoStore.subscribe(scheduleFlush);
+    const unsubTodos  = useTodoStore.subscribe((now, before) => {
+      if (now.todos === before.todos) return;
+      scheduleFlush();
+      if (dueTimer) clearTimeout(dueTimer);
+      dueTimer = setTimeout(() => { void loadDueTodos(); }, DUE_TODOS_DELAY_MS);
+    });
     const unsubCouple = useCoupleStore.subscribe(scheduleFlush);
     const unsubCoupleData = useWidgetCoupleStore.subscribe(scheduleFlush);
     const unsubAuth = useAuthStore.subscribe(scheduleFlush);
@@ -142,12 +193,17 @@ export function useWidgetSync(): void {
     void syncDrawing();
     const unsubDrawing = useCoupleStore.subscribe((now, before) => {
       if (now.couple !== before.couple || now.state !== before.state) void syncDrawing();
+      if (now.couple?.spaceId !== before.couple?.spaceId) void loadDueTodos();
     });
     const unsubDrawingAuth = useAuthStore.subscribe((now, before) => {
-      if (now.user?.id !== before.user?.id) void syncDrawing();
+      if (now.user?.id === before.user?.id) return;
+      void syncDrawing();
+      void loadDueTodos();
     });
     const appState = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void syncDrawing();
+      if (next !== 'active') return;
+      void syncDrawing();
+      void replayWidgetToggles().finally(loadDueTodos);
     });
     i18n.on('languageChanged', scheduleFlush);
 
@@ -159,12 +215,13 @@ export function useWidgetSync(): void {
       const now = new Date();
       if (now.getDate() !== lastDay) {
         lastDay = now.getDate();
-        flush();
+        void loadDueTodos();
       }
     }, 60_000);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (dueTimer) clearTimeout(dueTimer);
       clearInterval(midnightTimer);
       unsubEvents();
       unsubTodos();

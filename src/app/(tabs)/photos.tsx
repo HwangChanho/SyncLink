@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { FreeBannerAd } from '@/components/ads/FreeBannerAd';
 import { Text } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { Polaroid } from '@/components/couple/Polaroid';
@@ -24,6 +25,7 @@ import { PhotoViewer } from '@/components/couple/PhotoViewer';
 import { AlbumTitle, type AlbumTab } from '@/components/couple/draw/AlbumTitle';
 import { CoupleDrawings } from '@/components/couple/draw/CoupleDrawings';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
+import { logError } from '@/lib/errorLogger';
 import { firstOfDayIndexes, groupByMonth } from '@/lib/couplePhotoDates';
 import {
   COUPLE_PHOTO_FREE_LIMIT, deletePhoto, isPhotoLimitError, listPhotos, uploadPhoto, type CouplePhoto,
@@ -87,7 +89,11 @@ function Album() {
   const title = <AlbumTitle tab={tab} onChange={setTab} />;
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      {tab === 'photos' ? <PhotosScreen title={title} /> : <CoupleDrawings header={title} />}
+      {/* 사진 화면의 «+» 는 이 칸의 바닥 기준이라 아래 광고와 겹치지 않는다 */}
+      <View style={styles.body}>
+        {tab === 'photos' ? <PhotosScreen title={title} /> : <CoupleDrawings header={title} />}
+      </View>
+      <FreeBannerAd style={styles.ad} />
     </SafeAreaView>
   );
 }
@@ -133,13 +139,21 @@ function PhotosScreen({ title }: { title: ReactNode }) {
       openPhotoPaywall();
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsMultipleSelection: true,
-      selectionLimit: Math.min(PICK_LIMIT, room),
-      quality: 1,      // 줄이기·압축은 서비스가 한 번만 한다
-      exif: true,      // 찍은 날
-    });
+    let result: ImagePicker.ImagePickerResult;
+    try {
+      result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: Math.min(PICK_LIMIT, room),
+        quality: 1,      // 줄이기·압축은 서비스가 한 번만 한다
+        exif: true,      // 찍은 날
+      });
+    } catch (error) {
+      // 사진함을 못 열었거나 고른 사진을 읽지 못함(iCloud 원본 내려받기 실패 등)
+      void logError({ context: 'couple.photos.pick', error });
+      setNotice(t('couple.err_unknown'));
+      return;
+    }
     if (result.canceled || result.assets.length === 0) return;
     setUploading(true);
     let failed = 0;
@@ -153,6 +167,7 @@ function PhotosScreen({ title }: { title: ReactNode }) {
           full = true;
           break;
         }
+        void logError({ context: 'couple.photos.upload', error });
         failed += 1;
       }
     }
@@ -169,7 +184,9 @@ function PhotosScreen({ title }: { title: ReactNode }) {
       await deletePhoto(photo);
       setViewing(null);
       setPhotos((list) => list.filter((p) => p.id !== photo.id));
-    } catch {
+    } catch (error) {
+      void logError({ context: 'couple.photos.delete', error });
+      setViewing(null); // 크게 보기가 덮고 있으면 아래 안내가 보이지 않는다
       setNotice(t('couple.err_unknown'));
     } finally {
       setDeleting(false);
@@ -298,6 +315,8 @@ function PhotosScreen({ title }: { title: ReactNode }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: CRAYON.paper },
+  body: { flex: 1 },
+  ad: { alignItems: 'center' },
   column: { width: '100%', maxWidth: COLUMN_MAX, alignSelf: 'center', paddingHorizontal: SIDE },
   listPad: { paddingBottom: 100 },
   header: { paddingTop: 12, paddingBottom: 4, gap: 2 },

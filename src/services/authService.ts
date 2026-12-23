@@ -31,6 +31,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase';
 import { logError } from '@/lib/errorLogger';
+import { t } from '@/lib/i18n';
 import { captureMessage } from '@/lib/sentry';
 import { forgetLiveDrawingDevice } from '@/lib/liveDrawingDevice';
 import { leaveLocation } from '@/lib/locationShare';
@@ -383,15 +384,16 @@ export async function signInWithApple(): Promise<SignInResult> {
     if (result.type !== 'success' || !result.url) {
       throw new Error('cancelled');
     }
-    // callback URL 의 fragment 에서 token 추출 후 Supabase session 복원.
-    const fragment = result.url.split('#')[1] ?? '';
-    const params = new URLSearchParams(fragment);
-    const access_token = params.get('access_token');
-    const refresh_token = params.get('refresh_token');
-    if (!access_token || !refresh_token) {
-      throw new Error('Apple OAuth 토큰을 받지 못했습니다.');
+    // 이 앱은 PKCE 방식이라 주소에 토큰이 아니라 1회용 code 가 온다 → 세션으로 바꾼다.
+    // (전에는 «#access_token=…» 을 찾아서 Android 의 Apple 로그인이 늘 실패했다)
+    const errParam = extractQueryParam(result.url, 'error_description') ?? extractQueryParam(result.url, 'error');
+    const code = extractQueryParam(result.url, 'code');
+    if (!code) {
+      const err = new Error(t('auth.login.error'));
+      await logError({ context: 'auth.apple.android-callback', error: err, details: { reason: errParam } });
+      throw err;
     }
-    const { data: sessData, error: sessErr } = await supabase.auth.setSession({ access_token, refresh_token });
+    const { data: sessData, error: sessErr } = await supabase.auth.exchangeCodeForSession(code);
     if (sessErr) throw sessErr;
     if (!sessData.session) throw new Error('세션 생성 실패');
     return buildSignInResult(sessData.session);
@@ -399,7 +401,7 @@ export async function signInWithApple(): Promise<SignInResult> {
 
   // iOS native: 클라이언트 무관한 Apple identity 토큰을 획득해 전역 세션을 생성.
   // (acquireAppleIdentityToken 은 통합 로그인의 B 계정 로그인에서도 재사용된다.)
-  const identityToken = await acquireAppleIdentityToken();
+  const { identityToken, name } = await acquireAppleIdentityToken();
 
   // Exchange Apple identity token for Supabase session
   const { data, error } = await supabase.auth.signInWithIdToken({
@@ -416,6 +418,7 @@ export async function signInWithApple(): Promise<SignInResult> {
     await logError({ context: 'auth.apple.no-session', error: err });
     throw err;
   }
+  if (name) await saveAppleName(data.session, name);
 
   return buildSignInResult(data.session);
 }
@@ -664,7 +667,7 @@ export async function loginSecondaryAccount(
     }
     case 'apple': {
       if (Platform.OS !== 'ios') throw new Error('Apple 통합 로그인은 iOS에서만 지원됩니다.');
-      const token = await acquireAppleIdentityToken();
+      const { identityToken: token } = await acquireAppleIdentityToken();
       const { data, error } = await ephemeral.auth.signInWithIdToken({ provider: 'apple', token });
       if (error) throw error;
       session = data.session;
@@ -847,8 +850,41 @@ async function acquireGoogleIdToken(forceAccountChooser = false): Promise<string
   return idToken;
 }
 
-/** Apple identity 토큰 획득 (iOS native). */
-async function acquireAppleIdentityToken(): Promise<string> {
+/** 가입한 지 이만큼 안 됐으면 방금 가입한 것으로 본다(ms) */
+const JUST_JOINED_MS = 5 * 60 * 1000;
+
+/**
+ * Apple 이 처음 한 번만 알려 주는 이름을 내 이름으로 저장한다. 안 하면 이메일 앞부분이 상대에게 보인다.
+ * 방금 가입한 사람만 — Apple 연결을 풀었다 다시 한 사람이 앱에서 고친 이름은 덮지 않는다.
+ * 실패해도 로그인은 계속한다(이름은 «내 정보»에서 고칠 수 있다).
+ *
+ * @param session - 방금 만든 세션
+ * @param name    - Apple 이 준 이름
+ */
+async function saveAppleName(session: Session, name: string): Promise<void> {
+  if (Date.now() - Date.parse(session.user.created_at) > JUST_JOINED_MS) return;
+  try {
+    await updateProfile({ nickname: name });
+    // 로그인 정보에도 적는다 — 이때 나는 USER_UPDATED 신호로 앱이 프로필을 다시 읽어 새 이름이 바로 보인다
+    await supabase.auth.updateUser({ data: { full_name: name } });
+  } catch (error) {
+    void logError({ context: 'auth.apple.name', error });
+  }
+}
+
+/**
+ * Apple 이름 조각을 한 줄로. 한글·한자·가나 이름은 «성+이름» 붙여서, 그 밖은 «이름 성».
+ * @returns 20자까지(앱의 이름 칸과 같다). 이름을 안 줬으면 null
+ */
+function appleDisplayName(fullName: AppleAuthentication.AppleAuthenticationFullName | null | undefined): string | null {
+  const given = fullName?.givenName?.trim() ?? '';
+  const family = fullName?.familyName?.trim() ?? '';
+  const cjk = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]/.test(given + family);
+  return (cjk ? family + given : `${given} ${family}`.trim()).slice(0, 20) || null;
+}
+
+/** Apple identity 토큰과 이름(첫 로그인 때만 온다) 획득 (iOS native). */
+async function acquireAppleIdentityToken(): Promise<{ identityToken: string; name: string | null }> {
   const credential = await AppleAuthentication.signInAsync({
     requestedScopes: [
       AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
@@ -859,7 +895,7 @@ async function acquireAppleIdentityToken(): Promise<string> {
   if (!identityToken) {
     throw new Error('Apple ID 토큰을 받지 못했습니다. 다시 시도해 주세요.');
   }
-  return identityToken;
+  return { identityToken, name: appleDisplayName(credential.fullName) };
 }
 
 /**
@@ -1034,18 +1070,18 @@ async function acquireKakaoCredentials(): Promise<KakaoCredential> {
     } catch (error) {
       // 사용자가 스스로 닫은 것은 정상 흐름이라 기록하지 않는다. 기록하면 진짜
       // 실패가 그 노이즈에 묻힌다 — 실제로 묻혀 있었다(2026-08-25 조사).
-      if (!isKakaoUserCancel(error)) {
-        // 실패 사유 코드를 context 에 붙여 Sentry 에서 원인별로 갈라 보이게 한다.
-        // production 빌드는 details 를 Sentry 로 보내지 않으므로(errorLogger 의
-        // 사용자 활동 비공개 정책) code 를 남길 자리는 context 밖에 없다.
-        const code = kakaoErrorCode(error);
-        await logError({
-          context: code ? `auth.kakao.native-login.${code}` : 'auth.kakao.native-login',
-          error,
-          details: { code },
-        });
-      }
-      throw new Error('cancelled');
+      if (isKakaoUserCancel(error)) throw new Error('cancelled');
+      // 실패 사유 코드를 context 에 붙여 Sentry 에서 원인별로 갈라 보이게 한다.
+      // production 빌드는 details 를 Sentry 로 보내지 않으므로(errorLogger 의
+      // 사용자 활동 비공개 정책) code 를 남길 자리는 context 밖에 없다.
+      const code = kakaoErrorCode(error);
+      await logError({
+        context: code ? `auth.kakao.native-login.${code}` : 'auth.kakao.native-login',
+        error,
+        details: { code },
+      });
+      // «취소»로 돌려주면 화면이 아무 말도 하지 않아 버튼이 고장 난 것처럼 보인다
+      throw new Error(t('auth.login.error'));
     }
 
     // 🔴 access token 을 서버로 보내 **서버가 카카오에 검증**한다.

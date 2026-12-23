@@ -22,6 +22,7 @@ import { PauseSheet } from '@/components/couple/location/PauseSheet';
 import { showAlert } from '@/lib/webAlert';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { useCoupleLocation, type CoupleLocation } from '@/hooks/useCoupleLocation';
+import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useLocationTitle } from '@/hooks/useLocationTitle';
 import { agoText, isPaused, PAUSED_BY_HAND, type SharedPoint } from '@/lib/coupleLocation';
 import { logError } from '@/lib/errorLogger';
@@ -42,7 +43,16 @@ export default function CoupleLocationScreen() {
   if (couple?.partner) {
     return <LocationView spaceId={couple.spaceId} partnerName={couple.partner.nickname || t('couple.q_partner_default')} />;
   }
+  if (couple) return <AloneIntro />;
   return state === 'ready' ? <GoHome /> : <View style={styles.wait}><ActivityIndicator color={CRAYON.coral} /></View>;
+}
+
+/** 아직 혼자 — 무엇인지 보여 주고 상대를 부르게 한다(켜는 것은 둘이 된 뒤) */
+function AloneIntro() {
+  const { t } = useTranslation();
+  const myName = useAuthStore((s) => s.user?.nickname) || t('couple.me');
+  const call = useCoupleCall();
+  return <LocationIntro myName={myName} partnerName={t('couple.q_partner_default')} onBack={goBack} onCall={() => { void call(); }} />;
 }
 
 function LocationView({ spaceId, partnerName }: { spaceId: string; partnerName: string }) {

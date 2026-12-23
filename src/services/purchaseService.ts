@@ -21,7 +21,7 @@
 
 import Purchases, { LOG_LEVEL } from 'react-native-purchases';
 import type { PurchasesPackage } from 'react-native-purchases';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 // ─── Environment variables ────────────────────────────────────────────────────
 
@@ -152,5 +152,10 @@ export async function checkProStatus(): Promise<boolean> {
  * provide a way for users to manage/cancel from inside the app.
  */
 export async function manageSubscriptions(): Promise<void> {
+  if (Platform.OS === 'android') {
+    // Android 의 SDK 함수는 아무 화면도 열지 않는다(SYNKLINK-1Y) → Play 의 구독 주소를 바로 연다
+    await Linking.openURL('https://play.google.com/store/account/subscriptions?package=io.synclink.app');
+    return;
+  }
   await Purchases.showManageSubscriptions();
 }

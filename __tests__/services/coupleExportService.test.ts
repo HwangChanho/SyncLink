@@ -42,11 +42,12 @@ describe('exportCouple', () => {
     expect(shareHtmlFile).toHaveBeenCalledTimes(1);
   });
 
-  it('앨범 저장을 허락하지 않으면 멈추고 그 사실을 알린다', async () => {
+  it('앨범 저장을 허락하지 않아도 글 파일은 만들고, 사진을 못 담은 것을 알린다', async () => {
     archive({ photos: photos(1), events: [EVENT] });
     jest.mocked(askAlbum).mockResolvedValue(false);
     await expect(run()).rejects.toBeInstanceOf(AlbumDeniedError);
-    expect(shareHtmlFile).not.toHaveBeenCalled();
+    expect(savePhoto).not.toHaveBeenCalled();
+    expect(shareHtmlFile).toHaveBeenCalledTimes(1);
   });
 
   it('사진이 없으면 앨범 허락을 묻지 않는다 · 글도 없으면 파일을 만들지 않는다', async () => {

@@ -23,10 +23,7 @@
 
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  consumeAdCreditRemote,
-  fetchAdCreditBalance,
-} from '@/services/creditService';
+import { fetchAdCreditBalance } from '@/services/creditService';
 import { getPartnerIsPro } from '@/services/couplePlanService';
 import { FREE_AI_DAILY_LIMIT } from '@/constants/config';
 
@@ -83,7 +80,7 @@ interface SubscriptionState {
 
   /**
    * Ad-earned AI credits. Incremented by the `reward-credit` Edge Function
-   * after AdMob SSV verification, decremented locally by `consumeAdCredit()`.
+   * after AdMob SSV verification, spent by the server (_shared/quota.ts).
    * Loaded from Supabase via `refreshCredits()` — the store does NOT persist
    * this to AsyncStorage because the source of truth is the server.
    * Sprint 14 TASK-1403.
@@ -107,8 +104,8 @@ interface SubscriptionState {
 
   /**
    * Record one AI fallback call. Increments aiUsageToday up to the free daily
-   * limit; once the quota is exhausted the call consumes one ad credit
-   * instead (local optimistic decrement + server update).
+   * limit; once the quota is exhausted it takes one ad credit off the local
+   * balance and re-reads the server's (the server does the real spending).
    *
    * Safe to call without checking `canUseAI()` first — no-ops if neither
    * quota nor credits are available. Sprint 14 TASK-1403.
@@ -117,14 +114,6 @@ interface SubscriptionState {
 
   /** Refresh `adCredits` from Supabase. Sprint 14 TASK-1403. */
   refreshCredits: () => Promise<void>;
-
-  /**
-   * Decrement the ad credit balance by 1 (optimistic local update + server
-   * write). Safe to call when the balance is 0 (no-op, no server call).
-   * Returns true if a credit was consumed, false otherwise.
-   * Sprint 14 TASK-1403.
-   */
-  consumeAdCredit: () => Promise<boolean>;
 
   /**
    * 내 구독(ownPlan)을 바꾼다. 상대가 Pro 면 plan 은 그대로 'pro' 다.
@@ -231,7 +220,8 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
 
     // Free user past quota → attempt to consume an ad credit.
     if (state.adCredits > 0) {
-      await get().consumeAdCredit();
+      set({ adCredits: state.adCredits - 1 });
+      await get().refreshCredits();
     }
     // If neither branch fired, the UI should have already blocked the call
     // via canUseAI() — we silently no-op to avoid corrupting any counters.
@@ -244,23 +234,6 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
     } catch {
       // Non-fatal — keep existing (possibly stale) balance.
     }
-  },
-
-  consumeAdCredit: async () => {
-    const state = get();
-    if (state.adCredits <= 0) return false;
-
-    // Optimistic local decrement — revert on server failure.
-    set({ adCredits: state.adCredits - 1 });
-    const newRemote = await consumeAdCreditRemote();
-    if (newRemote === null) {
-      // Rollback on error so we don't lose a credit.
-      set({ adCredits: state.adCredits });
-      return false;
-    }
-    // Keep server value authoritative in case of drift.
-    set({ adCredits: newRemote });
-    return true;
   },
 
   setPlan: (plan: SubscriptionPlan) => {

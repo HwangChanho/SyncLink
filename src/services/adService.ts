@@ -95,6 +95,10 @@ function loadSdk(): MobileAdsSdk | null {
   }
 }
 
+/** 광고를 못 받았을 때 다시 청하는 간격(ms) · 이어서 청하는 최대 횟수(받으면 다시 0 부터) */
+const RETRY_GAP_MS = 30_000;
+const RETRY_MAX = 5;
+
 // ─── Public helpers ──────────────────────────────────────────────────────────
 
 /**
@@ -181,6 +185,8 @@ export function createRewardedAd(userId?: string): RewardedAdHandle | null {
 
   const listeners: (() => void)[] = [];
   let loaded = false;
+  let retries = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Internal state for the current show() call. Replaced on each show().
   let pendingResolve: ((value: { earned: boolean }) => void) | null = null;
@@ -194,6 +200,7 @@ export function createRewardedAd(userId?: string): RewardedAdHandle | null {
     listeners.push(
       rewarded.addAdEventListener(loadedEvent, () => {
         loaded = true;
+        retries = 0;
       }),
     );
     let earnedThisSession = false;
@@ -225,6 +232,18 @@ export function createRewardedAd(userId?: string): RewardedAdHandle | null {
         resolve?.({ earned: false });
         // eslint-disable-next-line no-console
         console.warn('[adService] rewarded ad error:', err);
+        // 다시 청하지 않으면 한 번 실패한 뒤 «광고 보기»가 앱을 끌 때까지 눌리지 않는다
+        if (retries < RETRY_MAX && retryTimer === null) {
+          retries += 1;
+          retryTimer = setTimeout(() => {
+            retryTimer = null;
+            try {
+              rewarded.load();
+            } catch {
+              // ignore
+            }
+          }, RETRY_GAP_MS);
+        }
       }),
     );
   };
@@ -256,6 +275,7 @@ export function createRewardedAd(userId?: string): RewardedAdHandle | null {
       });
     },
     dispose: () => {
+      if (retryTimer) clearTimeout(retryTimer);
       listeners.forEach((off) => {
         try {
           off();

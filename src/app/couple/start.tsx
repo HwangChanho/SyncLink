@@ -25,15 +25,14 @@ import { SeatPair } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { daysTogether, formatDay, formatLocalDate, parseLocalDate } from '@/lib/coupleDays';
 import { useSheetFocus } from '@/hooks/useSheetFocus';
-import { buildCoupleInviteUrl, normalizeInviteCode } from '@/lib/coupleInvite';
-import { openShareSheet } from '@/lib/shareSheet';
+import { useCoupleCall } from '@/hooks/useCoupleCall';
+import { normalizeInviteCode } from '@/lib/coupleInvite';
 import * as coupleService from '@/services/coupleService';
-import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 
 export default function CoupleStartScreen() {
   const { t, i18n } = useTranslation();
-  const myNickname = useAuthStore((s) => s.user?.nickname ?? '');
+  const call = useCoupleCall();
   const existing = useCoupleStore((s) => s.couple);
   const setCouple = useCoupleStore((s) => s.setCouple);
 
@@ -68,14 +67,10 @@ export default function CoupleStartScreen() {
     setBusy('call');
     const couple = await ensureCouple();
     if (!couple) { setBusy(null); return; }
-    const link = buildCoupleInviteUrl(couple.inviteCode);
-    await openShareSheet(
-      t('couple.share_title'),
-      t('couple.share_message', { name: myNickname || t('couple.me'), link, code: couple.inviteCode }),
-    );
+    const called = await call();
     setBusy(null);
-    router.dismissTo('/(tabs)');
-  }, [ensureCouple, myNickname, t]);
+    if (called) router.dismissTo('/(tabs)');
+  }, [ensureCouple, call]);
 
   /** 나중에 — 공간만 준비하고 홈으로 */
   const handleLater = useCallback(async () => {

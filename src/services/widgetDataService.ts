@@ -42,8 +42,10 @@ const MAX_WIDGET_TODOS = 4;
  *  Naver/Apple calendar standard, covering current month plus leading/trailing
  *  days from neighbouring months. */
 const MONTH_GRID_DAYS = 42;
-/** Hard ceiling on emitted events to keep the IPC payload tiny. */
-const MAX_GRID_EVENTS = 100;
+/** Hard ceiling on emitted events to keep the IPC payload tiny. 여러 날 일정은 날마다 한 줄이라 넉넉히 잡는다 */
+const MAX_GRID_EVENTS = 200;
+/** 서버에 못 적은 위젯 누름을 다시 해 보는 기간(ms) */
+const PENDING_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Storage key used inside the App Group / SharedPreferences.
@@ -182,7 +184,8 @@ export function buildSnapshot(
   gridEnd.setDate(gridStart.getDate() + MONTH_GRID_DAYS - 1);
 
   // Events whose [startAt, endAt] intersect the 6-week grid window.
-  const inWindow = allEvents
+  // 캘린더 저장소는 여러 날 일정을 날마다 한 번씩 담아 준다 → id 로 하나만 남긴다.
+  const inWindow = [...new Map(allEvents.map((e) => [e.id, e])).values()]
     .filter((e) => e.startAt <= gridEnd && e.endAt >= gridStart)
     .sort((a, b) => {
       if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
@@ -210,16 +213,21 @@ export function buildSnapshot(
     });
 
   // Emit events for the full 6-week grid window — Swift filters per family.
-  // Capped at MAX_GRID_EVENTS to keep IPC payload tiny.
-  const eventsOut = inWindow.slice(0, MAX_GRID_EVENTS).map((e) => ({
-    id:            e.id,
-    title:         e.title,
-    startTime:     e.allDay ? '' : formatHM(e.startAt),
-    // 앱 캘린더와 같은 규칙 — 코랄 = 나 · 하늘 = 상대
-    color:         e.isOwn ? CRAYON.coral : CRAYON.sky,
-    dateKey:       toDateKey(e.startAt),
-    ownerNickname: e.isOwn ? '' : (e.ownerNickname ?? ''),
-  }));
+  // 여러 날 일정은 걸친 날마다 한 줄씩(위젯이 dateKey 로만 고른다). 둘째 날부터는 시작 시각을 비운다.
+  // Capped at MAX_GRID_EVENTS to keep IPC payload tiny — 넘치면 오늘 것부터 남긴다.
+  const rank = (key: string) => (key === todayKey ? '' : key);
+  const eventsOut = inWindow
+    .flatMap((e) => daysInGrid(e, gridStart, gridEnd).map((dateKey) => ({
+      id:            e.id,
+      title:         e.title,
+      startTime:     e.allDay || dateKey !== toDateKey(e.startAt) ? '' : formatHM(e.startAt),
+      // 앱 캘린더와 같은 규칙 — 코랄 = 나 · 하늘 = 상대
+      color:         e.isOwn ? CRAYON.coral : CRAYON.sky,
+      dateKey,
+      ownerNickname: e.isOwn ? '' : (e.ownerNickname ?? ''),
+    })))
+    .sort((a, b) => rank(a.dateKey).localeCompare(rank(b.dateKey)))
+    .slice(0, MAX_GRID_EVENTS);
 
   return {
     generatedAt: now.toISOString(),
@@ -238,6 +246,21 @@ export function buildSnapshot(
 }
 
 /**
+ * 일정이 달력 격자 안에서 걸치는 날들(YYYY-MM-DD). 끝나는 날도 넣는다 — 앱 캘린더(eventStore)와 같은 규칙.
+ * @param e         - 일정
+ * @param gridStart - 격자 첫날 0시
+ * @param gridEnd   - 격자 마지막 날 끝
+ */
+function daysInGrid(e: EventSummary, gridStart: Date, gridEnd: Date): string[] {
+  const days: string[] = [];
+  const day = startOfDay(e.startAt > gridStart ? e.startAt : gridStart);
+  const last = e.endAt < gridEnd ? e.endAt : gridEnd;
+  // setDate 로 하루씩 — 24시간을 더하면 서머타임 날에 어긋난다
+  for (; day <= last; day.setDate(day.getDate() + 1)) days.push(toDateKey(day));
+  return days;
+}
+
+/**
  * Drain toggles the **iOS widget** recorded while the app was closed.
  *
  * The widget extension cannot reach Supabase (no JS, no session), so an App
@@ -247,8 +270,8 @@ export function buildSnapshot(
  * Ordering: if the same todo was toggled several times, only the **last** tap
  * wins. Tapping check→uncheck→check must not produce three writes.
  *
- * The queue is cleared only after `apply` resolves, so a crash mid-sync leaves
- * the toggles queued for the next launch rather than losing them.
+ * The queue is rewritten only after every `apply` settles, so a crash mid-sync
+ * leaves the toggles queued. 실패한 누름은 7일까지 남겨 다음에 다시 하고, 그사이 위젯에서 새로 누른 것도 남긴다.
  *
  * @param apply Callback that persists one todo's completion to the server.
  * @returns number of todos actually reconciled.
@@ -280,20 +303,28 @@ export async function drainWidgetPendingToggles(
     if (!prev || t.at > prev.at) latest.set(t.todoId, t);
   }
 
+  const keyOf = (t: WidgetPendingToggle) => `${t.todoId}|${t.at}`;
+  const failed = new Set<string>();
   let applied = 0;
   for (const t of latest.values()) {
     try {
       await apply(t.todoId, t.done);
       applied++;
     } catch (err) {
-      // One failure must not block the rest; the queue is cleared regardless
-      // because the widget's optimistic state is already stale by now and the
-      // next refreshWidgetData will overwrite it with server truth.
+      // One failure must not block the rest — 다음에 다시 한다(오프라인에서 누른 것이 사라지지 않게)
+      failed.add(keyOf(t));
       console.warn('[widget] pending toggle failed:', t.todoId, err);
     }
   }
 
-  await clearPendingQueue();
+  // 서버에 적는 동안 위젯에서 또 눌렀을 수 있어 대기열을 다시 읽는다
+  const seen = new Set(queue.filter((t) => t?.todoId).map(keyOf));
+  const keepSince = new Date(Date.now() - PENDING_KEEP_MS).toISOString();
+  const left = (await readPendingQueue()).filter((t) => (
+    t?.todoId && (seen.has(keyOf(t)) ? failed.has(keyOf(t)) && t.at > keepSince : true)
+  ));
+  if (left.length > 0) await writePendingQueueRaw(JSON.stringify(left));
+  else await clearPendingQueue();
   return applied;
 }
 
@@ -367,16 +398,7 @@ export async function enqueueWidgetPendingToggle(
   done: boolean,
   at: Date = new Date(),
 ): Promise<void> {
-  let queue: WidgetPendingToggle[] = [];
-  try {
-    const raw = await readPendingQueueRaw();
-    if (raw) {
-      const parsed = JSON.parse(raw) as WidgetPendingToggle[];
-      if (Array.isArray(parsed)) queue = parsed;
-    }
-  } catch {
-    // Unreadable queue is dropped rather than blocking this toggle.
-  }
+  const queue = await readPendingQueue();
   queue.push({ todoId, done, at: at.toISOString() });
   await writePendingQueueRaw(JSON.stringify(queue));
 }
@@ -447,6 +469,16 @@ async function readPendingQueueRaw(): Promise<string | null> {
     return Bridge.read(IOS_APP_GROUP, WIDGET_PENDING_TOGGLES_KEY);
   }
   return AsyncStorage.getItem(WIDGET_PENDING_TOGGLES_KEY);
+}
+
+/** 대기열을 배열로 읽는다. 읽을 수 없으면 빈 배열(깨진 값이 새 누름을 막지 않게) */
+async function readPendingQueue(): Promise<WidgetPendingToggle[]> {
+  try {
+    const parsed: unknown = JSON.parse((await readPendingQueueRaw()) ?? '[]');
+    return Array.isArray(parsed) ? parsed as WidgetPendingToggle[] : [];
+  } catch {
+    return [];
+  }
 }
 
 async function writePendingQueueRaw(json: string): Promise<void> {

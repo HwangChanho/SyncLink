@@ -107,7 +107,7 @@ const fetchMock = jest.fn();
 
 // ─── Imports ──────────────────────────────────────────────────────────────────
 
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as WebBrowser from 'expo-web-browser';
@@ -520,7 +520,8 @@ describe('authService', () => {
         Object.assign(new Error('KakaoTalk is not available'), { code: 'NotSupported' }),
       );
 
-      await expect(signInWithKakao()).rejects.toThrow('cancelled');
+      // «취소»로 돌려주면 로그인 화면이 아무 안내도 하지 않는다
+      await expect(signInWithKakao()).rejects.not.toThrow('cancelled');
       expect(logError).toHaveBeenCalledWith(
         expect.objectContaining({
           context: 'auth.kakao.native-login.NotSupported',
@@ -533,7 +534,8 @@ describe('authService', () => {
     it('code 없는 실패: 기존 context 로 기록', async () => {
       (kakaoNativeLogin as jest.Mock).mockRejectedValue(new Error('boom'));
 
-      await expect(signInWithKakao()).rejects.toThrow('cancelled');
+      // «취소»로 돌려주면 로그인 화면이 아무 안내도 하지 않는다
+      await expect(signInWithKakao()).rejects.not.toThrow('cancelled');
       expect(logError).toHaveBeenCalledWith(
         expect.objectContaining({ context: 'auth.kakao.native-login' }),
       );
@@ -653,6 +655,33 @@ describe('authService', () => {
       });
       expect(result.session.userId).toBe('user-123');
       expect(result.user).toEqual(mockUserRow);
+    });
+
+    describe('Android — 브라우저로 로그인(PKCE)', () => {
+      const os = Platform.OS;
+      // 앞 시험의 resetModules 뒤에는 서비스가 새로 만든 목을 본다(필요할 때 불러오는 변환) → 지금 목을 다시 가져온다
+      const browser = () => jest.requireMock<typeof WebBrowser>('expo-web-browser').openAuthSessionAsync as jest.Mock;
+      beforeEach(() => {
+        Platform.OS = 'android';
+        (supabase.auth.signInWithOAuth as jest.Mock).mockResolvedValue({ data: { url: 'https://x/authorize' }, error: null });
+      });
+      afterEach(() => { Platform.OS = os; });
+
+      it('돌아온 주소의 code 를 세션으로 바꾼다', async () => {
+        browser().mockResolvedValue({ type: 'success', url: 'synclink://auth/callback?code=abc' });
+        (supabase.auth.exchangeCodeForSession as jest.Mock).mockResolvedValue({ data: { session: mockSession }, error: null });
+        const result = await signInWithApple();
+        expect(supabase.auth.exchangeCodeForSession).toHaveBeenCalledWith('abc');
+        expect(result.session.userId).toBe('user-123');
+      });
+
+      it('code 없이 오류로 돌아오면 기록하고 던진다', async () => {
+        (supabase.auth.exchangeCodeForSession as jest.Mock).mockClear();
+        browser().mockResolvedValue({ type: 'success', url: 'synclink://auth/callback?error=server_error' });
+        await expect(signInWithApple()).rejects.toBeInstanceOf(Error);
+        expect(supabase.auth.exchangeCodeForSession).not.toHaveBeenCalled();
+        expect(logError).toHaveBeenCalledWith(expect.objectContaining({ context: 'auth.apple.android-callback' }));
+      });
     });
 
     it('취소: ERR_REQUEST_CANCELED 에러 → 에러 전파', async () => {

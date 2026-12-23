@@ -81,8 +81,8 @@ async function handleToggleTodo(
     // Imported lazily: todoService pulls in the Supabase client, and we only
     // want that cost (and its session restore) on an actual tap — not on every
     // periodic render.
-    const { toggleTodoComplete } = await import('@/services/todoService');
-    await toggleTodoComplete(todoId, done);
+    const { setTodoCompletedFromWidget } = await import('@/services/todoService');
+    await setTodoCompletedFromWidget(todoId, done);
   } catch (err) {
     // 🔴 Whether a Supabase session restores inside Android's headless task is
     // the one assumption this feature rests on. If it does not, every tap lands

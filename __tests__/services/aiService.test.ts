@@ -34,7 +34,7 @@ jest.mock('@/lib/supabase', () => ({
 
 import { supabase } from '@/lib/supabase';
 import { parseLocally } from '@/lib/nlParser';
-import { parseNaturalLanguage } from '@/services/aiService';
+import { localIsoWithOffset, parseNaturalLanguage, parseNaturalLanguageMulti } from '@/services/aiService';
 import { t } from '@/lib/i18n';
 import type { NLParseResult } from '@/types';
 
@@ -183,5 +183,26 @@ describe('parseNaturalLanguage', () => {
     // Claude API 키나 anthropic 관련 정보가 클라이언트에서 전송되면 안 됨
     expect(bodyStr).not.toContain('anthropic');
     expect(bodyStr).not.toContain('api_key');
+  });
+});
+
+describe('localIsoWithOffset', () => {
+  it('같은 순간을 기기 시간대로 적는다 — UTC(Z)로 보내면 새벽에 «오늘»이 어긋난다', () => {
+    const now = new Date(2026, 11, 23, 1, 2, 3);
+    const iso = localIsoWithOffset(now);
+    expect(iso).toMatch(/^2026-12-23T01:02:03[+-]\d{2}:\d{2}$/);
+    expect(new Date(iso).getTime()).toBe(now.getTime());
+  });
+});
+
+describe('일정을 못 찾은 답', () => {
+  it('오류가 아니라 noEventFound 로 돌려준다', async () => {
+    (supabase.functions.invoke as jest.Mock).mockResolvedValue({
+      data: { result: { parsed: {}, confidence: 'low', noEventFound: true, error: '일정 없음' }, tokensUsed: 1 }, error: null,
+    });
+    const results = await parseNaturalLanguageMulti('사진');
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ noEventFound: true });
+    expect(results[0]?.error).toBeUndefined();
   });
 });

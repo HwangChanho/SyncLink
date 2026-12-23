@@ -4,7 +4,8 @@
  * 화면은 Supabase 를 직접 부르지 않고 여기를 거친다(프로젝트 규칙).
  *   - 내 커플 = 연결 중(couple_ended_at 없음)인 커플 공간 중 가장 최근 것. 혼자 기다리는 상태도 포함.
  *   - 시작 = 커플 공간이 없을 때만 새로 만든다(있으면 그 공간을 그대로 쓴다 — 두 번 눌러도 하나).
- *   - 수락 = 서버 RPC(084 accept_couple_invite)가 검사·합류·혼자 공간 정리를 한 번에 한다.
+ *   - 수락 = 바로 합류하지 않는다(096). 받은 사람이 요청을 남기고, 부른 사람이 «맞아요»를 눌러야 연결된다.
+ *     링크가 다른 사람에게 넘어가도 모르는 사람이 들어오지 못하게 하려는 것이다.
  * 서버 오류 키는 CoupleInviteError.code 로 넘기고, 화면이 4개 언어 문구로 바꾼다.
  */
 import { getCurrentUserId } from '@/lib/supabase';
@@ -30,9 +31,9 @@ export interface CoupleSummary {
   partner: CouplePerson | null;
 }
 
-/** 초대 미리보기 상태(084 preview_couple_invite.status 와 1:1) */
+/** 초대 미리보기 상태(096 preview_couple_invite.status 와 1:1). requested = 내가 수락했고 부른 사람의 확인을 기다리는 중 */
 export type CoupleInviteStatus =
-  | 'ok' | 'self' | 'full' | 'already_coupled' | 'ended' | 'expired' | 'max_uses' | 'not_couple';
+  | 'ok' | 'requested' | 'self' | 'full' | 'already_coupled' | 'ended' | 'expired' | 'max_uses' | 'not_couple';
 
 /** 초대 미리보기 */
 export interface CoupleInvitePreview {
@@ -137,14 +138,14 @@ export async function getMyCouple(): Promise<CoupleSummary | null> {
 }
 
 /**
- * 사귄 날을 저장한다(공간을 만든 사람 = owner 만 — spaces_update_owner 정책).
+ * 사귄 날을 저장한다 — 둘 중 누구나(096 set_couple_started_on).
+ * 표를 직접 고치면 공간을 만든 사람만 되고, 초대받은 쪽은 오류 없이 0줄만 바뀐다.
  * @param spaceId   - 커플 공간 id
- * @param startedOn - 'YYYY-MM-DD' 또는 null(지우기)
+ * @param startedOn - 'YYYY-MM-DD'
  */
-export async function setStartedOn(spaceId: string, startedOn: string | null): Promise<void> {
+export async function setStartedOn(spaceId: string, startedOn: string): Promise<void> {
   await requireUserId();
-  const { error } = await supa
-    .from('spaces').update({ couple_started_on: startedOn }).eq('id', spaceId) as { error: Error | null };
+  const { error } = await supa.rpc('set_couple_started_on', { p_space: spaceId, p_date: startedOn }) as { error: Error | null };
   if (error) throw error;
 }
 
@@ -208,9 +209,9 @@ export async function previewCoupleInvite(code: string): Promise<CoupleInvitePre
 }
 
 /**
- * 초대 수락. 내 구성원 색은 둘째 자리 색(getMemberColor(1)).
+ * 초대 수락 — 부른 사람에게 확인을 요청한다(아직 연결되지 않는다). 내 구성원 색은 둘째 자리 색(getMemberColor(1)).
  * @param code - 초대 코드
- * @returns 합류한 커플 공간 id
+ * @returns 요청한 커플 공간 id
  * @throws CoupleInviteError — code 로 화면 문구를 고른다
  */
 export async function acceptCoupleInvite(code: string): Promise<string> {
@@ -224,5 +225,52 @@ export async function acceptCoupleInvite(code: string): Promise<string> {
     throw new CoupleInviteError(KNOWN_ERRORS.includes(key) ? key : 'unknown', error.message);
   }
   if (!data) throw new CoupleInviteError('unknown');
+  return data;
+}
+
+/** 내 수락 요청을 거둔다(기다리는 화면을 닫을 때). 요청이 없으면 아무 일도 없다. */
+export async function cancelCoupleJoin(): Promise<void> {
+  await requireUserId();
+  const { error } = await supa.rpc('cancel_couple_join') as { error: Error | null };
+  if (error) throw error;
+}
+
+/**
+ * 내 초대를 수락하고 확인을 기다리는 사람들(먼저 온 순).
+ * @returns 없으면 빈 목록
+ */
+export async function listJoinRequests(): Promise<CouplePerson[]> {
+  await requireUserId();
+  const { data, error } = await supa.rpc('my_couple_join_requests') as {
+    data: { user_id: string; nickname: string; avatar_url: string | null }[] | null; error: Error | null;
+  };
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ id: r.user_id, nickname: r.nickname, avatarUrl: r.avatar_url }));
+}
+
+/**
+ * «○○님이 맞나요?»에 답한다.
+ * @param userId - 요청한 사람
+ * @param ok     - true = 연결 · false = 거절(서버가 초대 코드를 새것으로 바꿔 옛 링크를 못 쓰게 한다)
+ * @returns true = 연결됐다. ok 가 true 여도 그 사이 요청이 사라졌으면 false
+ */
+export async function answerJoinRequest(userId: string, ok: boolean): Promise<boolean> {
+  await requireUserId();
+  const { data, error } = await supa.rpc('answer_couple_join', { p_user: userId, p_ok: ok }) as {
+    data: boolean | null; error: Error | null;
+  };
+  if (error) throw error;
+  return data === true;
+}
+
+/**
+ * 보낼 초대 코드를 받는다 — 지금부터 24시간 쓸 수 있다(지난 코드면 서버가 새것으로 바꾼다).
+ * 화면이 들고 있던 코드를 그대로 보내면 이미 만료됐을 수 있어, «부르기» 때마다 부른다.
+ * @throws 상대가 이미 있거나 커플이 없으면 서버 오류 no_waiting_couple
+ */
+export async function issueInviteCode(): Promise<string> {
+  await requireUserId();
+  const { data, error } = await supa.rpc('issue_couple_invite') as { data: string | null; error: { message?: string } | null };
+  if (error || !data) throw new Error(error?.message ?? 'issue_couple_invite 실패');
   return data;
 }

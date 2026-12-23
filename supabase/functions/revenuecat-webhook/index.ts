@@ -58,6 +58,9 @@ interface RcWebhookEvent {
     aliases?: string[];
     /** ISO microseconds — when the entitlement currently expires. */
     expiration_at_ms?: number;
+    /** TRANSFER 전용 — 구독을 내준 쪽·받은 쪽 app_user_id 목록(이 이벤트에는 app_user_id 가 없다) */
+    transferred_from?: string[];
+    transferred_to?: string[];
     /** Currently-active entitlement identifiers (post-event). */
     entitlement_ids?: string[];
     /** Some events expose this single field instead. */
@@ -83,10 +86,15 @@ function bad(status: number, body: unknown): Response {
 
 /**
  * Pure resolver: from the event payload decide whether the user should
- * end up Pro. RevenueCat's `entitlement_ids` is the authoritative list
- * of active entitlements after the event, so we simply check membership.
+ * end up Pro.
+ *
+ * 🔴 entitlement_ids 는 «그 상품에 딸린 권한 목록»이라 만료 이벤트에도 'pro' 가 들어 있다(12-23 실측:
+ *    마지막 이벤트가 EXPIRATION 인 회원이 Pro 로 남아 있었다) → 끝난 구독인지 먼저 본다.
  */
 function isProAfterEvent(evt: NonNullable<RcWebhookEvent['event']>): boolean {
+  if (evt.type === 'EXPIRATION') return false;
+  // 환불 등으로 이미 끝난 취소 — 기간이 남은 취소는 그날까지 Pro
+  if (evt.type === 'CANCELLATION' && evt.expiration_at_ms != null && evt.expiration_at_ms <= Date.now()) return false;
   const ids = new Set<string>([
     ...(evt.entitlement_ids ?? []),
     ...(evt.entitlement_id ? [evt.entitlement_id] : []),
@@ -138,7 +146,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return bad(400, { error: 'invalid_json' });
   }
   const evt = payload.event;
-  if (!evt?.id || !evt.app_user_id) {
+  if (!evt?.id || (!evt.app_user_id && evt.type !== 'TRANSFER')) {
     return bad(400, { error: 'malformed_event' });
   }
 
@@ -153,6 +161,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const admin = createClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+
+  if (evt.type === 'TRANSFER') return await applyTransfer(admin, evt);
 
   // RevenueCat's "Send test event" uses synthetic app_user_id values that
   // don't exist in our users table. Skip the DB write but still confirm
@@ -240,6 +250,36 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   return ok({ status: 'ok', plan, event_id: evt.id });
 });
+
+/**
+ * 구독 이전(다른 계정에서 «구매 복원») — 내준 쪽이 Pro 였으면 받은 쪽을 Pro 로, 내준 쪽은 Free 로.
+ * 받은 쪽을 먼저 쓴다: 중간에 실패해 다시 와도 내준 쪽이 아직 Pro 라 같은 결과가 된다.
+ * @param admin - service_role 클라이언트
+ * @param evt   - TRANSFER 이벤트
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function applyTransfer(admin: any, evt: NonNullable<RcWebhookEvent['event']>): Promise<Response> {
+  // 로그인 전 익명 id($RCAnonymousID:…)는 users 에 없다 → uuid 만
+  const uuids = (ids?: string[]) => (ids ?? []).filter((id) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id));
+  const from = uuids(evt.transferred_from);
+  const to = uuids(evt.transferred_to);
+
+  const { data: givers, error: readErr } = await admin.from('users').select('id').in('id', from).eq('subscription_plan', 'pro');
+  let error = readErr;
+  const moved = (givers ?? []).length > 0;
+  if (!error && moved && to.length > 0) {
+    ({ error } = await admin.from('users').update({ subscription_plan: 'pro' }).in('id', to));
+  }
+  if (!error && moved) {
+    ({ error } = await admin.from('users').update({ subscription_plan: 'free' }).in('id', from));
+  }
+  if (error) {
+    await logToDb('revenuecat-webhook.transfer', error, { from, to });
+    return bad(500, { error: 'db_update_failed' });
+  }
+  await logToDb('revenuecat-webhook.success', new Error('transfer applied'), { from, to, moved, eventId: evt.id });
+  return ok({ status: 'ok', moved, event_id: evt.id });
+}
 
 /** 매우 단순한 HTML escape — script 주입 방지. */
 function escapeHtml(s: string): string {

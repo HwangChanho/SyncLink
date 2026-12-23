@@ -1,9 +1,10 @@
 /**
- * creditService — Read/write the user's ad-earned AI credits.
+ * creditService — Read the user's ad-earned AI credits.
  *
  * The credit column (`users.ai_ad_credits`) is incremented server-side by the
- * `reward-credit` Edge Function after AdMob SSV verification. The client is
- * only allowed to DECREMENT (consume) a credit, and to READ its own balance.
+ * `reward-credit` Edge Function after AdMob SSV verification, and spent
+ * server-side by `_shared/quota.ts`. The client only READS its own balance
+ * (016 의 트리거가 앱의 쓰기를 막는다).
  *
  * We go through a service layer (never supabase.from() from a component) so
  * that the adapter boundary is respected (CLAUDE.md absolute rule) and we can
@@ -19,10 +20,8 @@ import { supabase, getCurrentUserId } from '@/lib/supabase';
 const supa = supabase as any;
 
 /**
- * Fetch the current user's ad-earned credit balance. Returns 0 when no user
- * row exists yet (first login) or on transient errors so that callers can
- * treat the balance as definitive — additional errors should not block AI
- * features beyond the normal quota logic.
+ * 광고를 보고 받은 AI 횟수를 읽는다. 로그인 전이면 0.
+ * @throws 못 읽으면 던진다 — 0 으로 돌려주면 인터넷이 잠깐 끊긴 사이 받은 횟수가 사라져 보인다
  */
 export async function fetchAdCreditBalance(): Promise<number> {
   const userId = await getCurrentUserId();
@@ -34,32 +33,6 @@ export async function fetchAdCreditBalance(): Promise<number> {
     .eq('id', userId)
     .single() as { data: { ai_ad_credits: number } | null; error: Error | null };
 
-  if (error || !data) return 0;
-  return data.ai_ad_credits ?? 0;
-}
-
-/**
- * Decrement the balance by 1. Returns the new balance after decrement, or
- * null if the user has no credits to spend. Relies on a conditional update so
- * that concurrent consumers cannot take the balance negative.
- */
-export async function consumeAdCreditRemote(): Promise<number | null> {
-  const userId = await getCurrentUserId();
-  if (!userId) return null;
-
-  // Fetch current balance first — we need it to compute the decrement value
-  // because Supabase's JS client lacks a first-class atomic decrement.
-  const current = await fetchAdCreditBalance();
-  if (current <= 0) return null;
-
-  const next = current - 1;
-
-  const { error } = await supa
-    .from('users')
-    .update({ ai_ad_credits: next })
-    .eq('id', userId)
-    .gt('ai_ad_credits', 0) as { error: Error | null };
-
-  if (error) return null;
-  return next;
+  if (error) throw error;
+  return data?.ai_ad_credits ?? 0;
 }

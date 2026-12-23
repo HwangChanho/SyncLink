@@ -3,9 +3,10 @@
  *
  * - 일정·할 일: 기존 eventStore·todoStore(홈 «오늘» 카드와 같은 값)에 이 달 범위를 읽어 넣는다.
  * - 직접 넣은 기념일·날마다 사진 한 장: 서버에서 읽어 이 훅이 들고 있는다.
- * 화면에 들어올 때마다, 달을 옮길 때마다 서버에서 다시 읽는다(상대가 넣고 고친 것이 보이게). 늦게 온 옛 달 응답은 버린다.
+ * 화면에 들어올 때마다, 달을 옮길 때마다, 앱이 앞으로 올 때 서버에서 다시 읽는다(상대가 넣고 고친 것이 보이게). 늦게 온 옛 달 응답은 버린다.
  */
 import { useCallback, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { getViewRange } from '@/lib/calendarRange';
 import { formatLocalDate } from '@/lib/coupleDays';
@@ -50,7 +51,12 @@ export function useCoupleCalendar(spaceId: string, year: number, month0: number)
       .catch(() => { if (mine === seq.current) setCovers({}); });
   }, [spaceId, year, month0, fetchEvents, fetchTodos]);
 
-  useFocusEffect(useCallback(() => { reload(); }, [reload]));
+  // 이 탭을 보고 있는 동안만 — 다른 탭에 있으면 들어올 때 읽는다
+  useFocusEffect(useCallback(() => {
+    reload();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') reload(); });
+    return () => sub.remove();
+  }, [reload]));
 
   return { anniversaries, covers, reload };
 }

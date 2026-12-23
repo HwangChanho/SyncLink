@@ -93,6 +93,8 @@ jest.mock('expo-notifications', () => ({
   // Listeners
   addNotificationReceivedListener:         jest.fn().mockReturnValue({ remove: jest.fn() }),
   addNotificationResponseReceivedListener: jest.fn().mockReturnValue({ remove: jest.fn() }),
+  getLastNotificationResponse:             jest.fn().mockReturnValue(null),
+  clearLastNotificationResponse:           jest.fn(),
   // Enums used in scheduleEventReminder
   SchedulableTriggerInputTypes: { DATE: 'date' },
 }));

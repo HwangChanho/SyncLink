@@ -117,6 +117,26 @@ async function countRecentCalls(
   return count ?? 0;
 }
 
+/** 광고로 받은 횟수(users.ai_ad_credits)를 쓸 수 있는 함수 — 광고 버튼이 있는 «말로 넣기»뿐 */
+const AD_CREDIT_FUNCTIONS = new Set(['parse-event', 'parse-event-vision']);
+
+/**
+ * 광고로 받은 횟수를 하나 쓴다. 읽은 값 그대로일 때만 줄이므로 동시에 불러도 두 번 쓰이지 않는다.
+ * @returns 하나 썼으면 true, 없거나 못 줄였으면 false
+ */
+async function spendAdCredit(adminClient: SupabaseLike, userId: string): Promise<boolean> {
+  const { data } = await adminClient.from('users').select('ai_ad_credits').eq('id', userId).maybeSingle();
+  const balance = data?.ai_ad_credits ?? 0;
+  if (balance <= 0) return false;
+  const { data: spent, error } = await adminClient
+    .from('users')
+    .update({ ai_ad_credits: balance - 1 })
+    .eq('id', userId)
+    .eq('ai_ad_credits', balance)
+    .select('id');
+  return !error && (spent ?? []).length === 1;
+}
+
 /**
  * Enforce per-user, per-function quota. Caller MUST handle a `false` result
  * as a user-facing error (HTTP 429 / 403 depending on `reason`).
@@ -170,6 +190,10 @@ export async function enforceQuota(args: {
   const used = await countRecentCalls(adminClient, userId, functionName, today.toISOString());
   const cap = limits.freeDaily;
   if (used >= cap) {
+    // 하루 무료분을 다 썼어도 광고를 보고 받은 횟수가 있으면 한 번 쓴다
+    if (AD_CREDIT_FUNCTIONS.has(functionName) && await spendAdCredit(adminClient, userId)) {
+      return { allowed: true, plan, remaining: 0 };
+    }
     return { allowed: false, plan, remaining: 0, reason: 'quota_free_daily' };
   }
   return { allowed: true, plan, remaining: cap - used - 1 };

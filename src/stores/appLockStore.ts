@@ -15,6 +15,7 @@
 
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { clearPin } from '@/services/pinLockService';
 
 /** AsyncStorage key for the biometric-lock enabled flag. */
 const APP_LOCK_STORAGE_KEY = 'synclink:app_lock_enabled';
@@ -120,6 +121,8 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
         isLocked:   isEnabled || pinEnabled,
         isHydrated: true,
       });
+      // iOS 는 앱을 지웠다 깔아도 Keychain 의 옛 비밀번호가 남는다 → 꺼져 있으면 지워 새로 정할 수 있게 한다
+      if (!pinEnabled) await clearPin();
     } catch {
       set({ isHydrated: true });
     }

@@ -31,6 +31,10 @@ import { useAuthStore } from '@/stores/authStore';
  */
 const CREDITS_PER_AD = 2;
 
+/** 광고를 다 본 뒤 받은 횟수가 서버에 들어올 때까지 다시 읽는 횟수 · 간격(ms) — Google 이 서버에 알려 주기까지 몇 초 걸린다 */
+const CREDIT_POLL_TRIES = 6;
+const CREDIT_POLL_GAP_MS = 1500;
+
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 export interface QuotaExceededSheetProps {
@@ -86,9 +90,14 @@ export function QuotaExceededSheet({
             adCredits: s.adCredits + CREDITS_PER_AD,
           }));
         } else {
-          // Refresh the balance from the server — the SSV callback on our Edge
-          // Function will have written the new balance.
-          await refreshCredits();
+          // 받은 횟수는 Google → reward-credit 이 서버에 적는다. 늘어난 것이 보일 때까지 몇 번 다시 읽는다.
+          // 끝내 안 보이면 그냥 닫는다 — 다음에 보낼 때 입력 바가 한 번 더 확인한다.
+          const before = useSubscriptionStore.getState().adCredits;
+          for (let i = 0; i < CREDIT_POLL_TRIES; i += 1) {
+            await refreshCredits();
+            if (useSubscriptionStore.getState().adCredits > before) break;
+            await new Promise((resolve) => setTimeout(resolve, CREDIT_POLL_GAP_MS));
+          }
         }
         onRewardEarned?.();
         onClose();

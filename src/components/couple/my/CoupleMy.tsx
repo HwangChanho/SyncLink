@@ -8,11 +8,13 @@
  *   3. 카드: 사귄 날(누르면 날짜 고르기)
  *   4. Pro 카드(버터색): Free → 결제 화면 · 내가 결제 → 스토어 구독 관리(Apple 3.1.2 — 앱 안에 관리 진입 필수) ·
  *      상대가 결제 → «○○님 덕분에»(내가 관리할 구독이 없으니 혜택 화면을 연다)
- *   5. 카드: 알림 · 언어 · 연결 관리(상대가 있을 때) · 지난 기록(끊긴 지 90일 안) · 문의하기
+ *   5. 카드: 알림 · 언어 · 위치 공유 · 연결 관리(상대가 있을 때) · 지난 기록(끊긴 지 90일 안) · 문의하기
  *   6. 카드: 계정(로그아웃·탈퇴 — 스토어 필수) · 앱 잠금(앱만) · 국가
  *   7. 아래 작은 글: 별점 남기기 · 오픈소스 라이선스 · 앱 버전
  *
- * 시안에 있지만 아직 안 넣은 줄(보고에 적음): 기념일(관리 화면 없음) · 위치 공유(2.0 위치 단계).
+ *   8. 맨 아래 광고 한 줄(Free 만)
+ *
+ * 시안에 있지만 아직 안 넣은 줄(보고에 적음): 기념일(관리 화면 없음).
  * 옛 마이(사진 올리기·이름 자동 저장·다크 모드 토글·분류·노트·운동 통계)는 12-21 에 빠졌다 — git 기록에 있다.
  */
 import { useState, useCallback } from 'react';
@@ -21,6 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
+import { FreeBannerAd } from '@/components/ads/FreeBannerAd';
 import { Text } from '@/components/common/AppText';
 import { HeartMark, Seat } from '@/components/couple/CoupleArt';
 import { CrayonBox } from '@/components/couple/CrayonBox';
@@ -161,9 +164,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
         <CrayonBox seed={47} style={styles.card}>
           <CrayonRow label={t('couple.my_notifications')} onPress={() => router.push('/settings/notifications')} testID="couple-my-notifications" />
           <CrayonRow label={t('couple.my_language')} value={LANGUAGE_NAME[lang] ?? lang} onPress={() => router.push('/settings/language')} testID="couple-my-language" />
-          {couple.partner && (
-            <CrayonRow label={t('couple.loc_title')} onPress={() => router.push('/couple/location')} testID="couple-my-location" />
-          )}
+          <CrayonRow label={t('couple.loc_title')} onPress={() => router.push('/couple/location')} testID="couple-my-location" />
           {couple.partner && (
             <CrayonRow label={t('couple.my_connection')} onPress={() => router.push('/couple/end')} testID="couple-my-connection" />
           )}
@@ -195,6 +196,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
           <Text style={styles.footerText}>{`v${APP_VERSION}`}</Text>
         </View>
       </ScrollView>
+      <FreeBannerAd style={styles.ad} />
 
       <CrayonInputSheet
         visible={nameOpen}
@@ -220,6 +222,7 @@ const SEAT_SIZE = 72;
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: CRAYON.paper },
   column: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
+  ad: { alignItems: 'center' },
   title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 28, color: CRAYON.ink, paddingTop: 12 },
   people: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, paddingTop: 4 },
   since: { textAlign: 'center', fontSize: 13, color: CRAYON.inkSub, marginTop: -4 },

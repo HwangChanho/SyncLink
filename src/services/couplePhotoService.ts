@@ -7,6 +7,7 @@
  * 크기: 긴 변 2048px·JPEG 0.82 로 줄여 올린다(무료·Pro 같음).
  * 장수: 무료 커플은 둘이 합쳐 100장(LEAD 12-21) — DB 트리거(087)가 막고, 여기서는 그 오류를 알아본다.
  */
+import * as Crypto from 'expo-crypto';
 import { manipulateAsync, SaveFormat, type Action } from 'expo-image-manipulator';
 import { supabase, getCurrentUserId } from '@/lib/supabase';
 import { photoTakenOn } from '@/lib/couplePhotoDates';
@@ -166,7 +167,7 @@ export async function uploadPhoto(spaceId: string, picked: PickedPhoto): Promise
   const resized = await manipulateAsync(picked.uri, actions, { compress: 0.82, format: SaveFormat.JPEG });
 
   // 2) 파일 올리기 — 경로 첫 폴더 = 공간(083 저장소 정책)
-  const id = crypto.randomUUID();
+  const id = Crypto.randomUUID(); // 🔴 전역 crypto 는 앱(Hermes)에 없다 — 웹·시험에서만 되고 폰에서는 늘 실패했다(12-23)
   const path = `${spaceId}/photos/${id}.jpg`;
   const body = await (await fetch(resized.uri)).arrayBuffer();
   const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: 'image/jpeg', upsert: false });

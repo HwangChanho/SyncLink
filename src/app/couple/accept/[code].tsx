@@ -10,10 +10,12 @@
  *       ok          → 두 자리 + «○○님이 불렀어요» + 봉투(먼저 남긴 답 수) + «수락»
  *       not_couple  → 1.x 그룹 공간 초대 → «쓸 수 없는 초대» 안내
  *       그 밖       → 한 줄 안내 + «홈으로»
- *   - 수락 성공 → 보관한 코드 지우기 → 커플 다시 읽기 → 홈(홈 위에 축하 장면이 뜬다)
+ *       requested   → «○○님이 확인하면 연결돼요» — 부른 사람이 «맞아요»를 누르면 저절로 홈(축하 장면)으로 간다
+ *   - 수락 = 확인 요청(096). 보관한 코드는 연결되거나 닫을 때 지운다 → 앱을 껐다 켜도 이 화면으로 돌아온다
+ *   - 휴대폰 브라우저에서 열었으면 로그인 대신 «앱 받고 수락»(LEAD 12-23 «모바일은 앱을 다운받게»)
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,7 +24,8 @@ import { Text } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { Envelope, SeatPair } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
-import { normalizeInviteCode } from '@/lib/coupleInvite';
+import { buildAppInstallUrl, buildAppOpenUrl, normalizeInviteCode, phoneBrowser, type PhoneBrowser } from '@/lib/coupleInvite';
+import { logError } from '@/lib/errorLogger';
 import * as coupleService from '@/services/coupleService';
 import type { CoupleInvitePreview, CoupleInviteErrorCode } from '@/services/coupleService';
 import { useAuthStore } from '@/stores/authStore';
@@ -48,8 +51,16 @@ const MESSAGE_KEY: Partial<Record<CoupleInvitePreview['status'] | CoupleInviteEr
 type View_ =
   | { kind: 'loading' }
   | { kind: 'guest' }
+  | { kind: 'install'; phone: Exclude<PhoneBrowser, null>; code: string }
   | { kind: 'ready'; preview: CoupleInvitePreview }
+  /** 수락을 눌렀고 부른 사람의 확인을 기다린다 */
+  | { kind: 'waiting'; name: string }
+  /** 못 읽음(오프라인 등) — 초대는 그대로 두고 다시 시도한다 */
+  | { kind: 'retry' }
   | { kind: 'message'; key: string };
+
+/** 기다리는 동안 확인됐는지 다시 묻는 간격 */
+const WAIT_POLL_MS = 5000;
 
 export default function CoupleAcceptScreen() {
   const { t } = useTranslation();
@@ -62,6 +73,8 @@ export default function CoupleAcceptScreen() {
 
   const [view, setView] = useState<View_>({ kind: 'loading' });
   const [accepting, setAccepting] = useState(false);
+  /** «다시 시도»를 누른 횟수 — 바뀌면 미리보기를 다시 읽는다 */
+  const [attempt, setAttempt] = useState(0);
 
   /** 쓸 수 없는 초대 — 보관한 코드를 지우고 한 줄 안내로 */
   const showMessage = useCallback(async (key: string) => {
@@ -74,6 +87,8 @@ export default function CoupleAcceptScreen() {
     let cancelled = false;
     void (async () => {
       if (!code) { await showMessage('couple.err_invite_invalid'); return; }
+      const phone = phoneBrowser();
+      if (phone) { setView({ kind: 'install', phone, code }); return; }
       if (!isAuthenticated) {
         // 로그인 전 — 코드를 보관해 두고 로그인을 권한다
         await keepPendingInvite(code);
@@ -86,39 +101,89 @@ export default function CoupleAcceptScreen() {
         if (cancelled) return;
         if (!preview) { await showMessage('couple.err_invite_invalid'); return; }
         if (preview.status === 'ok') { setView({ kind: 'ready', preview }); return; }
+        if (preview.status === 'requested') {
+          await keepPendingInvite(code);
+          setView({ kind: 'waiting', name: preview.inviter?.nickname ?? '' });
+          return;
+        }
         await showMessage(MESSAGE_KEY[preview.status] ?? 'couple.err_unknown');
-      } catch {
-        if (!cancelled) setView({ kind: 'message', key: 'couple.err_unknown' });
+      } catch (error) {
+        logError({ context: 'couple.accept.preview', error });
+        if (!cancelled) setView({ kind: 'retry' });
       }
     })();
     return () => { cancelled = true; };
-  }, [code, isAuthenticated, keepPendingInvite, dropPendingInvite, showMessage]);
+  }, [code, isAuthenticated, keepPendingInvite, dropPendingInvite, showMessage, attempt]);
 
-  /** 수락 */
+  /** 연결됨 — 보관한 코드를 지우고 커플을 다시 읽어 홈으로(홈 위에 축하 장면) */
+  const goHomeConnected = useCallback(async () => {
+    await dropPendingInvite();
+    await refresh();
+    router.dismissTo('/(tabs)');
+  }, [dropPendingInvite, refresh]);
+
+  // 기다리는 동안: 잠깐마다 + 앱이 앞으로 올 때 확인됐는지 본다
+  const waiting = view.kind === 'waiting';
+  useEffect(() => {
+    if (!waiting || !code) return undefined;
+    let stopped = false;
+    const check = async () => {
+      if (stopped || AppState.currentState === 'background') return;
+      try {
+        const couple = await coupleService.getMyCouple();
+        if (stopped) return;
+        if (couple?.partner) { stopped = true; await goHomeConnected(); return; }
+        const preview = await coupleService.previewCoupleInvite(code);
+        if (stopped || preview?.status === 'requested') return;
+        // 연결이 두 번의 읽기 사이에 끝났을 수 있다 → 구성원이 됐으면('self') 다음 확인에서 홈으로 간다
+        if (preview?.status === 'self') return;
+        stopped = true;
+        await showMessage('couple.err_join_ended');
+      } catch {
+        // 못 읽음 — 다음 때에 다시 본다
+      }
+    };
+    const timer = setInterval(() => { void check(); }, WAIT_POLL_MS);
+    const sub = AppState.addEventListener('change', (next) => { if (next === 'active') void check(); });
+    return () => { stopped = true; clearInterval(timer); sub.remove(); };
+  }, [waiting, code, goHomeConnected, showMessage]);
+
+  /** 수락 = 확인 요청 */
   const handleAccept = useCallback(async () => {
-    if (!code) return;
+    if (!code || view.kind !== 'ready') return;
+    const name = view.preview.inviter?.nickname ?? '';
     setAccepting(true);
     try {
       await coupleService.acceptCoupleInvite(code);
     } catch (err) {
       const errCode = err instanceof coupleService.CoupleInviteError ? err.code : 'unknown';
-      // 이미 구성원이면 성공으로 본다(두 번 누름·다른 기기에서 먼저 수락)
-      if (errCode !== 'already_member') {
-        setAccepting(false);
-        await showMessage(MESSAGE_KEY[errCode] ?? 'couple.err_unknown');
+      setAccepting(false);
+      if (errCode === 'already_member') { await goHomeConnected(); return; } // 이미 연결됨
+      if (errCode === 'unknown') {
+        logError({ context: 'couple.accept.request', error: err });
+        setView({ kind: 'retry' });
         return;
       }
+      await showMessage(MESSAGE_KEY[errCode] ?? 'couple.err_unknown');
+      return;
     }
-    await dropPendingInvite();
-    await refresh();
-    router.dismissTo('/(tabs)');
-  }, [code, dropPendingInvite, refresh, showMessage]);
+    await keepPendingInvite(code);
+    setAccepting(false);
+    setView({ kind: 'waiting', name });
+  }, [code, view, goHomeConnected, keepPendingInvite, showMessage]);
 
-  /** 닫기 — 보관한 코드를 버리고 홈(또는 로그인 전이면 둘러보기)으로 */
+  /** 닫기 — 기다리던 요청은 거두고, 보관한 코드를 버리고 홈(또는 로그인 전이면 둘러보기)으로 */
   const handleClose = useCallback(async () => {
+    if (waiting) await coupleService.cancelCoupleJoin().catch((error: unknown) => { logError({ context: 'couple.accept.cancel', error }); });
     await dropPendingInvite();
     router.dismissTo('/(tabs)');
-  }, [dropPendingInvite]);
+  }, [dropPendingInvite, waiting]);
+
+  /** 앱 받으러 가기 — iPhone 은 설치 뒤 코드가 이어지지 않아 코드를 복사해 둔다(복사가 막혀도 화면에 보인다) */
+  const handleInstall = (phone: Exclude<PhoneBrowser, null>, inviteCode: string) => {
+    if (phone === 'ios') void globalThis.navigator?.clipboard?.writeText(inviteCode).catch(() => undefined);
+    void Linking.openURL(buildAppInstallUrl(phone, inviteCode));
+  };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
@@ -140,6 +205,46 @@ export default function CoupleAcceptScreen() {
             </View>
             <CrayonButton label={t('couple.login_to_accept')} onPress={() => router.replace('/auth/login')} testID="couple-accept-login" />
             <Text style={styles.hint}>{t('couple.login_methods')}</Text>
+          </>
+        )}
+
+        {view.kind === 'install' && (
+          <>
+            <View style={styles.center}>
+              <Envelope width={128} />
+              <Text style={styles.title} accessibilityRole="header">{t('couple.invite_arrived')}</Text>
+              <Text style={styles.code} selectable>{view.code}</Text>
+            </View>
+            <CrayonButton label={t('couple.app_get')} onPress={() => handleInstall(view.phone, view.code)} testID="couple-accept-install" />
+            {view.phone === 'ios' && (
+              <>
+                <Text style={styles.hint}>{t('couple.app_after')}</Text>
+                <Pressable onPress={() => { void Linking.openURL(buildAppOpenUrl(view.code)); }} hitSlop={10} accessibilityRole="link" testID="couple-accept-open-app">
+                  <Text style={[styles.hint, styles.link]}>{t('couple.app_have')}</Text>
+                </Pressable>
+              </>
+            )}
+          </>
+        )}
+
+        {view.kind === 'waiting' && (
+          <>
+            <View style={styles.center} testID="couple-accept-waiting">
+              <SeatPair left={{ label: view.name, color: CRAYON.butter }} right={{ label: t('couple.me'), color: CRAYON.sky }} />
+              <Text style={styles.title} accessibilityRole="header">{t('couple.accept_waiting', { name: view.name })}</Text>
+              <ActivityIndicator color={CRAYON.coral} />
+            </View>
+            <CrayonButton label={t('couple.accept_cancel')} variant="secondary" onPress={handleClose} testID="couple-accept-cancel" />
+          </>
+        )}
+
+        {view.kind === 'retry' && (
+          <>
+            <View style={styles.center}>
+              <Envelope width={110} />
+              <Text style={styles.message}>{t('couple.err_unknown')}</Text>
+            </View>
+            <CrayonButton label={t('common.retry')} onPress={() => { setView({ kind: 'loading' }); setAttempt((n) => n + 1); }} testID="couple-accept-retry" />
           </>
         )}
 
@@ -183,5 +288,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 32, color: CRAYON.ink, textAlign: 'center' },
   envelope: { marginTop: 10 },
   message: { fontSize: 17, color: CRAYON.ink, textAlign: 'center' },
+  code: { fontSize: 24, letterSpacing: 4, color: CRAYON.inkSub },
+  link: { textDecorationLine: 'underline', minHeight: 32 },
   hint: { fontSize: 13, color: CRAYON.inkSub, textAlign: 'center', marginTop: 12 },
 });

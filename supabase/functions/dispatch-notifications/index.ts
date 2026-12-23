@@ -44,7 +44,7 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest';
+type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved';
 
 /** 받는 사람 앱 언어(users.locale, 085) — null 이면 한국어 */
 type PushLocale = 'ko' | 'en' | 'ja' | 'zh';
@@ -157,6 +157,34 @@ function buildCoupleDrawing(name: string | undefined, locale: PushLocale): { tit
   }
 }
 
+/** 초대 확인 요청(096) — 내 초대를 누가 수락했다. 누르면 홈에서 «○○님이 맞나요?»를 묻는다. */
+function buildCoupleJoinRequest(name: string | undefined, locale: PushLocale): { title: string; body: string } {
+  switch (locale) {
+    case 'en':
+      return { title: `${name || 'Someone'} accepted your invite 💌`, body: 'Tap to confirm it is them' };
+    case 'ja':
+      return { title: `${name ? name + 'さん' : '相手'}が招待を受けました 💌`, body: 'タップして確認してください' };
+    case 'zh':
+      return { title: `${name || '对方'} 接受了你的邀请 💌`, body: '点击确认是不是TA' };
+    default:
+      return { title: `${name ? `${name}님이` : '상대가'} 초대를 수락했어요 💌`, body: '맞는지 확인하면 연결돼요' };
+  }
+}
+
+/** 초대 확인됨(096) — 부른 사람이 «맞아요»를 눌러 연결됐다. 받는 사람 = 초대를 수락한 사람. */
+function buildCoupleJoinApproved(name: string | undefined, locale: PushLocale): { title: string; body: string } {
+  switch (locale) {
+    case 'en':
+      return { title: `You and ${name || 'your partner'} are connected 💞`, body: 'Tap to open' };
+    case 'ja':
+      return { title: `${name ? name + 'さん' : '相手'}とつながりました 💞`, body: 'タップして見る' };
+    case 'zh':
+      return { title: `你和${name || '对方'}已连接 💞`, body: '点击查看' };
+    default:
+      return { title: `${name ? `${name}님과` : '둘이'} 연결됐어요 💞`, body: '눌러서 보기' };
+  }
+}
+
 /**
  * 위치 제공 내역 알림(095 couple_location_daily) — 30일마다 «누구에게 몇 번» 줬는지(위치정보법 제19조 ③④). 받는 사람 = 위치의 주인.
  * @param name  - 위치를 받은 상대 별명
@@ -220,6 +248,10 @@ function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body:
       return buildCoupleDrawing(name, locale);
     case 'couple_location_digest':
       return buildLocationDigest(name, row.payload.times ?? 0, locale);
+    case 'couple_join_request':
+      return buildCoupleJoinRequest(name, locale);
+    case 'couple_join_approved':
+      return buildCoupleJoinApproved(name, locale);
   }
 }
 

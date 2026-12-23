@@ -59,53 +59,34 @@ export function useRewardedAd(userId: string | null): UseRewardedAdResult {
   // component before native modules are linked.
   useEffect(() => {
     let cancelled = false;
+    let interval: ReturnType<typeof setInterval> | null = null;
 
-    (async () => {
+    void (async () => {
       await initAdMob();
       if (cancelled) return;
 
       const handle = createRewardedAd(userId ?? undefined);
       handleRef.current = handle;
       setIsAvailable(handle !== null);
-      if (handle) {
-        handle.load();
-        // Poll the loaded flag until the ad is ready. The SDK doesn't give us
-        // a React-friendly observable so we tick until loaded or unmount.
-        const interval = setInterval(() => {
-          if (cancelled) return;
-          if (handle.isLoaded()) {
-            setIsLoaded(true);
-            clearInterval(interval);
-          }
-        }, 250);
-        return () => clearInterval(interval);
-      }
-      return undefined;
+      if (!handle) return;
+      handle.load();
+      // SDK 가 «준비됨»을 React 에 알려 주지 않아 계속 본다 — 본 뒤 다음 광고, 실패 뒤 다시 받은 광고도 여기서 잡힌다
+      interval = setInterval(() => setIsLoaded(handle.isLoaded()), 500);
     })();
 
     return () => {
       cancelled = true;
+      if (interval) clearInterval(interval);
       handleRef.current?.dispose();
       handleRef.current = null;
+      setIsLoaded(false);
     };
   }, [userId]);
 
   const show = useCallback(async (): Promise<boolean> => {
     const handle = handleRef.current;
     if (!handle) return false;
-    setIsLoaded(false);
     const { earned } = await handle.show();
-    // Build-75 LEAD: 첫 광고 시청 후 다음 광고가 load 되기 전엔 isLoaded
-    // false 라 버튼이 비활성. 단발 setTimeout 대신 polling 으로 다음 ad
-    // 가 ready 될 때까지 (또는 5초 timeout) tick.
-    const startedAt = Date.now();
-    const pollId = setInterval(() => {
-      const h = handleRef.current;
-      if (!h || h.isLoaded() || Date.now() - startedAt > 5000) {
-        setIsLoaded(h?.isLoaded() ?? false);
-        clearInterval(pollId);
-      }
-    }, 250);
     return earned;
   }, []);
 

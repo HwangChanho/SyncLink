@@ -46,6 +46,7 @@ import { PopOnActivate } from '@/components/motion/PopOnActivate';
 import { markJustActivated } from '@/components/motion/activationRegistry';
 // 2.0 커플 연결(단계 C): 커플이 없으면 시작 화면 · 받은 초대가 있으면 수락 화면 · 연결 순간 축하 장면
 import { useCoupleGate } from '@/hooks/useCoupleGate';
+import { JoinRequestSheet } from '@/components/couple/JoinRequestSheet';
 import { ConnectedCelebration } from '@/components/couple/ConnectedCelebration';
 import { CRAYON } from '@/constants/coupleTheme';
 
@@ -185,6 +186,8 @@ export default function TabLayout() {
     </Tabs>
     {/* 연결되는 순간 홈 위에 2초 — 커플마다 한 번 */}
     <ConnectedCelebration />
+    {/* 내 초대를 누가 수락했을 때 «○○님이 맞나요?» */}
+    <JoinRequestSheet />
     </>
   );
 }

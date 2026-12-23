@@ -13,7 +13,7 @@
 import '@/lib/i18n'; // initialize i18n before any component renders (synchronous default locale)
 import { initSentry } from '@/lib/sentry';
 import { LogBox } from 'react-native';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { AppState, AppStateStatus, Platform, View, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -28,6 +28,8 @@ import { initI18n } from '@/lib/i18n';
 import {
   initializeNotifications,
   setupNotificationHandlers,
+  takeLaunchNotification,
+  type LocalNotification,
 } from '@/services/notificationService';
 import { initializePurchases, checkProStatus } from '@/services/purchaseService';
 import { supabase } from '@/lib/supabase';
@@ -38,7 +40,8 @@ import { useCoupleStore } from '@/stores/coupleStore';
 import { useTodoStore } from '@/stores/todoStore';
 import { useAppLockStore } from '@/stores/appLockStore';
 import { authenticate, isBiometricAvailable } from '@/services/appLockService';
-import { verifyPin } from '@/services/pinLockService';
+import { clearPin, verifyPin } from '@/services/pinLockService';
+import { FullWindowOverlay } from 'react-native-screens';
 import { useIdleLogout } from '@/hooks/useIdleLogout';
 import { restoreLocation } from '@/lib/locationShare';
 import { useRouteBreadcrumb } from '@/hooks/useRouteBreadcrumb';
@@ -253,6 +256,13 @@ function useAuthGuard(): { routingReady: boolean } {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
+/** 비밀번호를 이만큼 이어서 틀리면 잠깐 기다리게 한다 · 기다리는 시간(ms) */
+const PIN_MAX_TRIES = 5;
+const PIN_WAIT_MS = 30_000;
+
+/** iOS 는 모달(시트·전체 화면)이 앱 맨 위에 따로 떠서 잠금이 그 뒤에 깔린다 → 잠금을 창 맨 위로 올린다 */
+const LockLayer = Platform.OS === 'ios' ? FullWindowOverlay : Fragment;
+
 /**
  * Lock screen overlay — shown on top of all content when app lock is active.
  * Uses the current theme's colors and i18n translations.
@@ -279,6 +289,9 @@ function LockOverlay({ onUnlock }: { onUnlock: () => void }) {
   const [pinError,         setPinError]         = useState<string | null>(null);
   /** Counter used to reset the PinPad's in-progress digits after an error. */
   const [pinResetKey,      setPinResetKey]      = useState(0);
+  /** 이어서 틀린 횟수 · 다시 해도 되는 시각(ms). 화면에 그리지 않아 ref */
+  const wrongTries = useRef(0);
+  const waitUntil = useRef(0);
 
   // Discover biometric availability once on mount; decide the initial mode.
   useEffect(() => {
@@ -313,13 +326,27 @@ function LockOverlay({ onUnlock }: { onUnlock: () => void }) {
 
   /** Verify the 4-digit PIN and unlock on match. */
   const handlePinComplete = async (pin: string) => {
-    const ok = await verifyPin(pin);
-    if (ok) {
+    const waiting = Date.now() < waitUntil.current;
+    if (!waiting && await verifyPin(pin)) {
       onUnlock();
-    } else {
-      setPinError(t('pin_lock.incorrect'));
-      setPinResetKey((k) => k + 1);
+      return;
     }
+    if (!waiting) wrongTries.current += 1;
+    if (wrongTries.current >= PIN_MAX_TRIES) {
+      wrongTries.current = 0;
+      waitUntil.current = Date.now() + PIN_WAIT_MS;
+    }
+    setPinError(t(Date.now() < waitUntil.current ? 'pin_lock.wait' : 'pin_lock.incorrect'));
+    setPinResetKey((k) => k + 1);
+  };
+
+  /** 비밀번호를 잊음 — 휴대폰 잠금(얼굴·지문·기기 비밀번호)으로 본인 확인 → 앱 비밀번호를 지우고 연다 */
+  const handleForgotPin = async () => {
+    const result = await authenticate(t('pin_lock.forgot_body'));
+    if (!result.success) return;
+    await clearPin();
+    await useAppLockStore.getState().setPinEnabled(false);
+    onUnlock();
   };
 
   // ── 숫자 4자리 ──
@@ -340,6 +367,9 @@ function LockOverlay({ onUnlock }: { onUnlock: () => void }) {
             <Text style={lockStyles.linkText}>{t('pin_lock.use_biometric')}</Text>
           </TouchableOpacity>
         )}
+        <TouchableOpacity style={lockStyles.link} onPress={() => void handleForgotPin()} testID="lock-forgot-pin">
+          <Text style={lockStyles.linkText}>{t('pin_lock.forgot')}</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -368,6 +398,51 @@ const lockStyles = StyleSheet.create({
   link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
   linkText: { fontSize: 14, color: CRAYON.inkSub, textDecorationLine: 'underline' },
 });
+
+/** 커플 연결 요청·수락 알림인가(096) */
+const isJoinNotification = (type: unknown) => type === 'couple_join_request' || type === 'couple_join_approved';
+
+/**
+ * 누른 알림에 맞는 화면을 연다.
+ * @param data   - 알림에 실린 값. 기기 알림은 eventId, 서버 알림은 event_id 로 온다
+ * @param router - expo-router
+ */
+function openNotification(data: Record<string, unknown>, router: ReturnType<typeof useRouter>): void {
+  const eventId = data['eventId'] ?? data['event_id'];
+  switch (data['type']) {
+    case 'event':
+    case 'reminder':
+    case 'event_reminder':
+    case 'event_added':
+    case 'event_updated':
+      // 그 일정으로 — 일정 번호가 없으면 캘린더
+      router.push(eventId ? `/event/${String(eventId)}` : '/(tabs)/calendar');
+      break;
+    case 'event_deleted':
+      // 지워진 일정이라 열 화면이 없다
+      router.push('/(tabs)/calendar');
+      break;
+    case 'couple_nudge':
+      // 2.0 콕 찌르기(085 → dispatch-notifications) — 오늘의 질문으로
+      router.push('/(tabs)/question');
+      break;
+    case 'couple_drawing':
+      // 상대가 그림을 보냄(092) — 낙서장으로
+      router.push('/(tabs)/photos?tab=drawings');
+      break;
+    case 'couple_location_digest':
+      // 30일 동안 위치를 준 내역(095)
+      router.push('/couple/location-history');
+      break;
+    case 'couple_ended':
+    case 'couple_join_request':
+    case 'couple_join_approved':
+      // 연결이 바뀜(090·096) — 다시 읽으면 홈이 맞는 화면(지난 기록·확인 시트·커플 홈)을 보여 준다
+      void useCoupleStore.getState().refresh();
+      router.push('/(tabs)');
+      break;
+  }
+}
 
 export default function RootLayout() {
   // Vector-icon fonts are normally bundled into the native app via the
@@ -478,6 +553,14 @@ export default function RootLayout() {
   useEffect(() => {
     void initI18n();
   }, []);
+
+  // 오늘 쓴 AI 횟수·요금제를 되살리고(앱을 껐다 켜면 0 으로 돌아가던 것), 로그인하면 광고로 받은 횟수를 읽는다
+  useEffect(() => {
+    void useSubscriptionStore.getState().hydrate();
+  }, []);
+  useEffect(() => {
+    if (isAuthenticated) void useSubscriptionStore.getState().refreshCredits();
+  }, [isAuthenticated]);
 
   /*
    * 인앱 리뷰 노출 판단용 — 앱을 켠 횟수를 센다. 여기서 시트를 띄우지는 않는다.
@@ -680,44 +763,32 @@ export default function RootLayout() {
       restoreLocation().catch((err) => { void logError({ context: 'rootLayout.restoreLocation', error: err }); });
     }
 
-    // Wire notification tap → in-app routing
-    // Returns a cleanup function to remove listeners on unmount
-    const cleanup = setupNotificationHandlers(
-      // onNotificationReceived: foreground display handled by the module-level handler
-      (_notification) => { /* no-op: foreground display is automatic */ },
-      // onNotificationTapped: route to the relevant screen
-      (notification) => {
-        const data = notification.data ?? {};
-        // Route based on notification type carried in the data payload
-        if (data['type'] === 'event' && data['eventId']) {
-          router.push(`/event/${String(data['eventId'])}`);
-        } else if (data['type'] === 'reminder' || data['type'] === 'event_reminder') {
-          // Build-100 LEAD — 리마인더 푸시 클릭 시 해당 일정 detail 로
-          // 직접 이동. eventId 가 payload 에 없을 때만 캘린더 fallback.
-          if (data['eventId']) {
-            router.push(`/event/${String(data['eventId'])}`);
-          } else {
-            router.push('/(tabs)/calendar');
-          }
-        } else if (data['type'] === 'couple_nudge') {
-          // 2.0 콕 찌르기(085 → dispatch-notifications) — 오늘의 질문으로
-          router.push('/(tabs)/question');
-        } else if (data['type'] === 'couple_drawing') {
-          // 상대가 그림을 보냄(092) — 낙서장으로
-          router.push('/(tabs)/photos?tab=drawings');
-        } else if (data['type'] === 'couple_location_digest') {
-          // 30일 동안 위치를 준 내역(095)
-          router.push('/couple/location-history');
-        } else if (data['type'] === 'couple_ended') {
-          // 상대가 연결을 끊음(090) — 다시 읽으면 이동 규칙이 지난 기록 화면을 보여 준다
-          void useCoupleStore.getState().refresh();
-          router.push('/(tabs)');
-        }
-      },
-    );
+    return undefined;
+  }, [isAuthenticated]);
 
+  // 알림을 눌렀을 때의 이동. 화면 이동 규칙(useAuthGuard)이 자리 잡은 뒤에 붙인다 —
+  // 그 전에 이동하면 첫 화면으로 되돌려진다.
+  useEffect(() => {
+    if (!isAuthenticated || !routingReady) return;
+    /** 같은 누름이 «꺼진 앱 켜기»와 리스너로 두 번 와도 한 번만 이동한다 */
+    let lastTapped: string | null = null;
+    const open = (notification: LocalNotification) => {
+      const tapped = `${notification.id}:${notification.scheduledFor.getTime()}`;
+      if (tapped === lastTapped) return;
+      lastTapped = tapped;
+      openNotification(notification.data ?? {}, router);
+    };
+    const cleanup = setupNotificationHandlers(
+      // 앱을 보고 있을 때: 띄우는 일은 시스템이 한다. 연결 요청·수락이면 커플 정보만 다시 읽는다
+      (notification) => {
+        if (isJoinNotification(notification.data?.['type'])) void useCoupleStore.getState().refresh();
+      },
+      open,
+    );
+    const launched = takeLaunchNotification();
+    if (launched) open(launched);
     return cleanup;
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, routingReady, router]);
 
   useEffect(() => {
     // Handle deep links for Space invite codes.
@@ -831,7 +902,7 @@ export default function RootLayout() {
         {/* 2.0: 앱은 늘 밝은 종이(다크 모드 없음) → 상태바 글자는 늘 어두운 색 */}
         <StatusBar style="dark" />
         {/* TASK-900: App lock overlay — rendered above all content when locked */}
-        {isLocked && <LockOverlay onUnlock={unlock} />}
+        {isLocked && <LockLayer><LockOverlay onUnlock={unlock} /></LockLayer>}
         {/*
           Sprint 15 TASK-1520 — offline banner.
           Rendered at the root so every tab / modal sees it, and below the

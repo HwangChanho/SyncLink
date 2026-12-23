@@ -66,13 +66,13 @@ export async function authenticate(promptMessage: string): Promise<AuthResult> {
 
     // Map LocalAuthentication error codes to human-readable messages
     const errorMap: Record<string, string> = {
-      UserCancel:       'Authentication was cancelled.',
-      UserFallback:     'Please use your device passcode.',
-      SystemCancel:     'Authentication was interrupted by the system.',
-      PasscodeNotSet:   'No passcode is set on this device.',
-      BiometryNotAvailable: 'Biometric authentication is not available.',
-      BiometryNotEnrolled: 'No biometrics are enrolled on this device.',
-      BiometryLockout:  'Too many failed attempts. Use your passcode.',
+      user_cancel:      'Authentication was cancelled.',
+      user_fallback:    'Please use your device passcode.',
+      system_cancel:    'Authentication was interrupted by the system.',
+      passcode_not_set: 'No passcode is set on this device.',
+      not_available:    'Biometric authentication is not available.',
+      not_enrolled:     'No biometrics are enrolled on this device.',
+      lockout:          'Too many failed attempts. Use your passcode.',
     };
 
     const message = result.error

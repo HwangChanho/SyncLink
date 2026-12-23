@@ -22,16 +22,18 @@ import { turnOnLocation } from '@/lib/locationShare';
 import { LOCATION_TERMS } from '@/services/coupleLocationService';
 import { CoupleMap } from './CoupleMap';
 
-export interface LocationIntroProps {
-  spaceId: string;
+type LocationIntroProps = {
   myName: string;
   partnerName: string;
   onBack?: (() => void) | undefined;
-  /** 켜졌다 */
-  onDone: () => void;
-}
+} & (
+  /** 둘이 연결됨 — 동의하고 켠다. onDone = 켜졌다 */
+  | { spaceId: string; onDone: () => void; onCall?: undefined }
+  /** 아직 혼자 — 켜기 대신 «부르기» */
+  | { onCall: () => void; spaceId?: undefined; onDone?: undefined }
+);
 
-export function LocationIntro({ spaceId, myName, partnerName, onBack, onDone }: LocationIntroProps) {
+export function LocationIntro({ spaceId, myName, partnerName, onBack, onDone, onCall }: LocationIntroProps) {
   const { t } = useTranslation();
   const [terms, setTerms] = useState(false);
   const [digest, setDigest] = useState(false);
@@ -39,6 +41,7 @@ export function LocationIntro({ spaceId, myName, partnerName, onBack, onDone }: 
   const [problem, setProblem] = useState<'denied' | 'failed' | null>(null);
 
   const turnOn = async () => {
+    if (!spaceId) return;
     setBusy(true);
     setProblem(null);
     try {
@@ -66,7 +69,12 @@ export function LocationIntro({ spaceId, myName, partnerName, onBack, onDone }: 
         <CrayonPerk seed={84} fill={PERK_FILL.butter} label={t('couple.loc_perk_pause')} icon="pause-outline" />
       </CrayonPerks>
       <Text style={styles.disclosure}>{t('couple.loc_disclosure')}</Text>
-      {Platform.OS === 'web' ? (
+      {onCall ? (
+        <>
+          <Text style={styles.disclosure}>{t('couple.loc_alone')}</Text>
+          <CrayonButton label={t('couple.call')} onPress={onCall} testID="couple-location-call" />
+        </>
+      ) : Platform.OS === 'web' ? (
         <Text style={styles.title}>{t('couple.loc_app_only')}</Text>
       ) : (
         <>

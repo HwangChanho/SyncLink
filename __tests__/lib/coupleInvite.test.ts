@@ -3,10 +3,15 @@
  * AsyncStorage 는 jest.setup.js 의 공식 목으로 대체된다.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Application from 'expo-application';
+import { Platform } from 'react-native';
 import {
   normalizeInviteCode, buildCoupleInviteUrl,
   savePendingInvite, readPendingInvite, clearPendingInvite,
+  phoneBrowser, buildAppInstallUrl, takeInstallInvite,
 } from '@/lib/coupleInvite';
+
+jest.mock('expo-application', () => ({ getInstallReferrerAsync: jest.fn() }));
 
 describe('coupleInvite', () => {
   beforeEach(async () => {
@@ -43,6 +48,32 @@ describe('coupleInvite', () => {
     it('형식이 아닌 코드는 보관하지 않는다', async () => {
       await savePendingInvite('bad');
       expect(await readPendingInvite()).toBeNull();
+    });
+  });
+
+  describe('앱 받고 이어서 수락하기', () => {
+    const os = Platform.OS;
+    afterEach(() => { Platform.OS = os; });
+
+    it('휴대폰 브라우저만 가려낸다', () => {
+      expect(phoneBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')).toBe('ios');
+      expect(phoneBrowser('Mozilla/5.0 (Linux; Android 15; SM-S921N)')).toBe('android');
+      expect(phoneBrowser('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')).toBeNull();
+    });
+
+    it('Android 는 앱이 없을 때 갈 Play 주소에 초대 코드를 싣는다', () => {
+      const url = buildAppInstallUrl('android', '4K7P2Q');
+      const fallback = decodeURIComponent(/browser_fallback_url=([^;]+)/.exec(url)?.[1] ?? '');
+      expect(new URL(fallback).searchParams.get('referrer')).toBe('invite=4K7P2Q');
+      expect(buildAppInstallUrl('ios', '4K7P2Q')).toContain('apps.apple.com');
+    });
+
+    it('Play 설치 정보의 코드는 한 번만 꺼내고 보관해 둔다', async () => {
+      Platform.OS = 'android';
+      jest.mocked(Application.getInstallReferrerAsync).mockResolvedValue('utm_source=x&invite=4K7P2Q');
+      expect(await takeInstallInvite()).toBe('4K7P2Q');
+      expect(await readPendingInvite()).toBe('4K7P2Q');
+      expect(await takeInstallInvite()).toBeNull();
     });
   });
 });

@@ -212,6 +212,33 @@ export async function cancelEventReminders(eventId: string): Promise<void> {
   );
 }
 
+/** Expo 알림을 앱 안에서 쓰는 모양으로 바꾼다. */
+function toLocalNotification(n: ExpoNotifications.Notification): LocalNotification {
+  return {
+    id:           n.request.identifier,
+    title:        n.request.content.title ?? '',
+    body:         n.request.content.body  ?? '',
+    scheduledFor: new Date(n.date),
+    data:         (n.request.content.data as Record<string, unknown>) ?? {},
+  };
+}
+
+/**
+ * 꺼져 있던 앱을 알림을 눌러 켰다면 그 알림을 한 번만 돌려준다.
+ *
+ * 앱이 꺼진 동안의 누름은 리스너가 붙기 전에 지나가 버려서 따로 물어봐야 한다.
+ * 읽은 뒤 바로 지우므로 다시 불러도(재로그인 등) 같은 알림으로 또 이동하지 않는다.
+ *
+ * @returns 누른 알림, 없으면 null(웹은 늘 null)
+ */
+export function takeLaunchNotification(): LocalNotification | null {
+  if (Platform.OS === 'web') return null;
+  const response = ExpoNotifications.getLastNotificationResponse();
+  if (!response) return null;
+  ExpoNotifications.clearLastNotificationResponse();
+  return toLocalNotification(response.notification);
+}
+
 /**
  * Set up the global notification handler for foreground and background events.
  * Called once in the root layout (_layout.tsx).
@@ -227,21 +254,13 @@ export function setupNotificationHandlers(
   // Web has no native notification listeners — return a no-op cleanup.
   if (Platform.OS === 'web') return () => {};
 
-  /** Maps an Expo Notification to the internal LocalNotification shape. */
-  const toLocal = (n: ExpoNotifications.Notification): LocalNotification => ({
-    id:           n.request.identifier,
-    title:        n.request.content.title ?? '',
-    body:         n.request.content.body  ?? '',
-    scheduledFor: new Date(n.date),
-    data:         (n.request.content.data as Record<string, unknown>) ?? {},
-  });
-
   const receivedSub = ExpoNotifications.addNotificationReceivedListener(n => {
-    onNotificationReceived(toLocal(n));
+    onNotificationReceived(toLocalNotification(n));
   });
 
   const tappedSub = ExpoNotifications.addNotificationResponseReceivedListener(r => {
-    onNotificationTapped(toLocal(r.notification));
+    ExpoNotifications.clearLastNotificationResponse(); // takeLaunchNotification 이 같은 누름을 또 꺼내지 않게
+    onNotificationTapped(toLocalNotification(r.notification));
   });
 
   return () => {

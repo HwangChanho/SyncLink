@@ -23,7 +23,7 @@ export class AlbumDeniedError extends Error {}
  * @param input.myName     - 파일에 적을 내 이름
  * @param input.onProgress - 사진을 한 묶음 저장할 때마다(저장을 마친 수, 전체 수)
  * @returns 저장하지 못한 사진 수(0 = 모두 성공)
- * @throws AlbumDeniedError — 사진이 있는데 앨범 저장을 허락하지 않음. 그 밖은 서버·파일 오류
+ * @throws AlbumDeniedError — 사진이 있는데 앨범 저장을 허락하지 않음(답·그림·일정 파일은 그래도 만든다). 그 밖은 서버·파일 오류
  */
 export async function exportCouple(input: {
   spaceId: string;
@@ -40,8 +40,8 @@ export async function exportCouple(input: {
   // 1) 사진 → 앨범. 몇 장이 실패해도 나머지는 계속한다
   const { photos } = data;
   let failed = 0;
-  if (photos.length > 0) {
-    if (!(await askAlbum())) throw new AlbumDeniedError();
+  const denied = photos.length > 0 && !(await askAlbum());
+  if (photos.length > 0 && !denied) {
     for (let i = 0; i < photos.length; i += BATCH) {
       input.onProgress(i, photos.length);
       const batch = photos.slice(i, i + BATCH);
@@ -64,5 +64,6 @@ export async function exportCouple(input: {
       buildArchiveHtml(data, input.myName, input.locale, input.t),
     );
   }
+  if (denied) throw new AlbumDeniedError();
   return failed;
 }

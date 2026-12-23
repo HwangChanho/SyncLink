@@ -6,7 +6,7 @@
  *   - canUseAI() returns 'no-credit' when quota is exhausted and no credits
  *   - consumeAI() decrements aiUsageToday first, then ad credits
  *   - refreshCredits() loads from the service layer
- *   - consumeAdCredit() optimistic decrement + rollback on failure
+ *   - 광고 횟수는 서버가 깎는다 — 앱은 미리 하나 줄여 보이고 서버 값을 다시 읽는다
  */
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
@@ -17,10 +17,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 
 // The `mock` prefix is required for jest's out-of-scope variable check.
 const mockFetchAdCreditBalance = jest.fn<Promise<number>, []>();
-const mockConsumeAdCreditRemote = jest.fn<Promise<number | null>, []>();
 jest.mock('@/services/creditService', () => ({
   fetchAdCreditBalance: () => mockFetchAdCreditBalance(),
-  consumeAdCreditRemote: () => mockConsumeAdCreditRemote(),
 }));
 
 // ─── Imports ──────────────────────────────────────────────────────────────────
@@ -50,7 +48,6 @@ describe('subscriptionStore — ad credits', () => {
       adCredits: 0,
     });
     mockFetchAdCreditBalance.mockReset();
-    mockConsumeAdCreditRemote.mockReset();
   });
 
   describe('canUseAI() — three-way reason', () => {
@@ -86,7 +83,7 @@ describe('subscriptionStore — ad credits', () => {
     it('increments aiUsageToday while under the free limit', async () => {
       await useSubscriptionStore.getState().consumeAI();
       expect(useSubscriptionStore.getState().aiUsageToday).toBe(1);
-      expect(mockConsumeAdCreditRemote).not.toHaveBeenCalled();
+      expect(mockFetchAdCreditBalance).not.toHaveBeenCalled();
     });
 
     it('decrements adCredits once quota is exhausted', async () => {
@@ -94,13 +91,13 @@ describe('subscriptionStore — ad credits', () => {
         aiUsageToday: FREE_AI_DAILY_LIMIT,
         adCredits: 2,
       });
-      mockConsumeAdCreditRemote.mockResolvedValue(1);
+      mockFetchAdCreditBalance.mockResolvedValue(1);
 
       await useSubscriptionStore.getState().consumeAI();
 
       expect(useSubscriptionStore.getState().aiUsageToday).toBe(FREE_AI_DAILY_LIMIT);
       expect(useSubscriptionStore.getState().adCredits).toBe(1);
-      expect(mockConsumeAdCreditRemote).toHaveBeenCalledTimes(1);
+      expect(mockFetchAdCreditBalance).toHaveBeenCalledTimes(1);
     });
 
     it('no-ops when quota and credits are both depleted', async () => {
@@ -113,7 +110,7 @@ describe('subscriptionStore — ad credits', () => {
 
       expect(useSubscriptionStore.getState().aiUsageToday).toBe(FREE_AI_DAILY_LIMIT);
       expect(useSubscriptionStore.getState().adCredits).toBe(0);
-      expect(mockConsumeAdCreditRemote).not.toHaveBeenCalled();
+      expect(mockFetchAdCreditBalance).not.toHaveBeenCalled();
     });
   });
 
@@ -128,31 +125,6 @@ describe('subscriptionStore — ad credits', () => {
       useSubscriptionStore.setState({ adCredits: 3 });
       mockFetchAdCreditBalance.mockRejectedValue(new Error('network'));
       await useSubscriptionStore.getState().refreshCredits();
-      expect(useSubscriptionStore.getState().adCredits).toBe(3);
-    });
-  });
-
-  describe('consumeAdCredit()', () => {
-    it('returns false when balance is zero', async () => {
-      useSubscriptionStore.setState({ adCredits: 0 });
-      const ok = await useSubscriptionStore.getState().consumeAdCredit();
-      expect(ok).toBe(false);
-      expect(mockConsumeAdCreditRemote).not.toHaveBeenCalled();
-    });
-
-    it('optimistic decrement then settles to server value', async () => {
-      useSubscriptionStore.setState({ adCredits: 3 });
-      mockConsumeAdCreditRemote.mockResolvedValue(2);
-      const ok = await useSubscriptionStore.getState().consumeAdCredit();
-      expect(ok).toBe(true);
-      expect(useSubscriptionStore.getState().adCredits).toBe(2);
-    });
-
-    it('rolls back balance on remote failure', async () => {
-      useSubscriptionStore.setState({ adCredits: 3 });
-      mockConsumeAdCreditRemote.mockResolvedValue(null);
-      const ok = await useSubscriptionStore.getState().consumeAdCredit();
-      expect(ok).toBe(false);
       expect(useSubscriptionStore.getState().adCredits).toBe(3);
     });
   });

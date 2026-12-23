@@ -11,8 +11,22 @@
 import { supabase } from '@/lib/supabase';
 import { parseLocally, parseMultiple } from '@/lib/nlParser';
 import { EDGE_FUNCTIONS } from '@/constants/config';
+import { formatLocalDate } from '@/lib/coupleDays';
 import i18n, { t } from '@/lib/i18n';
 import type { NLParseResult, AiParseResponse } from '@/types';
+
+/**
+ * 지금 시각을 기기 시간대가 붙은 글자로 만든다(예: 2026-12-23T15:00:00+09:00).
+ * UTC(…Z)로 보내면 서버의 AI 가 새벽·아침에 «오늘·내일»을 하루 어긋나게 읽는다.
+ * @param now - 바꿀 시각
+ */
+export function localIsoWithOffset(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const offset = -now.getTimezoneOffset(); // 분. 한국 = 540
+  const abs = Math.abs(offset);
+  return `${formatLocalDate(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+    + `${offset < 0 ? '-' : '+'}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+}
 
 /** callEdgeFunction 의 결과 */
 interface EdgeFunctionResult {
@@ -67,7 +81,7 @@ async function callEdgeFunction(
       {
         body: {
           text,
-          contextDatetime: new Date().toISOString(),
+          contextDatetime: localIsoWithOffset(new Date()),
           locale,
           // v1.4.11 — 사진은 배열로 보낸다. 서버는 구버전 단수 필드도 계속 받지만
           // 신버전 클라이언트는 배열만 채운다(둘 다 보내면 중복될 수 있다).
@@ -114,6 +128,8 @@ async function callEdgeFunction(
         source: 'ai',
         rawInput: text,
         processingMs: null,
+        // «일정을 못 찾음»은 실패가 아니라 답이다 — 화면이 따로 묻는다(다른 사진·직접 입력)
+        ...(item.noEventFound && { noEventFound: true }),
       };
     };
 
