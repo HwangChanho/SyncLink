@@ -58,7 +58,7 @@ export interface CoupleHomeViewProps {
   refreshing?: boolean | undefined;
   onRefresh?: (() => void) | undefined;
   onPickDate: (value: string) => void;
-  onCall: () => void;
+  onCall: (otherApp?: boolean) => void;
   onNudge: () => void;
   onOpenQuestion: () => void;
   onOpenToday: () => void;

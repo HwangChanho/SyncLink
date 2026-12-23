@@ -308,6 +308,9 @@ jest.mock('expo-speech-recognition', () => ({
 jest.mock('@react-native-kakao/core', () => ({
   initializeKakaoSDK: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock('@react-native-kakao/share', () => ({
+  shareFeedTemplate: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('@react-native-kakao/user', () => ({
   login: jest.fn().mockResolvedValue({ accessToken: 'test-kakao-access-token' }),
 }));

@@ -331,6 +331,9 @@ const en = {
     date_pick: 'Pick the day you started dating',
     me: 'Me',
     call: 'Invite',
+    call_other: 'Send with another app',
+    /** 카톡 초대 카드의 단추 */
+    card_accept: 'Accept',
     have_code: 'I have a code',
     later: 'Later',
     share_title: '우리하루 invite',

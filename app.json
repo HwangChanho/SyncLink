@@ -2,7 +2,7 @@
   "expo": {
     "name": "SyncLink",
     "slug": "synclink",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "orientation": "portrait",
     "icon": "./images/UriharuLogo.png",
     "scheme": "synclink",
@@ -65,7 +65,7 @@
       "package": "io.synclink.app",
       "playStoreUrl": "https://play.google.com/store/apps/details?id=io.synclink.app",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 40,
+      "versionCode": 41,
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "intentFilters": [

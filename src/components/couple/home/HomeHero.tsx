@@ -5,7 +5,7 @@
  *   - 사귄 날을 아직 안 정했으면 큰 숫자 자리에 «사귄 날 정하기» 버튼 하나
  * 글자는 이름·숫자·날짜 세 가지뿐(LEAD 12-20 «글은 적게»).
  */
-import { StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
@@ -22,7 +22,8 @@ export interface HomeHeroProps {
   startedOn: string | null;
   savingDate: boolean;
   onPickDate: (value: string) => void;
-  onCall: () => void;
+  /** otherApp = 카톡 카드 대신 폰 공유 창 */
+  onCall: (otherApp?: boolean) => void;
 }
 
 export function HomeHero({ myName, partnerName, startedOn, savingDate, onPickDate, onCall }: HomeHeroProps) {
@@ -50,7 +51,13 @@ export function HomeHero({ myName, partnerName, startedOn, savingDate, onPickDat
 
       {partnerName == null && (
         <View style={styles.call}>
-          <CrayonButton label={t('couple.call')} onPress={onCall} testID="couple-home-call" />
+          <CrayonButton label={t('couple.call')} onPress={() => onCall()} testID="couple-home-call" />
+          {/* 웹의 «부르기»는 이미 공유 창·복사라 따로 두지 않는다 */}
+          {Platform.OS !== 'web' && (
+            <Pressable onPress={() => onCall(true)} hitSlop={10} style={styles.other} accessibilityRole="button" testID="couple-home-call-other">
+              <Text style={styles.otherText}>{t('couple.call_other')}</Text>
+            </Pressable>
+          )}
         </View>
       )}
     </View>
@@ -66,4 +73,6 @@ const styles = StyleSheet.create({
   since: { fontSize: 13, color: CRAYON.inkSub },
   pick: { width: '100%', marginTop: 18 },
   call: { width: '75%', marginTop: 16 },
+  other: { alignSelf: 'center', paddingVertical: 8 },
+  otherText: { fontSize: 13, color: CRAYON.inkSub, textDecorationLine: 'underline' },
 });

@@ -111,6 +111,11 @@ export interface SignInResult {
  */
 let kakaoSdkInitialized = false;
 
+/** 카카오 SDK 를 불러도 되는 상태인가 — 다른 카카오 기능(초대 카드)도 부르기 전에 확인한다 */
+export function isKakaoSdkReady(): boolean {
+  return kakaoSdkInitialized;
+}
+
 /**
  * Resolve the Kakao native app key from the two places it can live.
  *

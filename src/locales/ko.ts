@@ -335,6 +335,9 @@ const ko = {
     date_pick: '사귄 날 고르기',
     me: '나',
     call: '부르기',
+    call_other: '다른 앱으로 보내기',
+    /** 카톡 초대 카드의 단추 */
+    card_accept: '수락하기',
     have_code: '초대 코드가 있어요',
     later: '나중에',
     share_title: '우리하루 초대',

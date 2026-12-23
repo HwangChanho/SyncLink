@@ -330,6 +330,9 @@ const ja = {
     date_pick: '付き合った日を選ぶ',
     me: 'わたし',
     call: '招待する',
+    call_other: 'ほかのアプリで送る',
+    /** 카톡 초대 카드의 단추 */
+    card_accept: '受け入れる',
     have_code: '招待コードがある',
     later: 'あとで',
     share_title: '우리하루 招待',

@@ -157,7 +157,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       refreshing={refreshing}
       onRefresh={() => { void handleRefresh(); }}
       onPickDate={(v) => { void handlePickDate(v); }}
-      onCall={() => { void call(); }}
+      onCall={(otherApp) => { void call(otherApp); }}
       onNudge={() => { void home.nudge(); }}
       onOpenQuestion={() => router.push('/(tabs)/question')}
       onOpenToday={() => router.push('/(tabs)/calendar')}

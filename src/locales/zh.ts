@@ -330,6 +330,9 @@ const zh = {
     date_pick: '选择在一起的日子',
     me: '我',
     call: '邀请',
+    call_other: '用其他应用发送',
+    /** 카톡 초대 카드의 단추 */
+    card_accept: '接受',
     have_code: '我有邀请码',
     later: '稍后',
     share_title: '우리하루 邀请',
