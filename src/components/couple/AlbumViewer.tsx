@@ -6,7 +6,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
@@ -30,6 +30,8 @@ export interface AlbumViewerProps {
 
 export function AlbumViewer({ itemKey, caption, canDelete, deleting, onClose, onDelete, action, children }: AlbumViewerProps) {
   const { t } = useTranslation();
+  // 모달 안의 SafeAreaView 는 여백을 0 으로 잡아 날짜·닫기가 시계와 겹친다 → 바깥(앱 화면)에서 읽은 값을 쓴다
+  const insets = useSafeAreaInsets();
   // 지우기 한 번 누름 상태 — 다른 것을 열면 처음으로
   const [armed, setArmed] = useState(false);
   useEffect(() => { setArmed(false); }, [itemKey]);
@@ -37,7 +39,7 @@ export function AlbumViewer({ itemKey, caption, canDelete, deleting, onClose, on
   return (
     <Modal visible={itemKey != null} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
           <View style={styles.top}>
             <Text style={styles.caption}>{caption}</Text>
             <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('couple.close')} testID="couple-photo-close">
@@ -62,7 +64,7 @@ export function AlbumViewer({ itemKey, caption, canDelete, deleting, onClose, on
               </Pressable>
             ) : action}
           </View>
-        </SafeAreaView>
+        </View>
       </View>
     </Modal>
   );

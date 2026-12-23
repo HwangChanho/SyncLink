@@ -63,7 +63,7 @@ export function JoinRequestSheet() {
       <View style={styles.pair}>
         <SeatPair left={{ label: myName, color: CRAYON.butter }} right={{ label: request.nickname, color: CRAYON.sky }} />
       </View>
-      <Text style={styles.title} accessibilityRole="header">{t('couple.join_title', { name: request.nickname })}</Text>
+      <Text style={styles.title} accessibilityRole="header" lineBreakStrategyIOS="hangul-word">{t('couple.join_title', { name: request.nickname })}</Text>
       {failed && <Text style={styles.error}>{t('couple.err_unknown')}</Text>}
       <CrayonButton label={t('couple.join_yes')} loading={busy === 'yes'} disabled={busy !== null} onPress={() => { void answer(true); }} testID="couple-join-yes" />
       <CrayonButton label={t('couple.join_no')} variant="secondary" loading={busy === 'no'} disabled={busy !== null} onPress={() => { void answer(false); }} testID="couple-join-no" />

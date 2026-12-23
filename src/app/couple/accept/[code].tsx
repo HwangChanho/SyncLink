@@ -201,7 +201,7 @@ export default function CoupleAcceptScreen() {
           <>
             <View style={styles.center}>
               <Envelope width={128} />
-              <Text style={styles.title} accessibilityRole="header">{t('couple.invite_arrived')}</Text>
+              <Text style={styles.title} accessibilityRole="header" lineBreakStrategyIOS="hangul-word">{t('couple.invite_arrived')}</Text>
             </View>
             <CrayonButton label={t('couple.login_to_accept')} onPress={() => router.replace('/auth/login')} testID="couple-accept-login" />
             <Text style={styles.hint}>{t('couple.login_methods')}</Text>
@@ -212,7 +212,7 @@ export default function CoupleAcceptScreen() {
           <>
             <View style={styles.center}>
               <Envelope width={128} />
-              <Text style={styles.title} accessibilityRole="header">{t('couple.invite_arrived')}</Text>
+              <Text style={styles.title} accessibilityRole="header" lineBreakStrategyIOS="hangul-word">{t('couple.invite_arrived')}</Text>
               <Text style={styles.code} selectable>{view.code}</Text>
             </View>
             <CrayonButton label={t('couple.app_get')} onPress={() => handleInstall(view.phone, view.code)} testID="couple-accept-install" />
@@ -231,7 +231,7 @@ export default function CoupleAcceptScreen() {
           <>
             <View style={styles.center} testID="couple-accept-waiting">
               <SeatPair left={{ label: view.name, color: CRAYON.butter }} right={{ label: t('couple.me'), color: CRAYON.sky }} />
-              <Text style={styles.title} accessibilityRole="header">{t('couple.accept_waiting', { name: view.name })}</Text>
+              <Text style={styles.title} accessibilityRole="header" lineBreakStrategyIOS="hangul-word">{t('couple.accept_waiting', { name: view.name })}</Text>
               <ActivityIndicator color={CRAYON.coral} />
             </View>
             <CrayonButton label={t('couple.accept_cancel')} variant="secondary" onPress={handleClose} testID="couple-accept-cancel" />
@@ -255,7 +255,7 @@ export default function CoupleAcceptScreen() {
                 left={{ label: view.preview.inviter?.nickname ?? '?', color: CRAYON.butter }}
                 right={{ label: t('couple.me'), empty: true }}
               />
-              <Text style={styles.title} accessibilityRole="header">
+              <Text style={styles.title} accessibilityRole="header" lineBreakStrategyIOS="hangul-word">
                 {t('couple.accept_title', { name: view.preview.inviter?.nickname ?? '' })}
               </Text>
               <View style={styles.envelope}>

@@ -14,7 +14,7 @@ import '@/lib/i18n'; // initialize i18n before any component renders (synchronou
 import { initSentry } from '@/lib/sentry';
 import { LogBox } from 'react-native';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { AppState, AppStateStatus, Platform, View, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { AppState, AppStateStatus, Keyboard, Platform, View, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -292,6 +292,9 @@ function LockOverlay({ onUnlock }: { onUnlock: () => void }) {
   /** 이어서 틀린 횟수 · 다시 해도 되는 시각(ms). 화면에 그리지 않아 ref */
   const wrongTries = useRef(0);
   const waitUntil = useRef(0);
+
+  // 글을 쓰다 잠겼으면 자판이 잠금 위로 올라와 숫자 0 과 아래 링크를 가린다
+  useEffect(() => { Keyboard.dismiss(); }, []);
 
   // Discover biometric availability once on mount; decide the initial mode.
   useEffect(() => {
