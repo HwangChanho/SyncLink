@@ -244,6 +244,52 @@ private struct CoupleToday {
   }
 }
 
+// MARK: - 표본 — 위젯 고르기 화면에 보이는 본보기(실제 자료 아님)
+
+/// Localizable.strings 에서 기기 언어의 글을 찾는다(열쇠 = 한국어)
+func sampleText(_ key: String) -> String { NSLocalizedString(key, comment: "") }
+
+private extension WidgetSnapshot {
+  /// 앱을 아직 안 열었거나 커플 연결 전이어도 고르기 화면이 비어 보이지 않게 한다.
+  /// - Parameter now: 날수·달력 점을 맞출 기준 시각
+  static func sample(at now: Date) -> WidgetSnapshot {
+    let calendar = Day.calendar
+    /// 오늘에서 n 일 떨어진 날의 열쇠
+    func key(_ n: Int) -> String { Day.key(calendar.date(byAdding: .day, value: n, to: now) ?? now) }
+    // 사귄 날 = 1일이므로 311일 전이면 오늘이 312일
+    let started = calendar.date(byAdding: .day, value: -311, to: now) ?? now
+    let anniversary = calendar.date(byAdding: .year, value: 1, to: started) ?? now
+    let mine = "#EE8577", partner = "#93C1E0"
+    let movie = sampleText("영화 보기"), dinner = sampleText("저녁 약속")
+    let question = QuestionText(title: sampleText("오늘의 질문") + " #12", line: sampleText("내 차례예요"))
+    return WidgetSnapshot(
+      events: [
+        WidgetEvent(id: "s1", title: movie, startTime: "19:00", color: mine, dateKey: key(0)),
+        WidgetEvent(id: "s2", title: dinner, startTime: "18:30", color: partner, dateKey: key(0)),
+        WidgetEvent(id: "s3", title: dinner, startTime: "18:30", color: partner, dateKey: key(-9)),
+        WidgetEvent(id: "s4", title: movie, startTime: "20:00", color: mine, dateKey: key(-4)),
+        WidgetEvent(id: "s5", title: dinner, startTime: "19:00", color: partner, dateKey: key(3)),
+        WidgetEvent(id: "s6", title: movie, startTime: "15:00", color: mine, dateKey: key(8)),
+      ],
+      todos: [
+        WidgetTodo(id: "t1", title: sampleText("장보기"), overdue: false, done: true),
+        WidgetTodo(id: "t2", title: sampleText("영화표 예매"), overdue: false, done: false),
+      ],
+      totals: Totals(events: 6, todos: 2),
+      couple: WidgetCouple(
+        names: sampleText("지우") + " ♥ " + sampleText("도윤"),
+        startedOn: Day.key(started),
+        milestones: [.init(date: Day.key(anniversary), until: sampleText("1주년까지"), today: sampleText("1주년까지"))],
+        question: .init(dateKey: Day.key(now), today: question, later: question)
+      ),
+      text: WidgetText(
+        locale: Bundle.main.preferredLocalizations.first ?? "ko",
+        days: sampleText("{n}일"), todo: sampleText("할 일"), todoEmpty: "", start: "", pickDate: ""
+      )
+    )
+  }
+}
+
 // MARK: - TimelineEntry
 
 struct SnapshotEntry: TimelineEntry {
@@ -256,11 +302,14 @@ struct SnapshotEntry: TimelineEntry {
 struct Provider: TimelineProvider {
 
   func placeholder(in context: Context) -> SnapshotEntry {
-    SnapshotEntry(date: Date(), snapshot: WidgetSnapshot.empty)
+    let now = Date()
+    return SnapshotEntry(date: now, snapshot: .sample(at: now))
   }
 
   func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
-    completion(SnapshotEntry(date: Date(), snapshot: loadSnapshot()))
+    let now = Date()
+    // 위젯 고르기 화면에서는 본보기를, 그 밖에는 실제 자료를 보인다
+    completion(SnapshotEntry(date: now, snapshot: context.isPreview ? .sample(at: now) : loadSnapshot()))
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {

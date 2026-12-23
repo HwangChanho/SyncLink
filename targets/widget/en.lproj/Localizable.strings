@@ -8,3 +8,15 @@
 "할 일" = "To-dos";
 "홈 화면에서 바로 체크해요." = "Check them off right from the Home Screen.";
 "함께한 날과 오늘의 질문을 잠금 화면에서." = "Your days together and today’s question on the Lock Screen.";
+/* 위젯 고르기 화면의 본보기 글 */
+"영화 보기" = "Movie night";
+"저녁 약속" = "Dinner plans";
+"장보기" = "Groceries";
+"영화표 예매" = "Book movie tickets";
+"오늘의 질문" = "Today’s question";
+"내 차례예요" = "Your turn";
+"지우" = "Jamie";
+"도윤" = "Alex";
+"1주년까지" = "1-year anniversary";
+"{n}일" = "Day {n}";
+"답장 그리기" = "Draw back";

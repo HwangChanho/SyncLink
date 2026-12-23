@@ -47,9 +47,21 @@ struct DrawingEntry: TimelineEntry {
 }
 
 struct DrawingProvider: TimelineProvider {
-  func placeholder(in context: Context) -> DrawingEntry { DrawingEntry(date: Date(), drawing: nil, labels: nil) }
+  func placeholder(in context: Context) -> DrawingEntry { sample(at: Date()) }
 
-  func getSnapshot(in context: Context, completion: @escaping (DrawingEntry) -> Void) { completion(load(at: Date())) }
+  func getSnapshot(in context: Context, completion: @escaping (DrawingEntry) -> Void) {
+    // 위젯 고르기 화면에서는 본보기를, 그 밖에는 실제 자료를 보인다
+    completion(context.isPreview ? sample(at: Date()) : load(at: Date()))
+  }
+
+  /// 고르기 화면용 본보기 — 상대가 방금 보낸 하트
+  private func sample(at date: Date) -> DrawingEntry {
+    DrawingEntry(
+      date: date,
+      drawing: ReceivedDrawing(strokes: Drawing.sample, name: sampleText("도윤"), at: ISO8601DateFormatter().string(from: date)),
+      labels: DrawingLabels.Text(draw: nil, reply: sampleText("답장 그리기"))
+    )
+  }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<DrawingEntry>) -> Void) {
     let now = Date()
