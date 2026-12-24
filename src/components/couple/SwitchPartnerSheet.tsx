@@ -20,7 +20,7 @@ export function SwitchPartnerSheet({ visible, onClose }: { visible: boolean; onC
   /** 시트를 연 채로 보낸다 — iOS 는 시트가 닫히는 중에 공유 창을 못 띄운다 */
   const invite = async () => {
     // 이름부터 물어야 하면 이 시트를 먼저 내린다 — 시트 위에 이름 시트를 겹쳐 띄울 수 없다
-    if (needsMyName()) {
+    if (await needsMyName()) {
       onClose();
       setTimeout(() => { void call(); }, SHEET_CLOSE_MS);
       return;
