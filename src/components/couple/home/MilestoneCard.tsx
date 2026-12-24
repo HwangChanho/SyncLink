@@ -2,10 +2,10 @@
  * MilestoneCard — 둘의 홈 «다음 기념일» 카드(시안 mock-crayon «1주년까지 D-53»).
  *
  * 한 줄 제목(형광펜) + 오른쪽 D-N → 진행 막대(처음 보일 때 차오른다) → 그날 날짜.
- * 오늘이 그날이면 «오늘은 ○○!» 하나만(D-0 대신).
+ * 누르면 기념일 화면(직접 넣기)이 열린다. 오늘이 그날이면 «오늘은 ○○!» 하나만(D-0 대신).
  */
 import { useEffect, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
@@ -13,15 +13,14 @@ import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { formatDay } from '@/lib/coupleDays';
 import type { Milestone } from '@/lib/coupleMilestones';
+import { milestoneLabel } from '@/lib/milestoneText';
 
 /** 막대가 차오르는 시간(ms) */
 const FILL_MS = 700;
 
-export function MilestoneCard({ milestone }: { milestone: Milestone }) {
+export function MilestoneCard({ milestone, onOpen }: { milestone: Milestone; onOpen: () => void }) {
   const { t, i18n } = useTranslation();
-  const label = milestone.kind === 'years' ? t('couple.h_years', { n: milestone.n })
-    : milestone.kind === 'days' ? t('couple.h_days', { n: milestone.n })
-      : milestone.title ?? '';
+  const label = milestoneLabel(milestone, t);
   const isToday = milestone.daysLeft === 0;
 
   // 막대 — 폭을 재서 px 로 채운다(퍼센트 문자열 애니메이션은 웹·네이티브 동작이 달라 피한다)
@@ -35,6 +34,7 @@ export function MilestoneCard({ milestone }: { milestone: Milestone }) {
   const fillStyle = useAnimatedStyle(() => ({ width: fill.value }));
 
   return (
+    <Pressable onPress={onOpen} style={({ pressed }) => pressed && styles.pressed} accessibilityRole="button" testID="couple-home-milestone-open">
     <CrayonBox seed={21} style={styles.card} testID="couple-home-milestone">
       <View style={styles.row}>
         {/* 형광펜 밑줄 — 글자 아래 절반에 버터 띠 */}
@@ -58,10 +58,12 @@ export function MilestoneCard({ milestone }: { milestone: Milestone }) {
       )}
       <Text style={styles.date}>{formatDay(milestone.date, i18n.language)}</Text>
     </CrayonBox>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  pressed: { opacity: 0.7 },
   card: { paddingHorizontal: 20, paddingVertical: 16, gap: 10 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   titleWrap: { flexShrink: 1 },

@@ -27,6 +27,7 @@ import { AlbumTitle, type AlbumTab } from '@/components/couple/draw/AlbumTitle';
 import { CoupleDrawings } from '@/components/couple/draw/CoupleDrawings';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { logError } from '@/lib/errorLogger';
+import { recall, remember } from '@/lib/spaceCache';
 import { firstOfDayIndexes, groupByMonth } from '@/lib/couplePhotoDates';
 import {
   COUPLE_PHOTO_FREE_LIMIT, deletePhoto, isPhotoLimitError, listPhotos, uploadPhoto, type CouplePhoto,
@@ -110,8 +111,9 @@ function PhotosScreen({ title }: { title: ReactNode }) {
   // «+» 는 기둥 안쪽 오른쪽에(넓은 화면에서 화면 끝으로 밀려나지 않게)
   const fabRight = Math.max(SIDE, (width - COLUMN_MAX) / 2 + SIDE);
 
-  const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [photos, setPhotos] = useState<CouplePhoto[]>([]);
+  // 전에 읽은 이 상대의 사진이 있으면 먼저 보인다(화면은 상대마다 새로 만들어진다)
+  const [photos, setPhotos] = useState<CouplePhoto[]>(() => recall<CouplePhoto[]>('photos', spaceId) ?? []);
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>(() => (recall('photos', spaceId) ? 'ready' : 'loading'));
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [viewing, setViewing] = useState<CouplePhoto | null>(null);
@@ -128,6 +130,9 @@ function PhotosScreen({ title }: { title: ReactNode }) {
   }, [spaceId]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  // 지운 사진이 다음에 잠깐 다시 보이지 않게, 들고 있는 값도 화면과 맞춘다
+  useEffect(() => { if (spaceId && phase === 'ready') remember('photos', spaceId, photos); }, [spaceId, phase, photos]);
 
   /** 더 올릴 수 있는 장수(Pro 는 제한 없음) */
   const room = isPro ? Infinity : Math.max(0, COUPLE_PHOTO_FREE_LIMIT - photos.length);

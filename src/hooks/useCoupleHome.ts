@@ -10,6 +10,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { recall, remember } from '@/lib/spaceCache';
 import { nextMilestone, type Milestone } from '@/lib/coupleMilestones';
 import { pickQuestionView, type CoupleQuestionState, type QuestionView } from '@/lib/coupleQuestionDay';
 import { listCoupleAnniversaries } from '@/services/coupleAnniversaryService';
@@ -37,11 +38,25 @@ export interface CoupleHomeData {
   nudge: () => Promise<void>;
 }
 
+/** 이 공간에서 마지막으로 읽은 카드 값(상대를 다시 골랐을 때 먼저 보인다) */
+interface HomeCards {
+  milestone?: Milestone | null;
+  question?: CoupleQuestionState;
+  photos?: CouplePhoto[];
+}
+
+/** 카드 하나를 읽을 때마다 그것만 바꿔 들고 있는다 */
+function keep(spaceId: string, part: HomeCards): void {
+  remember('home', spaceId, { ...recall<HomeCards>('home', spaceId), ...part });
+}
+
 export function useCoupleHome(spaceId: string | null, startedOn: string | null): CoupleHomeData {
   const { t } = useTranslation();
-  const [milestone, setMilestone] = useState<Milestone | null>(null);
-  const [questionState, setQuestionState] = useState<CoupleQuestionState | null>(null);
-  const [photos, setPhotos] = useState<CouplePhoto[] | null>(null);
+  // 홈은 상대마다 새로 만들어진다(key = 공간 id) → 처음 값으로만 쓰면 된다
+  const [seen] = useState(() => recall<HomeCards>('home', spaceId));
+  const [milestone, setMilestone] = useState<Milestone | null>(seen?.milestone ?? null);
+  const [questionState, setQuestionState] = useState<CoupleQuestionState | null>(seen?.question ?? null);
+  const [photos, setPhotos] = useState<CouplePhoto[] | null>(seen?.photos ?? null);
   const [nudging, setNudging] = useState(false);
   const [nudgeNotice, setNudgeNotice] = useState<string | null>(null);
 
@@ -52,16 +67,22 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
       listCoupleAnniversaries(spaceId)
         .catch(() => [])
         .then((list) => {
-          setMilestone(nextMilestone(startedOn, list));
+          const next = nextMilestone(startedOn, list);
+          setMilestone(next);
+          keep(spaceId, { milestone: next });
           useWidgetCoupleStore.getState().setAnniversaries(spaceId, list);
         }),
       getQuestionState(spaceId)
         .then((state) => {
           setQuestionState(state);
+          keep(spaceId, { question: state });
           useWidgetCoupleStore.getState().setQuestion(spaceId, state);
         })
         .catch(() => setQuestionState(null)),
-      listPhotos(spaceId, HOME_PHOTOS).then(setPhotos).catch(() => setPhotos([])),
+      listPhotos(spaceId, HOME_PHOTOS)
+        .then((list) => { setPhotos(list); keep(spaceId, { photos: list }); })
+        // 못 읽었으면 보이던 사진을 그대로 둔다(처음이면 빈 카드)
+        .catch(() => setPhotos((old) => old ?? [])),
     ]);
   }, [spaceId, startedOn]);
 

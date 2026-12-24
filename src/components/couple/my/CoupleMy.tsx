@@ -156,9 +156,9 @@ export function CoupleMy({ couple }: CoupleMyProps) {
             <CrayonRow
               label={t('couple.my_started_on')}
               value={couple.startedOn ? formatDay(couple.startedOn, i18n.language) : t('couple.my_set')}
-              last
             />
           </StartedOnPicker>
+          <CrayonRow label={t('couple.a_title')} onPress={() => router.push('/couple/anniversaries')} testID="couple-my-anniversaries" last />
         </CrayonBox>
         {notice && <Text style={styles.notice}>{notice}</Text>}
 

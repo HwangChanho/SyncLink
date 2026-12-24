@@ -163,6 +163,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       onPickDate={(v) => { void handlePickDate(v); }}
       onCall={(otherApp) => { void call(otherApp); }}
       onSwitch={many ? () => setSwitching(true) : undefined}
+      onOpenMilestone={() => router.push('/couple/anniversaries')}
       onNudge={() => { void home.nudge(); }}
       onOpenQuestion={() => router.push('/(tabs)/question')}
       onOpenToday={() => router.push('/(tabs)/calendar')}

@@ -94,6 +94,23 @@ describe('coupleStore 상대가 여럿일 때', () => {
     expect(current()).toBe('y');
   });
 
+  it('전에 보던 상대로 돌아오면 그 상대 것만 먼저 보이고(다시 읽게 «읽은 날»은 비움), 로그아웃하면 남지 않는다', async () => {
+    getMyCouples.mockResolvedValue({ linked: [linked('b'), linked('a')], waiting: null });
+    await refresh();
+    fillCache();
+    await selectCouple('a');
+    expect(cached()).toBe(0);
+    useTodoStore.setState({ todos: [{ id: 'a의 할 일' }] as never });
+    await selectCouple('b');
+    expect(useTodoStore.getState().todos.map((x) => x.id)).toEqual(['t']);
+    expect(Object.keys(useEventStore.getState().eventsByDate)).toEqual(['2026-12-21']);
+    expect(useEventStore.getState().fetchedDateKeys.size).toBe(0);
+    reset();
+    await refresh();
+    await selectCouple('a');
+    expect(cached()).toBe(0);
+  });
+
   it('읽는 사이 상대를 바꾸면 앞 상대의 일정을 버리고 다시 읽는다', async () => {
     getMyCouples.mockResolvedValue({ linked: [linked('q'), linked('p')], waiting: null });
     await refresh();

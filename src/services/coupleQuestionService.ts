@@ -126,6 +126,11 @@ export async function getQuestion(questionId: number, locale: SupportedLocale): 
   if (error) throw error;
   const row = data?.[0];
   if (!row) return null;
+  return toQuestion(row, locale);
+}
+
+/** 화면 언어 본문이 없으면(번역 전) 한국어 원문 */
+function toQuestion(row: QuestionRow, locale: SupportedLocale): CoupleQuestion {
   const byLocale: Record<SupportedLocale, string | null> = {
     ko: row.body_ko, en: row.body_en, ja: row.body_ja, zh: row.body_zh,
   };
@@ -152,6 +157,36 @@ export async function getAnswers(spaceId: string, questionId: number): Promise<C
   const mine = rows.find((r) => r.user_id === userId);
   const partner = rows.find((r) => r.user_id !== userId);
   return { mine: mine ? toAnswer(mine) : null, partner: partner ? toAnswer(partner) : null };
+}
+
+/** 둘 다 답한 질문 하나 */
+export interface OpenedAnswer {
+  question: CoupleQuestion;
+  mine: string;
+  partner: string;
+}
+
+/**
+ * 둘 다 답한 질문 전부 — 최근 질문부터(질문은 순번대로 나온다).
+ * 질문은 120개라 나누어 읽지 않는다.
+ * @param spaceId - 커플 공간 id
+ * @param locale  - 화면 언어
+ */
+export async function listOpenedAnswers(spaceId: string, locale: SupportedLocale): Promise<OpenedAnswer[]> {
+  const userId = await requireUserId();
+  const { data, error } = await supa
+    .from('couple_answers').select('user_id, body, question:couple_questions(id, body_ko, body_en, body_ja, body_zh)')
+    .eq('space_id', spaceId).order('question_id', { ascending: false }) as {
+      data: { user_id: string; body: string; question: QuestionRow }[] | null; error: Error | null;
+    };
+  if (error) throw error;
+  const byQuestion = new Map<number, { question: CoupleQuestion; mine?: string; partner?: string }>();
+  for (const row of data ?? []) {
+    const pair = byQuestion.get(row.question.id) ?? { question: toQuestion(row.question, locale) };
+    pair[row.user_id === userId ? 'mine' : 'partner'] = row.body;
+    byQuestion.set(row.question.id, pair);
+  }
+  return [...byQuestion.values()].filter((p): p is OpenedAnswer => p.mine != null && p.partner != null);
 }
 
 /**

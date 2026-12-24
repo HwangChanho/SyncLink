@@ -3,7 +3,7 @@
  *
  *   - 앱: 누르면 날짜 모달(DateTimeModal, 날짜만)
  *   - 웹: 버튼 위에 투명한 <input type="date"> 를 겹쳐, 누르면 브라우저 달력이 바로 뜬다(showPicker)
- * 미래 날짜는 받지 않는다(오늘로 맞춘다 — 시작 화면과 같은 규칙).
+ * 미래 날짜는 받지 않는다(오늘로 맞춘다 — 시작 화면과 같은 규칙). 직접 넣는 기념일은 allowFuture 로 받는다.
  *
  * children 을 주면 «사귄 날 정하기» 버튼 대신 그것을 누름 부분으로 쓴다(마이의 «사귄 날» 줄).
  */
@@ -26,11 +26,13 @@ export interface StartedOnPickerProps {
    * 웹: 이 위에 투명 날짜 입력칸이 겹친다 · 앱: 누르면 날짜 모달.
    */
   children?: ReactNode | undefined;
+  /** 미래 날짜도 받는다(직접 넣는 기념일) */
+  allowFuture?: boolean | undefined;
   /** children 을 쓸 때 앱 누름 부분의 testID */
   testID?: string | undefined;
 }
 
-export function StartedOnPicker({ value, saving, onPick, children, testID }: StartedOnPickerProps) {
+export function StartedOnPicker({ value, saving, onPick, children, allowFuture = false, testID }: StartedOnPickerProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const today = new Date();
@@ -44,13 +46,13 @@ export function StartedOnPicker({ value, saving, onPick, children, testID }: Sta
           <input
             type="date"
             aria-label={t('couple.date_pick')}
-            max={todayKey}
+            max={allowFuture ? undefined : todayKey}
             value={value ?? ''}
             // 입력칸 글자 부분을 눌러도 달력이 뜨게(크롬은 아이콘을 눌러야만 뜬다)
             onClick={(e) => (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.()}
             onChange={(e) => {
               const v = (e.target as HTMLInputElement).value;
-              if (v) onPick(v > todayKey ? todayKey : v);
+              if (v) onPick(!allowFuture && v > todayKey ? todayKey : v);
             }}
             style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }}
             data-testid="couple-home-date-input"
@@ -72,7 +74,7 @@ export function StartedOnPicker({ value, saving, onPick, children, testID }: Sta
         onCancel={() => setOpen(false)}
         onConfirm={(d) => {
           setOpen(false);
-          onPick(formatLocalDate(d > today ? today : d));
+          onPick(formatLocalDate(!allowFuture && d > today ? today : d));
         }}
       />
     </View>

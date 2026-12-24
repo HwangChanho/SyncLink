@@ -76,6 +76,7 @@ export function CoupleHomeDemo() {
       )}
       onPickDate={prompt}
       onCall={prompt}
+      onOpenMilestone={prompt}
       onNudge={prompt}
       onOpenQuestion={prompt}
       onOpenToday={prompt}

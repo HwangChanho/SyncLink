@@ -26,10 +26,12 @@ export interface CrayonScreenProps {
   children: ReactNode;
   /** 뒤로 — 없으면 앞 화면(돌아갈 곳이 없으면 마이) */
   onBack?: (() => void) | undefined;
+  /** false = 내용이 스스로 스크롤한다(긴 목록) — 폭·여백도 내용이 정한다 */
+  scroll?: boolean | undefined;
   testID?: string | undefined;
 }
 
-export function CrayonScreen({ title, children, onBack = goBack, testID }: CrayonScreenProps) {
+export function CrayonScreen({ title, children, onBack = goBack, scroll = true, testID }: CrayonScreenProps) {
   const { t } = useTranslation();
   const keyboard = useAndroidKeyboardInset(false);
   return (
@@ -43,9 +45,11 @@ export function CrayonScreen({ title, children, onBack = goBack, testID }: Crayo
         <View style={styles.back} />
       </View>
       <KeyboardAvoidingView style={[styles.flex, { paddingBottom: keyboard }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.column} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          {children}
-        </ScrollView>
+        {scroll ? (
+          <ScrollView contentContainerStyle={styles.column} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            {children}
+          </ScrollView>
+        ) : children}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

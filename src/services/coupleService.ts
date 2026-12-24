@@ -29,6 +29,8 @@ export interface CoupleSummary {
   startedOn: string | null;
   /** 상대 — 아직 안 들어왔으면 null(혼자 기다리는 중) */
   partner: CouplePerson | null;
+  /** 둘이 된 때(늦게 들어온 사람의 가입 시각, ISO) — 방금 시작해 아직 안 읽었으면 없다 */
+  linkedAt?: string | undefined;
 }
 
 /** 초대 미리보기 상태(096·097 preview_couple_invite.status 와 1:1). requested = 내가 수락했고 부른 사람의 확인을 기다리는 중 */
@@ -100,8 +102,8 @@ export async function getMyCouples(): Promise<MyCouples> {
 
   // 1) 내가 속한 공간 id
   const { data: memberships, error: mErr } = await supa
-    .from('space_members').select('space_id').eq('user_id', userId) as {
-      data: { space_id: string }[] | null; error: Error | null;
+    .from('space_members').select('space_id, joined_at').eq('user_id', userId) as {
+      data: { space_id: string; joined_at: string }[] | null; error: Error | null;
     };
   if (mErr) throw mErr;
   const mine = (memberships ?? []).map((m) => m.space_id);
@@ -117,8 +119,8 @@ export async function getMyCouples(): Promise<MyCouples> {
 
   // 3) 상대들(나 말고 다른 구성원)과 그 프로필 — 공개 프로필 뷰(077)만 읽는다
   const { data: members, error: pErr } = await supa
-    .from('space_members').select('space_id, user_id').in('space_id', spaces.map((s) => s.id)).neq('user_id', userId) as {
-      data: { space_id: string; user_id: string }[] | null; error: Error | null;
+    .from('space_members').select('space_id, user_id, joined_at').in('space_id', spaces.map((s) => s.id)).neq('user_id', userId) as {
+      data: { space_id: string; user_id: string; joined_at: string }[] | null; error: Error | null;
     };
   if (pErr) throw pErr;
   const partnerOf = new Map((members ?? []).map((m) => [m.space_id, m.user_id]));
@@ -135,12 +137,14 @@ export async function getMyCouples(): Promise<MyCouples> {
 
   const all = spaces.map((space): CoupleSummary => {
     const id = partnerOf.get(space.id);
+    const joined = [...(memberships ?? []), ...(members ?? [])].filter((m) => m.space_id === space.id).map((m) => m.joined_at);
     return {
       spaceId: space.id,
       inviteCode: space.invite_code,
       startedOn: space.couple_started_on,
       // 프로필을 못 찾아도 상대는 있는 것이다(화면이 빈 이름을 «상대»로 바꾼다)
       partner: id ? people.get(id) ?? { id, nickname: '', avatarUrl: null } : null,
+      linkedAt: id ? joined.sort().at(-1) : undefined,
     };
   });
   return { linked: all.filter((c) => c.partner), waiting: all.find((c) => !c.partner) ?? null };

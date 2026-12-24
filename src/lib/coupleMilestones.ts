@@ -112,18 +112,14 @@ function nextCustom(item: MilestoneAnniversary, today: Date): Milestone | null {
 }
 
 /**
- * 다음 기념일 하나.
- *
- * @param startedOn     - 사귄 날 'YYYY-MM-DD'(null = 아직 안 정함 → 100일·주년 후보 없음)
- * @param anniversaries - 직접 넣은 기념일들
- * @param now           - 지금(시험용 주입). 기본 = 지금
- * @returns 가장 가까운 기념일. 후보가 하나도 없으면 null(카드를 숨긴다)
+ * 다가오는 기념일 전부 — 다음 100일 단위 하나 · 다음 주년 하나 · 직접 넣은 것마다 다음 날 하나, 가까운 순.
+ * (인자는 nextMilestone 과 같다)
  */
-export function nextMilestone(
+export function upcomingMilestones(
   startedOn: string | null,
   anniversaries: readonly MilestoneAnniversary[],
   now: Date = new Date(),
-): Milestone | null {
+): Milestone[] {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const candidates: Milestone[] = [];
 
@@ -137,8 +133,23 @@ export function nextMilestone(
     if (m) candidates.push(m);
   }
 
-  candidates.sort((a, b) => a.daysLeft - b.daysLeft || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
-  return candidates[0] ?? null;
+  return candidates.sort((a, b) => a.daysLeft - b.daysLeft || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
+}
+
+/**
+ * 다음 기념일 하나.
+ *
+ * @param startedOn     - 사귄 날 'YYYY-MM-DD'(null = 아직 안 정함 → 100일·주년 후보 없음)
+ * @param anniversaries - 직접 넣은 기념일들
+ * @param now           - 지금(시험용 주입). 기본 = 지금
+ * @returns 가장 가까운 기념일. 후보가 하나도 없으면 null(카드를 숨긴다)
+ */
+export function nextMilestone(
+  startedOn: string | null,
+  anniversaries: readonly MilestoneAnniversary[],
+  now: Date = new Date(),
+): Milestone | null {
+  return upcomingMilestones(startedOn, anniversaries, now)[0] ?? null;
 }
 
 // ─── 캘린더용: 한 달 안의 기념일 칸 ─────────────────────────────────────────────

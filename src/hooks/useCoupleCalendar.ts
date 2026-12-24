@@ -11,6 +11,7 @@ import { useFocusEffect } from 'expo-router';
 import { getViewRange } from '@/lib/calendarRange';
 import { formatLocalDate } from '@/lib/coupleDays';
 import type { MilestoneAnniversary } from '@/lib/coupleMilestones';
+import { recall, remember } from '@/lib/spaceCache';
 import { listCoupleAnniversaries } from '@/services/coupleAnniversaryService';
 import { listDayCovers } from '@/services/couplePhotoService';
 import { useEventStore } from '@/stores/eventStore';
@@ -25,8 +26,8 @@ import { useTodoStore } from '@/stores/todoStore';
 export function useCoupleCalendar(spaceId: string, year: number, month0: number) {
   const fetchEvents = useEventStore((s) => s.fetchEvents);
   const fetchTodos = useTodoStore((s) => s.fetchTodos);
-  const [anniversaries, setAnniversaries] = useState<MilestoneAnniversary[]>([]);
-  const [covers, setCovers] = useState<Record<string, string | null>>({});
+  const [anniversaries, setAnniversaries] = useState<MilestoneAnniversary[]>(() => recall('anniversaries', spaceId) ?? []);
+  const [covers, setCovers] = useState<Record<string, string | null>>(() => recall(`covers-${year}-${month0}`, spaceId) ?? {});
   /** 가장 최근 요청 번호 — 늦게 온 옛 달 응답이 새 달 사진을 덮지 않게 */
   const seq = useRef(0);
 
@@ -41,12 +42,13 @@ export function useCoupleCalendar(spaceId: string, year: number, month0: number)
     void fetchTodos({ contentType: 'todo', dueAfter: first, dueBefore: last, withSpaceId: spaceId });
 
     listCoupleAnniversaries(spaceId)
-      .then((list) => { if (mine === seq.current) setAnniversaries(list); })
+      .then((list) => { remember('anniversaries', spaceId, list); if (mine === seq.current) setAnniversaries(list); })
       .catch(() => { /* 기념일을 못 읽으면 100일·주년만 보인다 */ });
     listDayCovers(spaceId, formatLocalDate(first), formatLocalDate(last))
       .then((list) => {
-        if (mine !== seq.current) return;
-        setCovers(Object.fromEntries(list.map((p) => [p.takenOn, p.url])));
+        const byDay = Object.fromEntries(list.map((p) => [p.takenOn, p.url]));
+        remember(`covers-${year}-${month0}`, spaceId, byDay);
+        if (mine === seq.current) setCovers(byDay);
       })
       .catch(() => { if (mine === seq.current) setCovers({}); });
   }, [spaceId, year, month0, fetchEvents, fetchTodos]);

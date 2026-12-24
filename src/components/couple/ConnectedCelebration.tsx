@@ -4,6 +4,7 @@
  * 따로 화면을 만들지 않는다 — 누를 것 없이 떴다가 사라진다(화면을 탭하면 바로 닫힌다).
  * 커플마다 한 번만: 본 적 있는 커플 공간 id 를 기기에 기록한다(두 사람 각자 자기 폰에서 한 번씩).
  * 초대한 쪽은 앱을 다시 열거나 앞으로 가져올 때(useCoupleGate 의 다시 읽기) 상대가 들어온 걸 보고 뜬다.
+ * 연결된 지 7일이 지난 사이는 띄우지 않는다 — 새 휴대폰·다시 설치면 기록이 없어 오래된 사이에도 «연결!»이 떴다.
  * 햅틱: 연결 축하는 햅틱을 쓰는 세 순간 중 하나(계획서 «모션·햅틱»).
  */
 import { useEffect, useState } from 'react';
@@ -20,6 +21,8 @@ import { HeartMark, SeatPair } from './CoupleArt';
 
 /** 본 축하를 기록하는 키 앞부분(+ 커플 공간 id) */
 const SEEN_PREFIX = '@uriharu/celebrated/';
+/** 이만큼 지난 연결은 축하하지 않는다 */
+const FRESH_MS = 7 * 86_400_000;
 /** 떠 있는 시간 */
 const SHOW_MS = 2000;
 
@@ -41,10 +44,12 @@ export function ConnectedCelebration() {
 
   const spaceId = couple?.spaceId ?? null;
   const hasPartner = !!couple?.partner;
+  const linkedAt = couple?.linkedAt;
 
   // 상대가 들어온 커플인데 아직 축하를 안 봤으면 띄운다
   useEffect(() => {
     if (!spaceId || !hasPartner) return undefined;
+    if (linkedAt && Date.now() - Date.parse(linkedAt) > FRESH_MS) return undefined;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     void (async () => {
@@ -61,7 +66,7 @@ export function ConnectedCelebration() {
       if (timer) clearTimeout(timer);
       setVisible(false); // 떠 있는 사이 상대가 바뀌면 시계가 멈춰 안 닫힌다
     };
-  }, [spaceId, hasPartner]);
+  }, [spaceId, hasPartner, linkedAt]);
 
   if (!visible || !couple?.partner) return null;
 

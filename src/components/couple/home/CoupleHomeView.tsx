@@ -61,6 +61,8 @@ export interface CoupleHomeViewProps {
   onCall: (otherApp?: boolean) => void;
   /** 상대 바꾸기 — 상대가 둘 이상일 때만 */
   onSwitch?: (() => void) | undefined;
+  /** 기념일 카드를 눌렀을 때(실제 = 기념일 화면 · 예시 = 로그인 안내) */
+  onOpenMilestone: () => void;
   onNudge: () => void;
   onOpenQuestion: () => void;
   onOpenToday: () => void;
@@ -76,7 +78,7 @@ export function CoupleHomeView(props: CoupleHomeViewProps) {
   const {
     myName, partnerName, startedOn, milestone, questionView, questionState, nudging, nudgeNotice,
     todayItems, todayLoading, photos, savingDate, notice, badge, afterHero, location, refreshing, onRefresh,
-    onPickDate, onCall, onSwitch, onNudge, onOpenQuestion, onOpenToday, onCompleteTodo, onOpenPhotos, onDraw,
+    onPickDate, onCall, onSwitch, onOpenMilestone, onNudge, onOpenQuestion, onOpenToday, onCompleteTodo, onOpenPhotos, onDraw,
   } = props;
 
   return (
@@ -101,7 +103,7 @@ export function CoupleHomeView(props: CoupleHomeViewProps) {
         />
         {afterHero}
         {notice && <Text style={styles.notice}>{notice}</Text>}
-        {milestone && <MilestoneCard milestone={milestone} />}
+        {milestone && <MilestoneCard milestone={milestone} onOpen={onOpenMilestone} />}
         {location}
         <QuestionCard
           view={questionView}

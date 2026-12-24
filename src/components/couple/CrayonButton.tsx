@@ -57,7 +57,8 @@ export function CrayonButton({
       accessibilityState={{ disabled: inactive, busy: loading }}
       testID={testID}
     >
-      <Animated.View style={[animatedStyle, inactive && styles.dim]}>
+      {/* 흐린 단추: Android 는 겹친 그림마다 따로 흐려 테두리가 두 겹으로 비친다 → 한 장으로 합쳐 흐린다 */}
+      <Animated.View style={[animatedStyle, inactive && styles.dim]} needsOffscreenAlphaCompositing={inactive}>
         <CrayonBox fill={look.fill} stroke={look.stroke} radius={28} seed={label.length + 3} style={styles.box}>
           {loading ? (
             <ActivityIndicator color={look.text} />

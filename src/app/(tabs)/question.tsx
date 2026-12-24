@@ -13,7 +13,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -24,6 +25,8 @@ import { Envelope, Seat } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { questionFontFor } from '@/constants/fonts';
 import { pickQuestionView, type CoupleQuestionState, type QuestionView } from '@/lib/coupleQuestionDay';
+import { toQuestionLocale } from '@/lib/coupleQuestionText';
+import { recall, remember } from '@/lib/spaceCache';
 import type { SupportedLocale } from '@/lib/i18n';
 import {
   CoupleNudgeError, getAnswers, getQuestion, getQuestionState, nudgePartner, saveAnswer, subscribeToAnswers,
@@ -44,14 +47,12 @@ const ANSWER_MAX = 2000;
 /** 빈 답 둘 */
 const NO_ANSWERS: CoupleAnswerPair = { mine: null, partner: null };
 
-/**
- * i18n 언어 값 → 질문 본문 언어.
- * @param language - 'ko'·'en-US' 등
- * @returns 지원 언어(모르는 언어면 'ko' — 질문 원문)
- */
-function toQuestionLocale(language: string): SupportedLocale {
-  const code = language.slice(0, 2).toLowerCase();
-  return code === 'en' || code === 'ja' || code === 'zh' ? code : 'ko';
+/** 이 공간에서 마지막으로 읽은 질문 화면(상대를 다시 골랐을 때 먼저 보인다) */
+interface SeenQuestion {
+  locale: SupportedLocale;
+  state: CoupleQuestionState;
+  question: CoupleQuestion | null;
+  answers: CoupleAnswerPair;
 }
 
 /**
@@ -76,17 +77,24 @@ function QuestionScreen() {
   const call = useCoupleCall();
   const locale = toQuestionLocale(i18n.language);
 
-  const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [qState, setQState] = useState<CoupleQuestionState | null>(null);
-  const [view, setView] = useState<QuestionView>({ kind: 'none' });
-  const [question, setQuestion] = useState<CoupleQuestion | null>(null);
-  const [answers, setAnswers] = useState<CoupleAnswerPair>(NO_ANSWERS);
+  // 전에 읽은 것이 지금도 같은 질문일 때만 먼저 보인다(날이 바뀌었거나 언어를 바꿨으면 새로 읽는다)
+  const [seen] = useState(() => {
+    const old = recall<SeenQuestion>('question', spaceId);
+    if (!old || old.locale !== locale) return null;
+    const oldView = pickQuestionView(old.state);
+    return (oldView.kind === 'none' ? null : oldView.questionId) === (old.question?.id ?? null) ? { ...old, view: oldView } : null;
+  });
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>(seen ? 'ready' : 'loading');
+  const [qState, setQState] = useState<CoupleQuestionState | null>(seen?.state ?? null);
+  const [view, setView] = useState<QuestionView>(seen?.view ?? { kind: 'none' });
+  const [question, setQuestion] = useState<CoupleQuestion | null>(seen?.question ?? null);
+  const [answers, setAnswers] = useState<CoupleAnswerPair>(seen?.answers ?? NO_ANSWERS);
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<'send' | 'nudge' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // 직전 모습 — «기다림 → 열림»으로 바뀌는 순간에만 햅틱을 낸다
-  const prevKind = useRef<QuestionView['kind'] | null>(null);
+  const prevKind = useRef<QuestionView['kind'] | null>(seen?.view.kind ?? null);
 
   /** 상태 → 오늘 모습 → (질문이 있으면) 본문·답을 읽는다 */
   const load = useCallback(async () => {
@@ -108,6 +116,7 @@ function QuestionScreen() {
       setView(next);
       setQuestion(q);
       setAnswers(a);
+      remember<SeenQuestion>('question', spaceId, { locale, state, question: q, answers: a });
       setPhase('ready');
     } catch {
       setPhase('error');
@@ -185,8 +194,23 @@ function QuestionScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Text style={styles.title} accessibilityRole="header">{t('couple.q_title')}</Text>
-          {question && <Text style={styles.number}>#{question.id}</Text>}
+          <View style={styles.titleRow}>
+            <Text style={styles.title} accessibilityRole="header">{t('couple.q_title')}</Text>
+            {question && <Text style={styles.number}>#{question.id}</Text>}
+          </View>
+          {/* 둘 다 답한 질문이 생기면 — 지난 답 모아 보기 */}
+          {(qState?.doneCount ?? 0) > 0 && (
+            <Pressable
+              onPress={() => router.push('/couple/answers')}
+              hitSlop={12}
+              style={({ pressed }) => [styles.past, pressed && styles.pressed]}
+              accessibilityRole="button"
+              testID="couple-question-past"
+            >
+              <Text style={styles.pastText}>{t('couple.q_past')}</Text>
+              <Ionicons name="chevron-forward" size={16} color={CRAYON.inkSub} />
+            </Pressable>
+          )}
         </View>
         <PartnerTag />
 
@@ -312,7 +336,12 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingTop: 12 },
   title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 32, color: CRAYON.ink },
+  // 영어처럼 제목이 길면 제목 쪽이 줄고 «지난 답»은 한 줄을 지킨다
+  titleRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 },
   number: { fontSize: 14, color: CRAYON.inkSub },
+  past: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  pastText: { fontSize: 15, color: CRAYON.inkSub },
+  pressed: { opacity: 0.6 },
   loader: { marginTop: 48 },
   center: { alignItems: 'center', gap: 14, marginTop: 56 },
   retry: { width: 200 },

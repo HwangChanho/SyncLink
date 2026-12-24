@@ -11,8 +11,10 @@ import { listEndedCouples, type EndedCouple } from '@/services/coupleEndService'
 import { useEventStore } from '@/stores/eventStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useTodoStore } from '@/stores/todoStore';
+import type { EventSummary, Todo } from '@/types';
 import type { CouplePerson, CoupleSummary, MyCouples } from '@/services/coupleService';
 import { clearPendingInvite, readPendingInvite, savePendingInvite, takeInstallInvite } from '@/lib/coupleInvite';
+import { forgetSpaces, recall, remember } from '@/lib/spaceCache';
 import { hiddenSpaces, readCurrentSpace, saveCurrentSpace, setHiddenSpaces } from '@/lib/currentCouple';
 
 /** 불러오기 상태 — idle(아직 안 불러옴) · loading · ready(couple 값 확정) · error */
@@ -75,11 +77,15 @@ let chosen: string | null | undefined;
 const pickCurrent = ({ linked, waiting }: MyCouples, seen: CoupleSummary | null): CoupleSummary | null =>
   linked.find((c) => c.spaceId === chosen) ?? linked.find((c) => c.spaceId === seen?.spaceId) ?? linked[0] ?? waiting;
 
+/** 상대마다 마지막으로 읽어 둔 일정·할 일 */
+interface Agenda { eventsByDate: Record<string, EventSummary[]>; todos: Todo[] }
+
 /**
  * 지금 상대를 바꿀 때 함께 할 일.
  *   1. 다른 상대와의 공간을 일정 읽기에서 뺀다(서로 섞이지 않게)
  *   2. 보는 연결이 바뀌었으면(끊김·새로 연결·상대 바꿈) 읽어 둔 일정·할 일을 버린다 — 다른 상대 것이 섞여 있다.
  *      처음 읽을 때는 상대가 하나면 버리지 않는다: 막 읽어 온 오늘 일정이 지워졌다 다시 나타난다.
+ *      전에 보던 상대로 돌아오면 그때 것을 먼저 보인다(«읽은 날» 표시는 비워 화면이 곧바로 다시 읽는다).
  *   3. 상대가 둘 이상이면 고른 상대를 기기에 남긴다(그림 알림이 어느 그림을 위젯에 띄울지 본다)
  */
 function applyCurrent(prev: CoupleState, next: CoupleSummary | null, linked: CoupleSummary[]): void {
@@ -88,8 +94,15 @@ function applyCurrent(prev: CoupleState, next: CoupleSummary | null, linked: Cou
   void saveCurrentSpace(linked.length > 1 && next ? next.spaceId : null).catch(() => undefined);
   const mixed = prev.state === 'ready' ? prev.couple?.spaceId !== next?.spaceId : before !== hiddenSpaces();
   if (!mixed) return;
-  useEventStore.setState({ eventsByDate: {}, fetchedDateKeys: new Set() });
-  useTodoStore.setState({ todos: [] });
+  // 끊긴 상대 것은 들고 있지 않는다
+  if (prev.state === 'ready' && prev.couple && linked.some((c) => c.spaceId === prev.couple?.spaceId)) {
+    remember<Agenda>('agenda', prev.couple.spaceId, {
+      eventsByDate: useEventStore.getState().eventsByDate, todos: useTodoStore.getState().todos,
+    });
+  }
+  const seen = recall<Agenda>('agenda', next?.spaceId);
+  useEventStore.setState({ eventsByDate: seen?.eventsByDate ?? {}, fetchedDateKeys: new Set() });
+  useTodoStore.setState({ todos: seen?.todos ?? [] });
 }
 
 export const useCoupleStore = create<CoupleState>((set, get) => ({
@@ -159,6 +172,7 @@ export const useCoupleStore = create<CoupleState>((set, get) => ({
     await clearPendingInvite();
   },
   reset: () => {
+    forgetSpaces();
     setHiddenSpaces([]);
     set({ couple: null, couples: [], waiting: null, ended: [], joinRequests: [], state: 'idle' });
   },

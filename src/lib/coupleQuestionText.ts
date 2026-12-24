@@ -3,6 +3,17 @@
  */
 import type { TFunction } from 'i18next';
 import type { QuestionView } from './coupleQuestionDay';
+import type { SupportedLocale } from './i18n';
+
+/**
+ * i18n 언어 값 → 질문 본문 언어.
+ * @param language - 'ko'·'en-US' 등
+ * @returns 지원 언어(모르는 언어면 'ko' — 질문 원문)
+ */
+export function toQuestionLocale(language: string): SupportedLocale {
+  const code = language.slice(0, 2).toLowerCase();
+  return code === 'en' || code === 'ja' || code === 'zh' ? code : 'ko';
+}
 
 /**
  * @param view        - 오늘 보여 줄 모습(pickQuestionView)

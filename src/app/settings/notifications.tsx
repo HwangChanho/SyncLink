@@ -1,5 +1,5 @@
 /**
- * 알림 설정 — 스위치 하나: 상대가 일정을 넣거나 고치면 알림.
+ * 알림 설정 — 상대가 일정을 넣거나 고치면 알림 · 기념일 알림(앱만, 이 휴대폰에만 저장 — 2.2).
  *
  * 저장: users.notification_preferences.space_activity (authService.updateNotificationPreferences)
  * 🔴 옛 화면의 «일정 리마인더»(event_reminder)·«공유 일정 알림»(event_share) 스위치는 뺐다(12-21) —
@@ -32,7 +32,9 @@ import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   type NotificationPreferences,
 } from '@/services/authService';
+import { milestoneRemindersOn, setMilestoneRemindersOn, syncMilestoneReminders } from '@/services/milestoneReminderService';
 import { useAuthStore } from '@/stores/authStore';
+import { useCoupleStore } from '@/stores/coupleStore';
 
 export default function NotificationsSettingsScreen() {
   const { t } = useTranslation();
@@ -103,6 +105,20 @@ export default function NotificationsSettingsScreen() {
     }
   }, [setUser]);
 
+  // ── 기념일 알림(기기 알림이라 이 휴대폰에만 저장한다) ─────────────────────────
+  const [milestones, setMilestones] = useState(true);
+  useEffect(() => { milestoneRemindersOn().then(setMilestones).catch(() => undefined); }, []);
+  const toggleMilestones = useCallback(async (value: boolean) => {
+    setMilestones(value);
+    setFailed(false);
+    try {
+      await setMilestoneRemindersOn(value);
+      await syncMilestoneReminders(useCoupleStore.getState().couples, t);
+    } catch {
+      setFailed(true);
+    }
+  }, [t]);
+
   const label = t('notification.partner_change');
   return (
     <CrayonScreen title={t('couple.my_notifications')}>
@@ -110,8 +126,15 @@ export default function NotificationsSettingsScreen() {
         <CrayonRow
           label={label}
           right={<CrayonSwitch value={pending ?? saved} onChange={(v) => { void toggle(v); }} disabled={pending !== null} label={label} testID="notif-partner-change" />}
-          last
+          last={Platform.OS === 'web'}
         />
+        {Platform.OS !== 'web' && (
+          <CrayonRow
+            label={t('couple.r_toggle')}
+            right={<CrayonSwitch value={milestones} onChange={(v) => { void toggleMilestones(v); }} label={t('couple.r_toggle')} testID="notif-milestones" />}
+            last
+          />
+        )}
       </CrayonBox>
       {failed && <Text style={styles.error}>{t('notification.save_failed')}</Text>}
 

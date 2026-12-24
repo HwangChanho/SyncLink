@@ -444,7 +444,7 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     if (remaining <= 0) {
       Alert.alert(
         t('nl.attach_image', { defaultValue: '사진 첨부' }),
-        `사진은 한 번에 ${MAX_NL_IMAGES}장까지 보낼 수 있어요.`,
+        t('nl.attach_image_max', { max: MAX_NL_IMAGES }),
       );
       return;
     }

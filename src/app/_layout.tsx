@@ -49,6 +49,8 @@ import { useWebPush } from '@/hooks/useWebPush';
 import { useWidgetSync } from '@/hooks/useWidgetSync';
 // 2.0: 서버 알림(콕 찌르기) 언어 = 앱 언어
 import { usePushLocaleSync } from '@/hooks/usePushLocaleSync';
+import { useMilestoneReminders } from '@/hooks/useMilestoneReminders';
+import { clearMilestoneReminders } from '@/services/milestoneReminderService';
 import { useReminderSync } from '@/hooks/useReminderSync';
 import { PinPad } from '@/components/common/PinPad';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
@@ -431,6 +433,10 @@ function openNotification(data: Record<string, unknown>, router: ReturnType<type
       // 2.0 콕 찌르기(085 → dispatch-notifications) — 오늘의 질문으로
       router.push('/(tabs)/question');
       break;
+    case 'milestone':
+      // 기념일 기기 알림(milestoneReminderService)
+      router.push('/couple/anniversaries');
+      break;
     case 'couple_drawing':
       // 상대가 그림을 보냄(092) — 낙서장으로
       router.push('/(tabs)/photos?tab=drawings');
@@ -529,6 +535,8 @@ export default function RootLayout() {
 
   // 2.0: 로그인한 동안 앱 언어를 서버에 맞춰 둔다(콕 찌르기 알림을 받는 사람 언어로).
   usePushLocaleSync();
+  // 기념일 기기 알림(7일 전·그날 아침)
+  useMilestoneReminders();
   // 기기 알림을 서버 일정과 맞춘다(상대가 옮기거나 지운 일정)
   useReminderSync();
 
@@ -673,6 +681,7 @@ export default function RootLayout() {
         // 로그아웃/회원탈퇴(세션 null) 시 로컬 데이터 캐시도 비운다. 안 비우면 탈퇴 후
         // 재로그인해도 이전 계정의 일정·할일·스페이스·Pro 배지가 화면에 그대로 남았다
         // (2026-06-07 실측 "탈퇴하고 재로그인해도 그대로 남음" — 재설치 없이 깨끗해지게).
+        clearMilestoneReminders().catch((err) => { void logError({ context: 'rootLayout.clearMilestoneReminders', error: err }); });
         useEventStore.setState({ eventsByDate: {} });
         useTodoStore.setState({ todos: [], notes: [] });
         useSubscriptionStore.getState().setPlan('free');
