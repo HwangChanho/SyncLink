@@ -156,27 +156,31 @@ export async function getEventsInRange(range: DateRange): Promise<EventSummary[]
 
   if (memberError) throw memberError;
 
-  // 상대가 여럿이면 지금 보고 있지 않은 상대의 일정은 뺀다(097)
-  const mySpaceIds = (myMemberships ?? []).map(m => m.space_id).filter(id => !hiddenSpaces().has(id));
+  const mySpaceIds = (myMemberships ?? []).map(m => m.space_id);
   if (mySpaceIds.length === 0) return ownSummaries;
 
   // ─── 3. Event IDs shared to my spaces ─────────────────────────────────
   const { data: sharedRefs, error: shareError } = await supa
     .from('event_shares')
-    .select('event_id')
+    .select('event_id, space_id')
     .in('space_id', mySpaceIds) as {
-      data: { event_id: string }[] | null;
+      data: { event_id: string; space_id: string }[] | null;
       error: Error | null;
     };
 
   if (shareError) throw shareError;
 
-  // Deduplicate and exclude own events
-  const sharedEventIds = [
-    ...new Set((sharedRefs ?? []).map(r => r.event_id).filter(id => !ownEventIds.has(id))),
-  ];
+  // 상대가 여럿이면 지금 보고 있지 않은 상대와의 일정은 뺀다(097) — 상대가 넣은 것도, 내가 그 상대와 보려고 넣은 것도.
+  // 아무와도 공유하지 않은 내 일정은 누구를 보고 있든 남는다.
+  const hidden = hiddenSpaces();
+  const shownIds = new Set((sharedRefs ?? []).filter(r => !hidden.has(r.space_id)).map(r => r.event_id));
+  const elsewhere = new Set((sharedRefs ?? []).map(r => r.event_id).filter(id => !shownIds.has(id)));
+  const own = ownSummaries.filter(e => !elsewhere.has(e.id));
 
-  if (sharedEventIds.length === 0) return ownSummaries;
+  // Exclude own events
+  const sharedEventIds = [...shownIds].filter(id => !ownEventIds.has(id));
+
+  if (sharedEventIds.length === 0) return own;
 
   // ─── 4. Fetch shared events within range ──────────────────────────────
   const { data: sharedRows, error: sharedError } = await supa
@@ -188,7 +192,7 @@ export async function getEventsInRange(range: DateRange): Promise<EventSummary[]
 
   if (sharedError) throw sharedError;
 
-  if (!sharedRows || sharedRows.length === 0) return ownSummaries;
+  if (!sharedRows || sharedRows.length === 0) return own;
 
   // ─── 5. Resolve member colors for event owners ─────────────────────────
   const ownerIds = [...new Set(sharedRows.map(r => r.user_id))];
@@ -233,7 +237,7 @@ export async function getEventsInRange(range: DateRange): Promise<EventSummary[]
   );
 
   // ─── 6. Merge and sort ─────────────────────────────────────────────────
-  return [...ownSummaries, ...sharedSummaries].sort(
+  return [...own, ...sharedSummaries].sort(
     (a, b) => a.startAt.getTime() - b.startAt.getTime(),
   );
 }

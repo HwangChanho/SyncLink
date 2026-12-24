@@ -92,7 +92,8 @@ async function currentWidgetCouple(): Promise<WidgetCouple | null> {
     question?.spaceId === couple.spaceId ? question.state : null,
     i18n.t.bind(i18n),
   );
-  return built.question ? built : { ...built, question: previous?.question ?? null };
+  // 질문을 아직 못 읽었으면 앞서 저장한 것을 둔다 — 같은 상대의 것일 때만
+  return built.question || previous?.spaceId !== built.spaceId ? built : { ...built, question: previous.question };
 }
 
 /**

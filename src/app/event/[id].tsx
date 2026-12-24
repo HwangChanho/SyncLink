@@ -46,8 +46,10 @@ export default function EventScreen() {
     const { eventId, date } = splitOccurrenceId(id);
     setLoaded(null);
     setMissing(false);
-    Promise.all([getEventById(eventId), getReminders(eventId), loadCouple()])
-      .then(([event, reminders, couple]) => {
+    Promise.all([getEventById(eventId), getReminders(eventId)])
+      .then(async ([event, reminders]) => {
+        if (stale) return;
+        const couple = await loadCouple(event.sharedSpaceIds);
         if (stale) return;
         const onlyMe = event.isOwn && couple != null && !event.sharedSpaceIds.includes(couple.spaceId);
         const opened = draftFromEvent(event, date, reminders.map((r) => r.minutesBefore), onlyMe);

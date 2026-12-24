@@ -131,6 +131,14 @@ it('상대마다 따로 — 멈춘 상대는 빼고 보내고, 한쪽을 꺼도 
   expect(service.stopSharing).toHaveBeenLastCalledWith('s');
 });
 
+it('2.0 기록을 옮기는 사이에 누른 멈춤이 되돌아가지 않는다', async () => {
+  await AsyncStorage.setItem('@uriharu/location-share/v1', JSON.stringify({ partnerName: '도윤', digest: true, pausedUntil: null, sentAt: 0 }));
+  // 화면이 읽는 일과 멈추기가 겹친다 — 먼저 시작한 이관이 늦게 끝나게 한다
+  (service.listSharingSpaces as jest.Mock).mockImplementationOnce(() => new Promise((done) => { setTimeout(() => done(['s']), 20); }));
+  await Promise.all([readDeviceShares(), pauseLocation('s', PAUSED_BY_HAND)]);
+  expect((await readShare())?.pausedUntil).toBe(PAUSED_BY_HAND);
+});
+
 it('2.0 에서 켜 둔 사람은 그 상대에게 그대로 이어진다', async () => {
   await AsyncStorage.setItem('@uriharu/location-share/v1', JSON.stringify({ partnerName: '도윤', digest: true, pausedUntil: null, sentAt: 0 }));
   (service.listSharingSpaces as jest.Mock).mockRejectedValueOnce(new Error('끊김'));

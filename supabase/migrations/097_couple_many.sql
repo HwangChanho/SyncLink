@@ -12,6 +12,7 @@
 --   3. 다른 연결이 새지 않게: 구성원 줄은 같은 공간 것만 읽는다
 --   4. Pro: 고른 공간 하나에만
 --   5. 위치: 상대(공간)마다 한 줄·동의 하나
+--   6. 실시간 그리기: 두 상대의 그림이 한 현황에 섞이지 않게
 -- 시험: supabase/tests/097_couple_many_test.sql
 -- ============================================================================
 set local lock_timeout = '5s';
@@ -602,10 +603,18 @@ begin
 end;
 $$;
 
-/** 옛 앱용 — 켜 둔 전부에게 올린다. false = 켜 둔 곳이 없다 */
+/**
+ * 옛 앱용 — 켜 둔 한 사람에게 올린다. false = 켜 둔 곳이 없다(옛 앱은 이 답을 받으면 보내기를 멈춘다).
+ * 둘 이상에게 켰으면 새 앱을 쓰는 것이다 → 옛 앱 기기는 상대마다 멈춘 것을 모르므로 보내지 않게 한다.
+ */
 create or replace function public.couple_location_put(p_lat double precision, p_lng double precision, p_accuracy real, p_at timestamptz)
 returns boolean language sql security definer set search_path = ''
-as $$ select cardinality(public.couple_location_put_many(null, p_lat, p_lng, p_accuracy, p_at)) > 0; $$;
+as $$
+  select case
+    when (select count(*) from public.couple_locations l where l.user_id = (select auth.uid()) and l.sharing_enabled) > 1 then false
+    else cardinality(public.couple_location_put_many(null, p_lat, p_lng, p_accuracy, p_at)) > 0
+  end;
+$$;
 
 drop function public.couple_location_stop();
 /** 끄기 — 그 상대에게 준 위치와 내역을 지운다. p_space 가 없으면 전부(옛 앱·로그아웃) */
@@ -660,6 +669,75 @@ begin
   update public.couple_location_consents c set digested_at = now() from due where c.id = due.id;
 
   delete from public.couple_location_logs where provided_at < now() - interval '6 months';
+end;
+$$;
+
+
+-- ── 6. 실시간 그리기 ─────────────────────────────────────────────────────────
+-- 현황은 받는 사람마다 하나다 → 누구의 그림을 보여 주는 중인지 적어, 그동안 다른 상대의 획은 받지 않는다
+alter table public.live_drawing_devices add column if not exists showing_space uuid references public.spaces(id) on delete set null;
+comment on column public.live_drawing_devices.showing_space is '지금 현황에 보이는 그림의 커플 공간(097)';
+
+/** 그리는 사람의 획을 어디로 보낼지 정한다(093 과 같고, 다른 상대가 그리는 중이면 'none') */
+create or replace function public.live_drawing_target(p_sender uuid, p_space uuid, p_finish boolean)
+returns table (action text, token text, sender_name text, locale text, receiver uuid)
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  v_partner uuid;
+  v_locale  text;
+  v_name    text;
+  v_other   boolean;
+  d         public.live_drawing_devices;
+begin
+  select m.user_id, u.locale into v_partner, v_locale
+    from public.spaces s
+    join public.space_members me on me.space_id = s.id and me.user_id = p_sender
+    join public.space_members m  on m.space_id = s.id and m.user_id <> p_sender
+    join public.users u on u.id = m.user_id and u.push_enabled is not false
+   where s.id = p_space and s.type = 'couple' and s.couple_ended_at is null
+   limit 1;
+  if v_partner is not null then
+    select * into d from public.live_drawing_devices x where x.user_id = v_partner for update;
+  end if;
+
+  -- 다른 상대의 현황인가. 3분(STALE_AFTER) 넘게 새 획이 없으면 그만둔 것으로 보고 자리를 내준다
+  v_other := d.showing_space is not null and d.showing_space <> p_space;
+  if d.user_id is null
+     or (v_other and (p_finish
+                      or (coalesce(d.finished_at < d.started_at, true) and d.updated_at > now() - interval '3 minutes'))) then
+    return query select 'none', null::text, null::text, null::text, null::uuid;
+    return;
+  end if;
+  select coalesce(u.nickname, '') into v_name from public.users u where u.id = p_sender;
+
+  -- 떠 있는 현황 — 시스템이 8시간이면 끝내므로 그보다 오래된 토큰은 버린다
+  if not v_other and d.update_token is not null and d.started_at > now() - interval '8 hours' then
+    update public.live_drawing_devices x
+       set updated_at = now(),
+           finished_at  = case when p_finish then now() else x.finished_at end,
+           update_token = case when p_finish then null else x.update_token end
+     where x.user_id = v_partner;
+    return query select 'update', d.update_token, v_name, v_locale, v_partner;
+    return;
+  end if;
+  if p_finish then
+    -- 고칠 토큰이 아직 없다 — 끝났다고 적어 두면, 토큰이 올 때 앱이 스스로 내린다
+    update public.live_drawing_devices x set finished_at = now() where x.user_id = v_partner;
+    return query select 'none', null::text, null::text, null::text, null::uuid;
+    return;
+  end if;
+  -- 방금 띄웠으면 기다린다(획마다 새 현황이 하나씩 뜨지 않게)
+  if not v_other and d.started_at > now() - interval '30 seconds' and coalesce(d.finished_at < d.started_at, true) then
+    return query select 'wait', null::text, v_name, v_locale, v_partner;
+    return;
+  end if;
+  update public.live_drawing_devices x
+     set started_at = now(), updated_at = now(), finished_at = null, update_token = null, showing_space = p_space
+   where x.user_id = v_partner;
+  return query select 'start', d.start_token, v_name, v_locale, v_partner;
 end;
 $$;
 

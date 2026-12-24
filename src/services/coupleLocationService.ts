@@ -51,10 +51,13 @@ export function startSharing(spaceId: string, digest: boolean): Promise<void> {
   return rpc('couple_location_start', { p_space: spaceId, p_terms: LOCATION_TERMS.version, p_digest: digest, p_many: true });
 }
 
-/** 내가 위치를 켜 둔 공간들 */
+/**
+ * 내가 위치를 켜 둔 공간들
+ * @throws 못 읽었거나 누구인지 모를 때 — 망이 끊겨도 id 가 null 이라, 빈 목록으로 답하면 «다 꺼짐»으로 잘못 읽힌다
+ */
 export async function listSharingSpaces(): Promise<string[]> {
   const me = await getCurrentUserId();
-  if (!me) return [];
+  if (!me) throw new Error('not_authenticated');
   const { data, error } = await supa.from('couple_locations').select('space_id').eq('user_id', me) as {
     data: { space_id: string }[] | null; error: Error | null;
   };

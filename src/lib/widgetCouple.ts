@@ -25,6 +25,8 @@ export interface WidgetQuestion {
 
 /** 위젯이 그리는 «둘» 자료(iOS Swift 의 WidgetCouple 과 1:1) */
 export interface WidgetCouple {
+  /** 어느 상대의 자료인가 — 상대를 바꿨을 때 앞 상대의 질문을 이어 쓰지 않으려고(위젯은 읽지 않는다) */
+  spaceId: string;
   /** «지우 ♥ 도윤» */
   names: string;
   /** 사귄 날 'YYYY-MM-DD' — 아직 안 정했으면 null */
@@ -108,6 +110,7 @@ export function buildWidgetCouple(
   }
 
   return {
+    spaceId: couple.spaceId,
     names: `${myName || t('couple.me')} ♥ ${partnerName ?? '?'}`,
     startedOn: couple.startedOn,
     milestones,

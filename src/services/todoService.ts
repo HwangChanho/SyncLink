@@ -21,6 +21,7 @@ import { logError, serializePgError } from '@/lib/errorLogger';
 // 🔴 마감일(due_date)은 «기기 지역 달력 날짜» — toISOString 은 UTC 라 한국 자정이 전날로 저장됐다(12-21 캘린더 실측).
 //    읽을 때도 'YYYY-MM-DD' 를 new Date() 로 읽으면 UTC 자정이 되어 서쪽 시간대에서 하루 밀린다 → 지역 날짜로 읽는다.
 import { toDateKey } from '@/lib/calendarRange';
+import { hiddenSpaces } from '@/lib/currentCouple';
 import { parseLocalDate } from '@/lib/coupleDays';
 import type {
   Todo, TodoSummary, CreateTodoInput, UpdateTodoInput,
@@ -141,7 +142,9 @@ export async function getTodos(filter?: TodoFilter): Promise<TodoSummary[]> {
     };
 
   if (error) throw error;
-  return (data ?? []).map(toTodoSummary);
+  // 상대가 여럿이면 내 할 일이라도 다른 상대와 함께 보는 것은 뺀다(097)
+  const hidden = filter?.withSpaceId ? hiddenSpaces() : null;
+  return (data ?? []).filter((row) => !row.space_id || !hidden?.has(row.space_id)).map(toTodoSummary);
 }
 
 /**

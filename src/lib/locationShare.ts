@@ -42,8 +42,8 @@ export interface DeviceShare {
 /** 공간 id → 상태. 없는 공간은 이 휴대폰에서 안 켰다 */
 type DeviceShares = Record<string, DeviceShare>;
 
-/** @throws 2.0 의 기록을 옮기는 데 서버가 필요한데 못 읽었을 때 */
-export async function readDeviceShares(): Promise<DeviceShares> {
+/** 기기의 기록을 읽는다(2.0 기록이 남았으면 옮긴다). 옮길 때 쓰기도 하므로 아래 줄(queue) 안에서만 부른다 */
+async function load(): Promise<DeviceShares> {
   const raw = await AsyncStorage.getItem(KEY);
   if (raw) return JSON.parse(raw) as DeviceShares;
   const old = await AsyncStorage.getItem(OLD_KEY);
@@ -58,16 +58,22 @@ export async function readDeviceShares(): Promise<DeviceShares> {
 
 let queue: Promise<unknown> = Promise.resolve();
 
-/** 상태를 고친다 — 보내는 일과 화면의 멈추기가 겹쳐도 서로 지우지 않게 한 번에 하나씩 */
-function change(edit: (shares: DeviceShares) => void): Promise<void> {
-  const run = queue.then(async () => {
-    const shares = await readDeviceShares();
-    edit(shares);
-    await AsyncStorage.setItem(KEY, JSON.stringify(shares));
-  });
+/** 보내는 일과 화면의 멈추기가 겹쳐도 서로 지우지 않게 한 번에 하나씩 한다 */
+function inLine<T>(work: () => Promise<T>): Promise<T> {
+  const run = queue.then(work);
   queue = run.catch(() => undefined);
   return run;
 }
+
+/** @throws 2.0 의 기록을 옮기는 데 서버가 필요한데 못 읽었을 때 */
+export const readDeviceShares = (): Promise<DeviceShares> => inLine(load);
+
+/** 상태를 고친다 */
+const change = (edit: (shares: DeviceShares) => void): Promise<void> => inLine(async () => {
+  const shares = await load();
+  edit(shares);
+  await AsyncStorage.setItem(KEY, JSON.stringify(shares));
+});
 
 /**
  * 얼마나 정확히 잴까 — 100m 안팎이면 «어디쯤»으로 충분하고, GPS 를 계속 켜지 않아 배터리를 덜 쓴다.

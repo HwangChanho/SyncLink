@@ -32,6 +32,7 @@ jest.mock('@/lib/supabase', () => ({
 
 // ─── Imports ──────────────────────────────────────────────────────────────────
 
+import { setHiddenSpaces } from '@/lib/currentCouple';
 import { supabase, getCurrentUserId } from '@/lib/supabase';
 import {
   getTodos,
@@ -147,6 +148,14 @@ describe('todoService', () => {
       expect(result[0].id).toBe('todo-1');
       expect(result[0].title).toBe('테스트 할일');
       expect(result[0].isCompleted).toBe(false);
+    });
+
+    it('다른 상대와 함께 보는 내 할 일은 뺀다(097)', async () => {
+      const rows = [null, 'now', 'other'].map((space_id) => ({ ...mockTodoRow, id: String(space_id), space_id }));
+      (supabase.from as jest.Mock).mockReturnValue(makeChain({ data: rows, error: null }));
+      setHiddenSpaces(['other']);
+      const result = await getTodos({ withSpaceId: 'now' }).finally(() => setHiddenSpaces([]));
+      expect(result.map((t) => t.id)).toEqual(['null', 'now']);
     });
 
     it('filter.contentType 명시 시 해당 타입으로 쿼리', async () => {

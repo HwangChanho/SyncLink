@@ -200,15 +200,23 @@ describe('eventService', () => {
       expect(result[0]?.id).toBe('event-001');
     });
 
-    it('지금 보고 있지 않은 상대와의 공간은 묻지 않는다(097)', async () => {
-      const shares = makeChain({ data: [], error: null });
+    it('지금 보고 있지 않은 상대와의 일정은 내 것도 뺀다 — 나만 보는 것은 남는다(097)', async () => {
+      const mine = (id: string) => ({ ...mockEventRow, id });
+      const partners = makeChain({ data: [{ ...mockEventRow2, id: 'partner-now' }], error: null });
       (supabase.from as jest.Mock)
-        .mockReturnValueOnce(makeChain({ data: [], error: null }))
+        .mockReturnValueOnce(makeChain({ data: [mine('private'), mine('with-now'), mine('with-other')], error: null }))
         .mockReturnValueOnce(makeChain({ data: [{ space_id: 'now' }, { space_id: 'other' }], error: null }))
-        .mockReturnValueOnce(shares);
+        .mockReturnValueOnce(makeChain({ data: [
+          { event_id: 'with-now', space_id: 'now' }, { event_id: 'partner-now', space_id: 'now' },
+          { event_id: 'with-other', space_id: 'other' }, { event_id: 'partner-other', space_id: 'other' },
+        ], error: null }))
+        .mockReturnValueOnce(partners)
+        .mockReturnValue(makeChain({ data: [], error: null }));
       setHiddenSpaces(['other']);
-      await getEventsInRange(range).finally(() => setHiddenSpaces([]));
-      expect(shares.in).toHaveBeenCalledWith('space_id', ['now']);
+      const result = await getEventsInRange(range).finally(() => setHiddenSpaces([]));
+      expect(result.map((e) => e.id)).toEqual(['private', 'with-now', 'partner-now']);
+      // 다른 상대가 넣은 일정은 아예 묻지 않는다
+      expect(partners.in).toHaveBeenCalledWith('id', ['partner-now']);
     });
 
     it('공유 일정 없음: event_shares 빈 배열 → 내 일정만 반환', async () => {

@@ -108,6 +108,28 @@ begin
   select count(*), count(distinct space_id) into n, n2 from public.notifications_queue where recipient_user_id = a and type = 'couple_location_digest';
   if n = 2 and n2 = 2 then passes := passes + 1; res := res || 'T16 모아서 알림 상대마다 ok | '; else fails := fails + 1; res := res || 'T16 FAIL(' || n || '/' || n2 || ') | '; end if;
 
+  -- 옛 앱 기기: 둘 이상에게 켰으면 보내지 않고 «꺼짐»으로 답한다(그 기기는 멈춘다)
+  perform set_config('role', 'authenticated', true);
+  ok := public.couple_location_put(38, 128, 20, now() + interval '1 minute');
+  select count(*) into n from public.couple_locations where user_id = a and lat = 38;
+  perform set_config('role', 'none', true);
+  if not ok and n = 0 then passes := passes + 1; res := res || 'T24 옛 앱 기기는 여럿에게 안 보냄 ok | '; else fails := fails + 1; res := res || 'T24 FAIL(' || n || ') | '; end if;
+
+  -- ── 실시간 그리기: 먼저 그리는 상대의 것만 뜨고, 끝나면 다음 상대가 뜬다 ───
+  update public.users set push_enabled = true where id = a;
+  insert into public.live_drawing_devices (user_id, start_token) values (a, repeat('a', 64))
+  on conflict (user_id) do update set start_token = excluded.start_token, update_token = null, started_at = null, finished_at = null, showing_space = null;
+  select t.action into st from public.live_drawing_target(b, s1, false) t;
+  update public.live_drawing_devices set update_token = repeat('b', 64) where user_id = a;
+  select st || '/' || t.action into st from public.live_drawing_target(c, s2, false) t;
+  select st || '/' || t.action into st from public.live_drawing_target(c, s2, true) t;
+  select st || '/' || t.action into st from public.live_drawing_target(b, s1, false) t;
+  select st || '/' || t.action into st from public.live_drawing_target(b, s1, true) t;
+  -- 한 트랜잭션에서는 now() 가 같아 «끝낸 때 > 띄운 때»가 안 된다 → 띄운 때를 당긴다
+  update public.live_drawing_devices set started_at = started_at - interval '1 second' where user_id = a;
+  select st || '/' || t.action into st from public.live_drawing_target(c, s2, false) t;
+  if st = 'start/none/none/update/update/start' then passes := passes + 1; res := res || 'T25 그리기 안 섞임 ok | '; else fails := fails + 1; res := res || 'T25 FAIL(' || st || ') | '; end if;
+
   -- ── Pro: 고른 한 사람에게만(기본 = 먼저 연결된 b) ───────────────────────────
   if public._couple_plan(b) = 'pro' and public._couple_plan(c) = 'free' and public._couple_plan(a) = 'pro'
   then passes := passes + 1; res := res || 'T17 기본은 먼저 연결된 상대 ok | '; else fails := fails + 1; res := res || 'T17 FAIL | '; end if;
