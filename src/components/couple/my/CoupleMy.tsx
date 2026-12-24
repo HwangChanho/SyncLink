@@ -37,12 +37,12 @@ import { CRAYON, CRAYON_DISPLAY_FONT, SETTINGS_CARD } from '@/constants/coupleTh
 import { useProPartner } from '@/hooks/useProPartner';
 import { daysTogether, formatDay } from '@/lib/coupleDays';
 import { logError } from '@/lib/errorLogger';
-import * as authService from '@/services/authService';
 import * as coupleService from '@/services/coupleService';
 import type { CoupleSummary } from '@/services/coupleService';
 import { manageSubscriptions } from '@/services/purchaseService';
 import { getStoreUrl, openStoreListing } from '@/services/storeReviewService';
 import { useAuthStore } from '@/stores/authStore';
+import { saveMyName } from '@/stores/myNameStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 
@@ -60,7 +60,6 @@ export interface CoupleMyProps {
 export function CoupleMy({ couple }: CoupleMyProps) {
   const { t, i18n } = useTranslation();
   const user = useAuthStore((s) => s.user);
-  const setUser = useAuthStore((s) => s.setUser);
   const plan = useSubscriptionStore((s) => s.plan);
   const ownPlan = useSubscriptionStore((s) => s.ownPlan);
   const refreshCouple = useCoupleStore((s) => s.refresh);
@@ -76,18 +75,6 @@ export function CoupleMy({ couple }: CoupleMyProps) {
   const [savingDate, setSavingDate] = useState(false);
   /** 저장 실패 한 줄(사귄 날) */
   const [notice, setNotice] = useState<string | null>(null);
-
-  // ── 내 이름 저장 — 성공하면 store 의 내 정보도 바꿔 홈·질문 화면에 바로 반영 ──────────────
-  const saveName = useCallback(async (nickname: string): Promise<boolean> => {
-    try {
-      const updated = await authService.updateProfile({ nickname });
-      setUser(updated);
-      return true;
-    } catch (error) {
-      logError({ context: 'couple.my.nickname', error });
-      return false;
-    }
-  }, [setUser]);
 
   // ── 사귄 날 저장 — 홈과 같은 흐름(저장 → 커플 다시 읽기) ───────────────────────────────
   const pickDate = useCallback(async (value: string) => {
@@ -239,7 +226,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
         initialValue={myName}
         maxLength={20}
         onClose={() => setNameOpen(false)}
-        onSave={saveName}
+        onSave={saveMyName}
         testID="couple-my-name-sheet"
         inputTestID="couple-my-name-input"
         saveTestID="couple-my-name-save"

@@ -31,6 +31,7 @@ import * as coupleService from '@/services/coupleService';
 import type { CoupleInvitePreview, CoupleInviteErrorCode } from '@/services/coupleService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { useMyNameStore } from '@/stores/myNameStore';
 
 /** 미리보기 상태·수락 오류 → 안내 문구 키 */
 const MESSAGE_KEY: Partial<Record<CoupleInvitePreview['status'] | CoupleInviteErrorCode, string>> = {
@@ -157,9 +158,10 @@ export default function CoupleAcceptScreen() {
     return () => { stopped = true; clearInterval(timer); sub.remove(); };
   }, [waiting, code, goHomeConnected, showMessage]);
 
-  /** 수락 = 확인 요청 */
+  /** 수락 = 확인 요청. 부른 사람이 누군지 알아보게, 이름이 없으면 먼저 묻는다 */
   const handleAccept = useCallback(async () => {
     if (!code || view.kind !== 'ready') return;
+    if (!await useMyNameStore.getState().ensure()) return;
     const { inviter, spaceId } = view.preview;
     const name = inviter?.nickname ?? '';
     setAccepting(true);

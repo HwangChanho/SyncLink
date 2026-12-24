@@ -58,6 +58,7 @@ import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { GroupGoodbye } from '@/components/couple/GroupGoodbye';
 import { OtaAutoUpdater } from '@/components/common/OtaAutoUpdater';
 import { LoginPromptSheet } from '@/components/common/LoginPromptSheet';
+import { MyNameSheet } from '@/components/couple/MyNameSheet';
 import { useLoginPromptStore } from '@/stores/loginPromptStore';
 import { AppSplash } from '@/components/common/AppSplash';
 import { LoveLetter } from '@/components/couple/CoupleArt';
@@ -968,6 +969,8 @@ export default function RootLayout() {
         </Stack>
         {/* Guest soft sign-in nudge — driven by loginPromptStore, over the Stack. */}
         <LoginPromptSheet />
+        {/* 연결하기 전 «상대에게 보일 이름» — myNameStore 가 연다 */}
+        <MyNameSheet />
       </SafeAreaProvider>
       </View>
     </GestureHandlerRootView>

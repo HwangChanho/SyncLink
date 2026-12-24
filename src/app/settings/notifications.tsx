@@ -19,7 +19,6 @@ import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CrayonRow } from '@/components/couple/CrayonRow';
 import { CrayonScreen } from '@/components/couple/CrayonScreen';
 import { CrayonSwitch } from '@/components/couple/CrayonSwitch';
-import { APP_BRAND } from '@/constants/config';
 import { CRAYON, SETTINGS_CARD } from '@/constants/coupleTheme';
 import {
   requestWebPushPermission,
@@ -69,28 +68,15 @@ export default function NotificationsSettingsScreen() {
       // showAlert maps to window.alert on web; native Alert.alert sometimes
       // doesn't render under React Native Web.
       if (result === 'granted') {
-        showAlert('알림 활성화 완료', '이제 이 브라우저로 알림을 받습니다.');
-      } else if (result === 'denied') {
-        showAlert(
-          '알림 권한 필요',
-          '브라우저에서 이 사이트의 알림이 차단되어 있어 다시 요청할 수 없습니다.\n\n' +
-          '• Chrome: 주소창 왼쪽 자물쇠/정보 아이콘 → 알림 → 허용\n' +
-          `• Safari: 환경설정 → 웹사이트 → 알림 → ${APP_BRAND} → 허용\n` +
-          '• Firefox: 주소창 왼쪽 방패 아이콘 → 사이트 권한 → 알림 → 허용',
-        );
-      } else if (result === 'no-user') {
-        showAlert('로그인 필요', '먼저 로그인 후 다시 시도해 주세요.');
-      } else if (result === 'not-configured') {
-        showAlert('설정 누락', 'VAPID 공개키가 설정되지 않았습니다 (관리자 문의).');
-      } else if (result === 'unsupported') {
-        showAlert('미지원 브라우저', '이 브라우저는 웹 푸시를 지원하지 않습니다.');
+        showAlert(t('settings.notif_web_on'), t('settings.notif_web_on_body'));
       } else {
-        showAlert('등록 실패', '알림 등록 중 오류가 발생했습니다. 브라우저 콘솔의 [webpush] 로그를 확인해 주세요.');
+        const why = result === 'denied' ? 'allow' : result === 'unsupported' ? 'unsupported' : 'failed';
+        showAlert(t('settings.notif_web_enable'), t(`settings.notif_web_${why}`));
       }
     } finally {
       setWebPushBusy(false);
     }
-  }, []);
+  }, [t]);
 
   /** 스위치 — 먼저 바꿔 보이고 저장한다. 실패하면 되돌아가고 한 줄로 알린다 */
   const toggle = useCallback(async (value: boolean) => {
