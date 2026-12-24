@@ -22,6 +22,7 @@ import { Text } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { Polaroid } from '@/components/couple/Polaroid';
 import { PhotoViewer } from '@/components/couple/PhotoViewer';
+import { PartnerTag } from '@/components/couple/PartnerTag';
 import { AlbumTitle, type AlbumTab } from '@/components/couple/draw/AlbumTitle';
 import { CoupleDrawings } from '@/components/couple/draw/CoupleDrawings';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
@@ -86,7 +87,7 @@ function Album() {
     router.setParams({ tab: undefined });
   }, [params.tab]);
 
-  const title = <AlbumTitle tab={tab} onChange={setTab} />;
+  const title = <><AlbumTitle tab={tab} onChange={setTab} /><PartnerTag /></>;
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       {/* 사진 화면의 «+» 는 이 칸의 바닥 기준이라 아래 광고와 겹치지 않는다 */}

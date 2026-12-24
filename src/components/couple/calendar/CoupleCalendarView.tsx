@@ -24,13 +24,15 @@ export interface CoupleCalendarViewProps {
   onNext: () => void;
   /** 머리 위에 붙일 것(예시 표) */
   badge?: ReactNode | undefined;
+  /** 머리 바로 아래에 붙일 것(누구와의 캘린더인지) */
+  who?: ReactNode | undefined;
   /** 날짜 카드 아래(스크롤 안)에 붙일 것(예시의 «로그인하고…» 버튼) */
   afterDay?: ReactNode | undefined;
   /** 화면 아래 고정(스크롤 밖) — 자연어 입력창 */
   bottom?: ReactNode | undefined;
 }
 
-export function CoupleCalendarView({ monthTitle, grid, day, onPrev, onNext, badge, afterDay, bottom }: CoupleCalendarViewProps) {
+export function CoupleCalendarView({ monthTitle, grid, day, onPrev, onNext, badge, who, afterDay, bottom }: CoupleCalendarViewProps) {
   const { t } = useTranslation();
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -50,6 +52,7 @@ export function CoupleCalendarView({ monthTitle, grid, day, onPrev, onNext, badg
             <Ionicons name="chevron-forward" size={22} color={CRAYON.ink} />
           </Pressable>
         </View>
+        {who}
         <MonthGrid {...grid} />
         <DayCard {...day} />
         {afterDay}

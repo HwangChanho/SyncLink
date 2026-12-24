@@ -12,6 +12,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { PartnerTag } from '@/components/couple/PartnerTag';
 import { NLInputBar } from '@/components/nl/NLInputBar';
 import { CRAYON_PALETTE } from '@/constants/coupleTheme';
 import { useCoupleCalendar } from '@/hooks/useCoupleCalendar';
@@ -125,6 +126,7 @@ export function CoupleCalendar({ couple }: { couple: CoupleSummary }) {
     <>
       <CoupleCalendarView
         monthTitle={monthTitle}
+        who={<PartnerTag />}
         onPrev={() => move(-1)}
         onNext={() => move(1)}
         grid={{ weeks, todayKey, selectedKey, dots, covers, marks, onSelect: setSelectedKey }}

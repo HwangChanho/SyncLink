@@ -337,6 +337,7 @@ const zh = {
     later: '稍后',
     share_title: '우리하루 邀请',
     share_message: '{{name}}邀请你加入우리하루 💌\n{{link}}\n邀请码 {{code}}',
+    share_copied: '邀请已复制，粘贴发给对方吧。',
     enter_code_title: '邀请码',
     enter_code_placeholder: '6位邀请码',
     open: '打开',

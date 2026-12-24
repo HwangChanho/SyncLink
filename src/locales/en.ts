@@ -338,6 +338,7 @@ const en = {
     later: 'Later',
     share_title: '우리하루 invite',
     share_message: '{{name}} invited you to 우리하루 💌\n{{link}}\nCode {{code}}',
+    share_copied: 'Invite copied. Paste it to your partner.',
     enter_code_title: 'Invite code',
     enter_code_placeholder: '6-character code',
     open: 'Open',

@@ -33,6 +33,7 @@ import { useAndroidKeyboardInset } from '@/hooks/useAndroidKeyboardInset';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
+import { PartnerTag } from '@/components/couple/PartnerTag';
 import { CoupleRetry } from '@/components/couple/CoupleRetry';
 import { QuestionDemo } from '@/components/couple/demo/QuestionDemo';
 import { useAuthStore } from '@/stores/authStore';
@@ -187,6 +188,7 @@ function QuestionScreen() {
           <Text style={styles.title} accessibilityRole="header">{t('couple.q_title')}</Text>
           {question && <Text style={styles.number}>#{question.id}</Text>}
         </View>
+        <PartnerTag />
 
         {phase === 'loading' && <ActivityIndicator color={CRAYON.coral} style={styles.loader} />}
 

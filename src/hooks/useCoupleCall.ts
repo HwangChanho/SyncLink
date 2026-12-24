@@ -35,7 +35,9 @@ export function useCoupleCall(): (otherApp?: boolean) => Promise<boolean> {
     const name = nickname || t('couple.me');
     const link = buildCoupleInviteUrl(code);
     const sent = !otherApp && await sendKakaoInvite({ title: t('couple.accept_title', { name }), button: t('couple.card_accept'), url: link });
-    if (!sent) await openShareSheet(t('couple.share_title'), t('couple.share_message', { name, link, code }));
+    if (!sent && await openShareSheet(t('couple.share_title'), t('couple.share_message', { name, link, code }))) {
+      showAlert(t('couple.share_title'), t('couple.share_copied'));
+    }
     return true;
   }, [nickname, t]);
 }

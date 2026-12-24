@@ -337,6 +337,7 @@ const ja = {
     later: 'あとで',
     share_title: '우리하루 招待',
     share_message: '{{name}}さんが우리하루に招待しました 💌\n{{link}}\nコード {{code}}',
+    share_copied: '招待文をコピーしました。相手に貼り付けて送ってください。',
     enter_code_title: '招待コード',
     enter_code_placeholder: '6桁のコード',
     open: '開く',

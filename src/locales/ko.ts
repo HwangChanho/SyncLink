@@ -342,6 +342,7 @@ const ko = {
     later: '나중에',
     share_title: '우리하루 초대',
     share_message: '{{name}}님이 우리하루로 불렀어요 💌\n{{link}}\n코드 {{code}}',
+    share_copied: '초대 글을 복사했어요. 상대에게 붙여 넣어 보내 주세요.',
     enter_code_title: '초대 코드',
     enter_code_placeholder: '6자리 코드',
     open: '열기',

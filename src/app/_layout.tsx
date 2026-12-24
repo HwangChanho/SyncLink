@@ -706,9 +706,10 @@ export default function RootLayout() {
     // skip (Build 88 fix). 이후 checkProStatus 가 Purchases.getCustomerInfo
     // 호출 시 "no singleton" warning. debug build 의 LogBox overlay 에
     // 노이즈로 노출 → 빈 key 환경 (Android pre-launch) 에선 sync 자체 skip.
-    const rcKey = Platform.OS === 'ios'
-      ? process.env.EXPO_PUBLIC_RC_API_KEY_IOS
-      : process.env.EXPO_PUBLIC_RC_API_KEY_ANDROID;
+    // 웹은 결제가 없다 — Android 키로 초기화하면 오류로 끝나 결제한 회원도 Free 로 보였다. DB 만 읽는다.
+    const rcKey = Platform.OS === 'web' ? undefined
+      : Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_RC_API_KEY_IOS
+        : process.env.EXPO_PUBLIC_RC_API_KEY_ANDROID;
     if (!rcKey) {
       // RC 미설정 환경 — sync 건너뛰고 plan 은 DB 에서만 결정.
       (async () => {

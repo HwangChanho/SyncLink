@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { GoHome } from '@/components/common/GoHome';
 import { Text } from '@/components/common/AppText';
+import { CoupleRetry } from '@/components/couple/CoupleRetry';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CrayonRow } from '@/components/couple/CrayonRow';
 import { CoupleMap } from '@/components/couple/location/CoupleMap';
@@ -44,6 +45,7 @@ export default function CoupleLocationScreen() {
     return <LocationView key={couple.spaceId} spaceId={couple.spaceId} partnerName={couple.partner.nickname || t('couple.q_partner_default')} />;
   }
   if (couple) return <AloneIntro />;
+  if (state === 'error') return <CoupleRetry />;
   return state === 'ready' ? <GoHome /> : <View style={styles.wait}><ActivityIndicator color={CRAYON.coral} /></View>;
 }
 
