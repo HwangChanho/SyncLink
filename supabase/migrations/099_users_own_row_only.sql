@@ -1,0 +1,11 @@
+-- ============================================================================
+-- 099 회원 정보는 본인 줄만 읽는다 (2026-12-24)
+-- 목적: 함께 쓰는 공간의 구성원에게 users 줄 전체가 열려 있던 읽기 규칙을 거둔다.
+--       화면에 필요한 이름·사진은 077 의 member_profiles 뷰(id·nickname·avatar_url)로 읽는다.
+-- 영향: 본인 읽기(users_select_own)·고치기(users_update_own)는 그대로다.
+--       서버 함수는 service_role 이라 영향이 없다. 앱은 1.5.2 부터 상대 정보를 뷰로만 읽는다.
+-- 주의: member_profiles 의 범위 조건은 이제 이 규칙과 맞출 필요가 없다(뷰가 유일한 창구다).
+-- 되돌리기: create policy users_select_space_members on public.users for select
+--             using (id in (select get_space_member_ids(auth.uid())));
+-- ============================================================================
+drop policy if exists users_select_space_members on public.users;
