@@ -391,8 +391,11 @@ grant execute on function public.couple_invite_another(text, text) to authentica
 -- ── 3. 다른 연결이 새지 않게 ─────────────────────────────────────────────────
 -- 전에는 «나와 같은 공간에 있는 사람의 모든 구성원 줄»이 읽혀, 상대가 다른 공간에도 있다는 것이 보였다.
 drop policy space_members_select_own_spaces on public.space_members;
+-- 내 줄 조건은 빼면 안 된다: get_member_space_ids 는 stable 이라 같은 문장에서 방금 넣은 내 줄을 못 봐서,
+-- 앱의 createSpace(insert … returning)가 거절된다(011 과 같은 이유 · 시험 T26).
 create policy space_members_select_own_spaces on public.space_members for select
-  using (space_id in (select g.space_id from public.get_member_space_ids((select auth.uid())) g));
+  using (user_id = (select auth.uid())
+         or space_id in (select g.space_id from public.get_member_space_ids((select auth.uid())) g));
 
 
 -- ── 4. Pro — 고른 공간 하나에만 ───────────────────────────────────────────────

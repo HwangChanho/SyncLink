@@ -168,6 +168,19 @@ begin
   begin k := public.couple_invite_another('x', 'y'); n2 := 0; exception when insufficient_privilege then n2 := 1; end;
   if n = 1 and n2 = 1 then passes := passes + 1; res := res || 'T23 권한 막힘 ok | '; else fails := fails + 1; res := res || 'T23 FAIL | '; end if;
 
+  -- ── 앱의 createSpace 그대로: 회원 권한으로 공간·내 줄을 넣고 바로 돌려받는다 ──
+  -- 돌려받기(returning)는 읽기 정책도 지나야 한다 — 방금 넣은 내 줄이 보여야 커플을 시작할 수 있다.
+  perform set_config('role', 'none', true);
+  k := public._new_invite_code();
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  begin
+    insert into public.spaces (name, type, invite_code, created_by) values ('시험', 'couple', k, b) returning id into v;
+    insert into public.space_members (space_id, user_id, role, color) values (v, b, 'owner', '#EE8577') returning space_id into v;
+    ok := v is not null;
+  exception when others then ok := false; st := sqlerrm; end;
+  if ok then passes := passes + 1; res := res || 'T26 앱에서 공간 만들기 ok | '; else fails := fails + 1; res := res || 'T26 FAIL(' || st || ') | '; end if;
+
   perform set_config('role', 'none', true);
   raise exception 'RLS_TEST_RESULT: PASS % / FAIL % :: %', passes, fails, res;
 end;
