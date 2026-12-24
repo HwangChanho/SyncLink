@@ -59,6 +59,7 @@ export function ConnectedCelebration() {
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      setVisible(false); // 떠 있는 사이 상대가 바뀌면 시계가 멈춰 안 닫힌다
     };
   }, [spaceId, hasPartner]);
 

@@ -118,6 +118,8 @@ async function signedInScreens(browser, lang) {
   const { me, partner } = PEOPLE[lang];
   const context = await open(browser, lang);
   const page = await context.newPage();
+  /** 둘의 공간 id — 홈이 위치를 읽을 때 주소에 실려 온다 */
+  let space;
   // 서버에 쓰는 것은 막는다(언어 저장·실시간 그림 보내기 등)
   await page.route('**/functions/v1/**', (route) => route.abort());
   await page.route('**/rest/v1/**', async (route) => {
@@ -128,9 +130,10 @@ async function signedInScreens(browser, lang) {
     if (request.url().includes('spaces.type=eq.group')) return route.fulfill({ json: [] });
     if (request.method() === 'GET' && request.url().includes('/couple_locations')) {
       const mine = await myId(page);
+      space ??= new URL(request.url()).searchParams.get('space_id')?.replace('eq.', '');
       return route.fulfill({ json: [
-        { user_id: mine, lat: 37.558, lng: 126.92, located_at: new Date(Date.now() - 60_000).toISOString() },
-        { user_id: 'partner', lat: 37.54, lng: 126.948, located_at: new Date(Date.now() - 180_000).toISOString() },
+        { user_id: mine, space_id: space, lat: 37.558, lng: 126.92, located_at: new Date(Date.now() - 60_000).toISOString() },
+        { user_id: 'partner', space_id: space, lat: 37.54, lng: 126.948, located_at: new Date(Date.now() - 180_000).toISOString() },
       ] });
     }
     const response = await route.fetch();
@@ -146,7 +149,7 @@ async function signedInScreens(browser, lang) {
   await page.locator(id('couple-home-photos')).first().waitFor({ timeout: 40_000 });
 
   // 이 «휴대폰»에서 켠 것처럼(웹은 원래 보기만 된다) — locationShare 의 DeviceShare
-  await page.evaluate((partnerName) => localStorage.setItem('@uriharu/location-share/v1', JSON.stringify({ partnerName, digest: true, pausedUntil: null, sentAt: 0 })), partner);
+  await page.evaluate(([id, partnerName]) => localStorage.setItem('@uriharu/location-share/v2', JSON.stringify({ [id]: { partnerName, digest: true, pausedUntil: null, sentAt: 0 } })), [space, partner]);
   await page.goto(`${BASE}/couple/location`, { waitUntil: 'load' });
   await page.locator(id('couple-location-title')).waitFor({ timeout: 40_000 });
   await shoot(page, lang, 'location');
