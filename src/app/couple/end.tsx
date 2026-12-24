@@ -69,6 +69,8 @@ function EndView({ spaceId, partnerName }: { spaceId: string; partnerName: strin
 
   return (
     <CrayonScreen title={t('couple.end_title')} testID="couple-end">
+      {/* 상대가 여럿일 수 있어 누구와 끊는지 먼저 보인다 */}
+      <Text style={styles.name} numberOfLines={1} testID="couple-end-name">{name}</Text>
       <View style={styles.box}><KeepBox label={t('couple.end_days', { n: COUPLE_KEEP_DAYS })} /></View>
       <CrayonPerks>
         <CrayonPerk seed={61} fill={PERK_FILL.butter} label={t('couple.end_perk_keep')} icon="images-outline" />
@@ -99,6 +101,7 @@ function EndView({ spaceId, partnerName }: { spaceId: string; partnerName: strin
 }
 
 const styles = StyleSheet.create({
-  box: { alignItems: 'center', paddingTop: 20, paddingBottom: 8 },
+  name: { fontSize: 17, fontWeight: '700', color: CRAYON.ink, textAlign: 'center' },
+  box: { alignItems: 'center', paddingTop: 8, paddingBottom: 8 },
   notice: { fontSize: 13, color: CRAYON.danger, textAlign: 'center' },
 });
