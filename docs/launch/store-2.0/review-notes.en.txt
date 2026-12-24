@@ -1,0 +1,27 @@
+우리하루 (Uri Haru) is an app for couples: two connected accounts share one home, a daily question, photos, a calendar and, optionally, their location.
+
+SIGN IN
+There is no email/password login. Please use Sign in with Apple (Google and Kakao sign-in also work).
+
+SEEING THE COUPLE FEATURES (a partner is needed)
+We prepared a demo partner account on our side. After signing in:
+1. On the "Since when?" screen, tap "I have a code".
+2. Enter B6GHDL, tap "Open", then "Accept".
+3. The person who sent the invitation has to confirm it. Our demo partner confirms automatically within about one minute, so please keep the waiting screen open. You are then connected to "Demo Partner".
+If that code is already used (for example in a second review), use the backup code 7LFQRY.
+Then you can try every tab: Home (days together, send a drawing), Question (today's question opens when both of you answer; the demo partner does not answer on its own), Photos, Calendar and My. Account deletion: My > Account > Delete Account.
+
+BACKGROUND LOCATION
+Location sharing is optional and off by default. It shows the distance and each other's location only to the connected partner the user turned it on for. If the user has more than one connection, sharing is turned on and off separately for each one.
+It is turned on from Home > "See where you both are". That screen explains what is collected and asks for agreement to the location terms before the system permission prompt appears.
+"Always" permission lets the partner keep seeing the distance and location while the app is closed. The user can pause or turn sharing off at any time; turning it off deletes the stored location and history.
+We have filed our location-based service provider report with the Korean regulator (submitted December 23, 2026).
+
+SUBSCRIPTION
+Pro is an auto-renewable subscription bought with in-app purchase (unchanged product IDs). When one partner subscribes, Pro features also apply to one connected partner (the subscriber can choose which one) while they stay connected. The purchase itself is not transferred, and the partner loses Pro when the couple disconnects.
+
+PRIVACY DETAILS
+The location terms shown in the app are public: https://synclink.pages.dev/location-terms.html
+
+WHAT CHANGED IN 2.1.0
+A user can now be connected to more than one partner. Each connection is separate: its own calendar, questions, photos and drawings. To switch, tap the partner's name at the top of Home. Location sharing is now turned on per partner.
