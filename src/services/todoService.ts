@@ -143,8 +143,8 @@ export async function getTodos(filter?: TodoFilter): Promise<TodoSummary[]> {
 
   if (error) throw error;
   // 상대가 여럿이면 내 할 일이라도 다른 상대와 함께 보는 것은 뺀다(097)
-  const hidden = filter?.withSpaceId ? hiddenSpaces() : null;
-  return (data ?? []).filter((row) => !row.space_id || !hidden?.has(row.space_id)).map(toTodoSummary);
+  const hidden = hiddenSpaces();
+  return (data ?? []).filter((row) => !row.space_id || !hidden.has(row.space_id)).map(toTodoSummary);
 }
 
 /**

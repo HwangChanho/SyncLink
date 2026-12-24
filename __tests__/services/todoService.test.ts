@@ -158,6 +158,14 @@ describe('todoService', () => {
       expect(result.map((t) => t.id)).toEqual(['null', 'now']);
     });
 
+    it('조건 없이 읽어도 다른 상대와의 할 일은 뺀다', async () => {
+      const rows = ['now', 'other'].map((space_id) => ({ ...mockTodoRow, id: space_id, space_id }));
+      (supabase.from as jest.Mock).mockReturnValue(makeChain({ data: rows, error: null }));
+      setHiddenSpaces(['other']);
+      const result = await getTodos().finally(() => setHiddenSpaces([]));
+      expect(result.map((t) => t.id)).toEqual(['now']);
+    });
+
     it('filter.contentType 명시 시 해당 타입으로 쿼리', async () => {
       const chain = makeChain({ data: [mockNoteRow], error: null });
       (supabase.from as jest.Mock).mockReturnValue(chain);

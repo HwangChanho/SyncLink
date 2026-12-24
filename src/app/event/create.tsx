@@ -23,6 +23,8 @@ export default function EventCreateScreen() {
   const couple = useCoupleStore((s) => s.couple);
   /** 내가 정해 둔 기본 알림(없으면 10분 전) — 화면을 열 때 한 번만 쓴다 */
   const defaultReminders = useAuthStore((s) => s.user?.default_reminder_minutes) ?? [10];
+  /** 화면을 열 때의 상대 — 쓰는 사이 알림을 눌러 상대가 바뀌어도 처음 상대에게 간다 */
+  const [openedFor] = useState(() => couple?.spaceId ?? null);
   const [draft, setDraft] = useState(() => newDraft(params, defaultReminders));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -36,7 +38,8 @@ export default function EventCreateScreen() {
     setBusy(true);
     setNotice(null);
     try {
-      const mine = await loadCouple();
+      const now = await loadCouple();
+      const mine = useCoupleStore.getState().couples.find((c) => c.spaceId === openedFor) ?? now;
       const event = await createEvent({
         ...draftToInput(draft),
         shareToSpaceIds: mine && !draft.onlyMe ? [mine.spaceId] : [],

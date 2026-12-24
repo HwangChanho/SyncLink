@@ -23,7 +23,7 @@ jest.mock('@/services/reminderService', () => ({
   saveEventReminders: jest.fn(),
 }));
 
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import EventCreateScreen from '@/app/event/create';
 import EventScreen from '@/app/event/[id]';
@@ -72,6 +72,16 @@ describe('새 일정', () => {
     render(<EventCreateScreen />);
     expect(trackFunnel).toHaveBeenCalledTimes(1);
     expect(trackFunnel).toHaveBeenCalledWith('event_form_view:general');
+  });
+
+  it('쓰는 사이 상대가 바뀌어도(알림을 누름) 처음 상대에게 공유한다', async () => {
+    const other = { spaceId: 'couple-2', partner: { id: 'you2', nickname: '다른 상대' } } as unknown as CoupleSummary;
+    useCoupleStore.setState({ couple, couples: [couple, other] });
+    const screen = render(<EventCreateScreen />);
+    act(() => useCoupleStore.setState({ couple: other }));
+    save(screen);
+    await waitFor(() => expect(createEvent).toHaveBeenCalledWith(expect.objectContaining({ shareToSpaceIds: ['couple-1'] })));
+    useCoupleStore.setState({ couples: [] });
   });
 
   it('처음에는 제목·날짜만 보이고, 더보기를 누르면 나머지가 나온다', () => {

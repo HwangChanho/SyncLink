@@ -61,7 +61,11 @@ async function replayQueue(): Promise<void> {
     const applied = await drainWidgetPendingToggles(setTodoCompletedFromWidget);
     // Only refetch when something actually changed — the common case is an
     // empty queue, and a needless fetch on every launch is real latency.
-    if (applied > 0) await useTodoStore.getState().fetchTodos();
+    if (applied > 0) {
+      // 둘의 할 일까지 읽는다 — 내 것만 읽으면 상대가 넣은 할 일이 화면에서 사라진다
+      const spaceId = useCoupleStore.getState().couple?.spaceId;
+      await useTodoStore.getState().fetchTodos({ contentType: 'todo', ...(spaceId && { withSpaceId: spaceId }) });
+    }
   } catch (err) {
     // Never block widget sync (or app start) on queue replay.
     console.warn('[widget] replay failed:', err);
@@ -194,7 +198,10 @@ export function useWidgetSync(): void {
     void syncDrawing();
     const unsubDrawing = useCoupleStore.subscribe((now, before) => {
       if (now.couple !== before.couple || now.state !== before.state) void syncDrawing();
-      if (now.couple?.spaceId !== before.couple?.spaceId) void loadDueTodos();
+      if (now.couple?.spaceId !== before.couple?.spaceId) {
+        dueTodos = []; // 앞 상대와의 할 일 — 새로 읽지 못해도(오프라인) 다른 상대 위젯에 남기지 않는다
+        void loadDueTodos();
+      }
     });
     const unsubDrawingAuth = useAuthStore.subscribe((now, before) => {
       if (now.user?.id === before.user?.id) return;
