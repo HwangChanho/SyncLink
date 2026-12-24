@@ -50,6 +50,7 @@ import { useWidgetSync } from '@/hooks/useWidgetSync';
 // 2.0: 서버 알림(콕 찌르기) 언어 = 앱 언어
 import { usePushLocaleSync } from '@/hooks/usePushLocaleSync';
 import { useMilestoneReminders } from '@/hooks/useMilestoneReminders';
+import { forgetSpaces } from '@/lib/spaceCache';
 import { clearMilestoneReminders } from '@/services/milestoneReminderService';
 import { useReminderSync } from '@/hooks/useReminderSync';
 import { PinPad } from '@/components/common/PinPad';
@@ -681,6 +682,8 @@ export default function RootLayout() {
         // 로그아웃/회원탈퇴(세션 null) 시 로컬 데이터 캐시도 비운다. 안 비우면 탈퇴 후
         // 재로그인해도 이전 계정의 일정·할일·스페이스·Pro 배지가 화면에 그대로 남았다
         // (2026-06-07 실측 "탈퇴하고 재로그인해도 그대로 남음" — 재설치 없이 깨끗해지게).
+        // 탭이 떠 있지 않으면 coupleStore.reset 이 불리지 않는다 → 상대별로 들고 있던 값은 여기서도 지운다
+        forgetSpaces();
         clearMilestoneReminders().catch((err) => { void logError({ context: 'rootLayout.clearMilestoneReminders', error: err }); });
         useEventStore.setState({ eventsByDate: {} });
         useTodoStore.setState({ todos: [], notes: [] });

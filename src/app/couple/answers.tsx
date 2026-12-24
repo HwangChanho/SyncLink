@@ -6,12 +6,12 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { GoHome } from '@/components/common/GoHome';
 import { Text } from '@/components/common/AppText';
 import { Envelope } from '@/components/couple/CoupleArt';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CrayonScreen } from '@/components/couple/CrayonScreen';
+import { NoCouple } from '@/components/couple/NoCouple';
 import { PartnerTag } from '@/components/couple/PartnerTag';
 import { CRAYON } from '@/constants/coupleTheme';
 import { questionFontFor } from '@/constants/fonts';
@@ -23,7 +23,7 @@ import { useCoupleStore } from '@/stores/coupleStore';
 
 export default function AnswersScreen() {
   const couple = useCoupleStore((s) => s.couple);
-  if (!couple) return <GoHome />;
+  if (!couple) return <NoCouple />;
   return <Answers key={couple.spaceId} couple={couple} />;
 }
 
@@ -34,6 +34,7 @@ function Answers({ couple }: { couple: CoupleSummary }) {
   const kind = `answers-${locale}`;
   const [list, setList] = useState<OpenedAnswer[] | null>(() => recall<OpenedAnswer[]>(kind, spaceId) ?? null);
   const [failed, setFailed] = useState(false);
+  const hasMany = useCoupleStore((s) => s.couples.length > 1);
   const partnerName = couple.partner?.nickname || t('couple.q_partner_default');
 
   const load = useCallback(async () => {
@@ -56,7 +57,8 @@ function Answers({ couple }: { couple: CoupleSummary }) {
         contentContainerStyle={styles.column}
         showsVerticalScrollIndicator={false}
         initialNumToRender={6}
-        ListHeaderComponent={<PartnerTag />}
+        // 상대가 하나면 머리 칸 자체를 두지 않는다(빈 칸에도 간격이 붙는다)
+        ListHeaderComponent={hasMany ? <PartnerTag /> : null}
         ListEmptyComponent={(
           <View style={styles.center}>
             {list === null && !failed && <ActivityIndicator color={CRAYON.coral} />}

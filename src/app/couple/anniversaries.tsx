@@ -11,13 +11,13 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { GoHome } from '@/components/common/GoHome';
 import { Text, TextInput } from '@/components/common/AppText';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CrayonRow } from '@/components/couple/CrayonRow';
 import { CrayonScreen } from '@/components/couple/CrayonScreen';
 import { CrayonSwitch } from '@/components/couple/CrayonSwitch';
+import { NoCouple } from '@/components/couple/NoCouple';
 import { PartnerTag } from '@/components/couple/PartnerTag';
 import { StartedOnPicker } from '@/components/couple/home/StartedOnPicker';
 import { CRAYON, SETTINGS_CARD } from '@/constants/coupleTheme';
@@ -36,7 +36,7 @@ import { useCoupleStore } from '@/stores/coupleStore';
 
 export default function AnniversariesScreen() {
   const couple = useCoupleStore((s) => s.couple);
-  if (!couple) return <GoHome />;
+  if (!couple) return <NoCouple />;
   return <Anniversaries key={couple.spaceId} couple={couple} />;
 }
 
