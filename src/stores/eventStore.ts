@@ -17,6 +17,7 @@
 import { create } from 'zustand';
 import type { EventSummary, DateRange } from '@/types';
 import { getEventsInRange, getEventById } from '@/services/eventService';
+import { hiddenSpaces } from '@/lib/currentCouple';
 import { expandRecurrence, splitOccurrenceId } from '@/lib/recurrence';
 import { subscribeToEvents as realtimeSubscribeToEvents } from '@/services/eventRealtimeService';
 import { useAuthStore } from '@/stores/authStore';
@@ -137,7 +138,10 @@ export const useEventStore = create<EventState>((set, _get) => ({
 
     set({ isFetching: true, error: null });
     try {
+      const hidden = hiddenSpaces();
       const rawEvents = await getEventsInRange(range);
+      // 읽는 사이 상대가 바뀌었다 → 다른 상대의 일정이 섞였을 수 있어 버리고 다시 읽는다
+      if (hidden !== hiddenSpaces()) { set({ isFetching: false }); await _get().fetchEvents(range, opts); return; }
 
       // v1.2.9 — recurrence expansion: 반복 일정 (weekly / custom_weekly /
       // daily / monthly / yearly) 을 range 안의 각 occurrence 로 펼침.

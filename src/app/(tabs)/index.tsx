@@ -20,5 +20,5 @@ export default function HomeScreen() {
   const couple = useCoupleStore((s) => s.couple);
   if (!isAuthenticated) return <CoupleHomeDemo />;
   if (!couple) return <CoupleRetry />;
-  return <CoupleHome couple={couple} />;
+  return <CoupleHome key={couple.spaceId} couple={couple} />;
 }

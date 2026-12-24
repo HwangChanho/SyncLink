@@ -1,5 +1,5 @@
 /**
- * coupleLocationService — 위치 공유의 서버 호출만(2.0 단계 L · 표 083, 함수 095).
+ * coupleLocationService — 위치 공유의 서버 호출만(2.0 단계 L · 표 083, 함수 095 · 상대마다 따로 097).
  * 위치는 서버 함수로만 올린다 — 동의한 사람 것만 받고, 상대에게 준 기록을 서버가 남긴다(위치정보법).
  */
 import { getCurrentUserId, supabase } from '@/lib/supabase';
@@ -7,7 +7,7 @@ import type { SharedPoint } from '@/lib/coupleLocation';
 import { supa } from './space/_internals';
 
 /** 위치정보 이용약관 — 글이 바뀌면 판(날짜)도 바꾼다. 동의 기록에 이 판이 남는다 */
-export const LOCATION_TERMS = { version: '2026-12-21', url: 'https://synclink.pages.dev/location-terms.html' } as const;
+export const LOCATION_TERMS = { version: '2027-01-08', url: 'https://synclink.pages.dev/location-terms.html' } as const;
 
 /** 한 사람의 공유 상태. null = 안 켬 · point 가 null = 켰지만 아직 첫 위치가 안 옴 */
 export type SharedLocation = { point: SharedPoint | null } | null;
@@ -48,17 +48,32 @@ export async function getLocations(spaceId: string): Promise<{ mine: SharedLocat
 
 /** 켜기 — 약관 동의와 «30일마다 모아서 알림» 별도 동의를 함께 남긴다 */
 export function startSharing(spaceId: string, digest: boolean): Promise<void> {
-  return rpc('couple_location_start', { p_space: spaceId, p_terms: LOCATION_TERMS.version, p_digest: digest });
+  return rpc('couple_location_start', { p_space: spaceId, p_terms: LOCATION_TERMS.version, p_digest: digest, p_many: true });
 }
 
-/** 새 위치를 올린다. false = 공유가 꺼져 있다(다른 기기에서 껐거나 연결이 끊김) */
-export function putLocation(point: SharedPoint, accuracy: number | null): Promise<boolean> {
-  return rpc('couple_location_put', { p_lat: point.lat, p_lng: point.lng, p_accuracy: accuracy, p_at: new Date(point.at).toISOString() });
+/** 내가 위치를 켜 둔 공간들 */
+export async function listSharingSpaces(): Promise<string[]> {
+  const me = await getCurrentUserId();
+  if (!me) return [];
+  const { data, error } = await supa.from('couple_locations').select('space_id').eq('user_id', me) as {
+    data: { space_id: string }[] | null; error: Error | null;
+  };
+  if (error) throw error;
+  return (data ?? []).map((r) => r.space_id);
 }
 
-/** 끄기 — 서버의 위치와 내역이 바로 지워진다 */
-export function stopSharing(): Promise<void> {
-  return rpc('couple_location_stop');
+/**
+ * 새 위치를 고른 상대들에게 올린다.
+ * @param spaceIds - 보낼 상대들과의 공간
+ * @returns 그중 아직 켜져 있는 공간 — 빠진 것은 다른 기기에서 껐거나 연결이 끊긴 것
+ */
+export function putLocation(spaceIds: string[], point: SharedPoint, accuracy: number | null): Promise<string[]> {
+  return rpc('couple_location_put_many', { p_spaces: spaceIds, p_lat: point.lat, p_lng: point.lng, p_accuracy: accuracy, p_at: new Date(point.at).toISOString() });
+}
+
+/** 그 상대에게 끄기 — 서버의 위치와 그 상대에게 준 내역이 바로 지워진다 */
+export function stopSharing(spaceId: string): Promise<void> {
+  return rpc('couple_location_stop', { p_space: spaceId });
 }
 
 /** 내역을 30일마다 모아서(true) / 보낼 때마다(false) 알림 */

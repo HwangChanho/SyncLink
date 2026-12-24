@@ -35,6 +35,7 @@ import type { CreateNoteInput, UpdateNoteInput } from '@/types';
 import { useAuthStore } from '@/stores/authStore';
 import { recordPositiveMoment } from '@/services/storeReviewService';
 import { buildGuestDemoTodos } from '@/lib/guestDemoData';
+import { hiddenSpaces } from '@/lib/currentCouple';
 
 /**
  * 완료 토글이 서버 응답을 기다리는 중인 할 일 id.
@@ -158,6 +159,8 @@ export const useTodoStore = create<TodoState>((set, get) => ({
       // Note: getTodos returns TodoSummary; we convert via a second fetch.
       // For performance, we fetch all in one pass using the raw service.
       const summaries = await getTodos(merged);
+      // 읽는 사이 상대를 바꿨다 → 앞 상대의 할 일이라 버린다(새 화면이 다시 읽는다)
+      if (merged.withSpaceId && hiddenSpaces().has(merged.withSpaceId)) { set({ isLoading: false }); return; }
 
       // Convert TodoSummary → Todo by filling in defaults for missing fields.
       // Full Todo data is loaded lazily when a user taps a specific item.

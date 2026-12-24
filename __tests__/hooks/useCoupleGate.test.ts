@@ -18,7 +18,7 @@ jest.mock('@/lib/coupleInvite', () => ({
   readPendingInvite: jest.fn().mockResolvedValue(null), savePendingInvite: jest.fn(), clearPendingInvite: jest.fn(),
 }));
 
-const getMyCouple = jest.mocked(coupleService.getMyCouple);
+const getMyCouples = jest.mocked(coupleService.getMyCouples);
 const listEnded = jest.mocked(listEndedCouples);
 const COUPLE = { spaceId: 's1', partner: null } as unknown as CoupleSummary;
 
@@ -41,7 +41,7 @@ describe('useCoupleGate', () => {
   });
 
   it('로그인한 사람은 커플을 읽은 뒤에 탭 — 그 사이 탭이 그려졌다 치워지지 않는다', async () => {
-    getMyCouple.mockResolvedValue(COUPLE);
+    getMyCouples.mockResolvedValue({ linked: [], waiting: COUPLE });
     const seen: boolean[] = [];
     renderHook(() => { seen.push(useCoupleGate().waiting); });
     await act(async () => { useAuthStore.getState().setUser({ id: 'u1' } as UserRow); });
@@ -50,7 +50,7 @@ describe('useCoupleGate', () => {
   });
 
   it('커플이 없으면 시작 화면, 끊긴 지 90일이 안 된 기록이 있으면 지난 기록 화면', async () => {
-    getMyCouple.mockResolvedValue(null);
+    getMyCouples.mockResolvedValue({ linked: [], waiting: null });
     const { result } = renderHook(() => useCoupleGate());
     await act(async () => { useAuthStore.getState().setUser({ id: 'u1' } as UserRow); });
     expect(result.current.redirect).toBe('/couple/start');
@@ -61,12 +61,12 @@ describe('useCoupleGate', () => {
   });
 
   it('못 읽은 뒤 다시 읽는 동안에도 탭을 치우지 않는다', async () => {
-    getMyCouple.mockRejectedValue(new Error('offline'));
+    getMyCouples.mockRejectedValue(new Error('offline'));
     const { result } = renderHook(() => useCoupleGate());
     await act(async () => { useAuthStore.getState().setUser({ id: 'u1' } as UserRow); });
     expect(result.current.waiting).toBe(false);
 
-    getMyCouple.mockReturnValue(new Promise(() => undefined));
+    getMyCouples.mockReturnValue(new Promise(() => undefined));
     act(() => { void useCoupleStore.getState().refresh(); });
     expect(result.current.waiting).toBe(false);
   });

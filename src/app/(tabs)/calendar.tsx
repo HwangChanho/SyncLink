@@ -18,5 +18,5 @@ export default function CalendarScreen() {
   const couple = useCoupleStore((s) => s.couple);
   if (!isAuthenticated) return <CalendarDemo />;
   if (!couple) return <CoupleRetry />;
-  return <CoupleCalendar couple={couple} />;
+  return <CoupleCalendar key={couple.spaceId} couple={couple} />;
 }

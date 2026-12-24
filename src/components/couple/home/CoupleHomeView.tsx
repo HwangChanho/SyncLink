@@ -59,6 +59,8 @@ export interface CoupleHomeViewProps {
   onRefresh?: (() => void) | undefined;
   onPickDate: (value: string) => void;
   onCall: (otherApp?: boolean) => void;
+  /** 상대 바꾸기 — 상대가 둘 이상일 때만 */
+  onSwitch?: (() => void) | undefined;
   onNudge: () => void;
   onOpenQuestion: () => void;
   onOpenToday: () => void;
@@ -74,7 +76,7 @@ export function CoupleHomeView(props: CoupleHomeViewProps) {
   const {
     myName, partnerName, startedOn, milestone, questionView, questionState, nudging, nudgeNotice,
     todayItems, todayLoading, photos, savingDate, notice, badge, afterHero, location, refreshing, onRefresh,
-    onPickDate, onCall, onNudge, onOpenQuestion, onOpenToday, onCompleteTodo, onOpenPhotos, onDraw,
+    onPickDate, onCall, onSwitch, onNudge, onOpenQuestion, onOpenToday, onCompleteTodo, onOpenPhotos, onDraw,
   } = props;
 
   return (
@@ -95,6 +97,7 @@ export function CoupleHomeView(props: CoupleHomeViewProps) {
           savingDate={savingDate}
           onPickDate={onPickDate}
           onCall={onCall}
+          onSwitch={onSwitch}
         />
         {afterHero}
         {notice && <Text style={styles.notice}>{notice}</Text>}

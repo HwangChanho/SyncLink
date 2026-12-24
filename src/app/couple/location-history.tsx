@@ -13,7 +13,7 @@ import { CrayonScreen } from '@/components/couple/CrayonScreen';
 import { CrayonSwitch } from '@/components/couple/CrayonSwitch';
 import { CRAYON, SETTINGS_CARD } from '@/constants/coupleTheme';
 import { formatDay } from '@/lib/coupleDays';
-import { changeDigest, readDeviceShare } from '@/lib/locationShare';
+import { changeDigest, readDeviceShares } from '@/lib/locationShare';
 import { listHistory, type LocationHistoryDay } from '@/services/coupleLocationService';
 
 export default function LocationHistoryScreen() {
@@ -25,7 +25,11 @@ export default function LocationHistoryScreen() {
 
   useFocusEffect(useCallback(() => {
     listHistory().then((list) => { setDays(list); setFailed(false); }).catch(() => { setDays([]); setFailed(true); });
-    void readDeviceShare().then((share) => setEach(share && !share.digest));
+    // 상대마다 켤 때 다르게 골랐을 수 있다 → 하나라도 «보낼 때마다»면 켜진 것으로 보인다. 바꾸면 모두 같아진다
+    readDeviceShares().then((all) => {
+      const shares = Object.values(all);
+      setEach(shares.length > 0 ? shares.some((s) => !s.digest) : null);
+    }).catch(() => undefined);
   }, []));
 
   const change = async (on: boolean) => {

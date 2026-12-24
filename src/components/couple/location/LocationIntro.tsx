@@ -64,7 +64,7 @@ export function LocationIntro({ spaceId, myName, partnerName, onBack, onDone, on
       </CrayonBox>
       <Text style={styles.title}>{t('couple.loc_intro')}</Text>
       <CrayonPerks>
-        <CrayonPerk seed={82} fill={PERK_FILL.pink} label={t('couple.loc_perk_only', { name: partnerName })} icon="lock-closed-outline" />
+        <CrayonPerk seed={82} fill={PERK_FILL.pink} label={t('couple.loc_perk_each')} icon="lock-closed-outline" />
         <CrayonPerk seed={83} fill={PERK_FILL.sky} label={t('couple.loc_perk_closed')} icon="phone-portrait-outline" />
         <CrayonPerk seed={84} fill={PERK_FILL.butter} label={t('couple.loc_perk_pause')} icon="pause-outline" />
       </CrayonPerks>

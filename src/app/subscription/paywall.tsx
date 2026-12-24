@@ -22,7 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
-import { SeatPair } from '@/components/couple/CoupleArt';
+import { Seat, SeatPair } from '@/components/couple/CoupleArt';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CrayonPerk, CrayonPerks, PERK_FILL } from '@/components/couple/CrayonPerk';
@@ -33,6 +33,7 @@ import {
   getOfferings, isPurchaseCancelled, manageSubscriptions, purchasePackage, restorePurchases,
 } from '@/services/purchaseService';
 import { useAuthStore } from '@/stores/authStore';
+import { useProPartner } from '@/hooks/useProPartner';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 
@@ -57,9 +58,14 @@ export default function PaywallScreen() {
   const { t } = useTranslation();
   const { from } = useLocalSearchParams<{ from?: string }>();
   const myName = useAuthStore((s) => s.user?.nickname ?? '');
-  const partnerName = useCoupleStore((s) => s.couple?.partner?.nickname ?? null);
   const plan = useSubscriptionStore((s) => s.plan);
   const ownPlan = useSubscriptionStore((s) => s.ownPlan);
+  const many = useCoupleStore((s) => s.couples.length > 1);
+  const { shared } = useProPartner();
+  /** 상대가 여럿인데 그중 누가 나눠 줬다 — 누구인지는 앱이 모른다 → 상대 자리를 비운다 */
+  const givenByUnknown = many && plan === 'pro' && ownPlan !== 'pro';
+  /** 함께 Pro 가 되는(된) 상대 */
+  const partnerName = shared && !givenByUnknown ? (shared.partner?.nickname || t('couple.q_partner_default')) : null;
   const setPlan = useSubscriptionStore((s) => s.setPlan);
 
   const [price, setPrice] = useState<PriceState>({ phase: 'loading' });
@@ -134,10 +140,14 @@ export default function PaywallScreen() {
           )}
         </View>
 
-        <SeatPair
-          left={{ label: myName || t('couple.me'), color: CRAYON.butter }}
-          right={partnerName ? { label: partnerName, color: CRAYON.sky } : { label: '?', empty: true }}
-        />
+        {givenByUnknown ? (
+          <View style={styles.alone}><Seat label={myName || t('couple.me')} /></View>
+        ) : (
+          <SeatPair
+            left={{ label: myName || t('couple.me'), color: CRAYON.butter }}
+            right={partnerName ? { label: partnerName, color: CRAYON.sky } : { label: '?', empty: true }}
+          />
+        )}
 
         {/* 제목 한 줄 — 뒷말에 형광펜 */}
         <View style={styles.titleRow} testID={isPro ? 'paywall-active' : 'paywall-title'}>
@@ -229,6 +239,7 @@ function NoAdsMark() {
 }
 
 const styles = StyleSheet.create({
+  alone: { alignItems: 'center' },
   screen: { flex: 1, backgroundColor: CRAYON.paper },
   column: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 18 },
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48 },

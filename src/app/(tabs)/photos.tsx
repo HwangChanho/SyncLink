@@ -69,10 +69,10 @@ function monthLabel(year: number, month: number, locale: string): string {
  */
 export default function PhotosScreenEntry() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const hasCouple = useCoupleStore((s) => s.couple != null);
+  const spaceId = useCoupleStore((s) => s.couple?.spaceId);
   if (!isAuthenticated) return <PhotosDemo />;
-  if (!hasCouple) return <CoupleRetry />;
-  return <Album />;
+  if (!spaceId) return <CoupleRetry />;
+  return <Album key={spaceId} />;
 }
 
 /** 사진과 그림(낙서장) 중 하나 */

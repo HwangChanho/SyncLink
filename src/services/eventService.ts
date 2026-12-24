@@ -22,6 +22,7 @@
 import { supabase, getCurrentUserId } from '@/lib/supabase';
 import { logError } from '@/lib/errorLogger';
 import { getMemberColor } from '@/constants/colors';
+import { hiddenSpaces } from '@/lib/currentCouple';
 import { shareEventToSpace, unshareEventFromSpace } from '@/services/eventShareService';
 import { cancelEventReminders } from '@/services/notificationService';
 import { trackFunnel } from '@/services/funnelService';
@@ -155,7 +156,8 @@ export async function getEventsInRange(range: DateRange): Promise<EventSummary[]
 
   if (memberError) throw memberError;
 
-  const mySpaceIds = (myMemberships ?? []).map(m => m.space_id);
+  // 상대가 여럿이면 지금 보고 있지 않은 상대의 일정은 뺀다(097)
+  const mySpaceIds = (myMemberships ?? []).map(m => m.space_id).filter(id => !hiddenSpaces().has(id));
   if (mySpaceIds.length === 0) return ownSummaries;
 
   // ─── 3. Event IDs shared to my spaces ─────────────────────────────────

@@ -9,7 +9,7 @@
     "NSFaceIDUsageDescription": "Uses Face ID to lock the app.",
     "NSUserTrackingUsageDescription": "Used to show ads that fit you better. If you decline, everything still works and ads are simply not personalized.",
     "NSLocationWhenInUseUsageDescription": "우리하루 shows the distance between you two, and where each of you is, only to your partner. You can pause or turn it off anytime.",
-    "NSLocationAlwaysAndWhenInUseUsageDescription": "With Always Allow, your partner keeps seeing the distance and your location even when the app is closed. Only your partner can see it, and you can pause or turn it off anytime.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "With Always Allow, your partner keeps seeing the distance and your location even when the app is closed. Only the partner you turn it on for can see it, and you can pause or turn it off anytime.",
     "NSLocationAlwaysUsageDescription": "우리하루 shows the distance between you two, and where each of you is, only to your partner. You can pause or turn it off anytime."
   },
   "android": {

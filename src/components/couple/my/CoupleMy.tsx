@@ -5,9 +5,10 @@
  *   1. 제목 한 줄
  *   2. 두 사람 동그라미(나 = 버터 · 상대 = 하늘, 사이에 하트) + «2026. 2. 11.부터 · 312일째»
  *      - 내 동그라미를 누르면 «내 이름» 한 줄 시트(상대에게 보이는 이름)
- *   3. 카드: 사귄 날(누르면 날짜 고르기)
+ *   3. 카드: 상대(누르면 바꾸기·새 상대 부르기, 상대가 있을 때) · 사귄 날(누르면 날짜 고르기)
  *   4. Pro 카드(버터색): Free → 결제 화면 · 내가 결제 → 스토어 구독 관리(Apple 3.1.2 — 앱 안에 관리 진입 필수) ·
- *      상대가 결제 → «○○님 덕분에»(내가 관리할 구독이 없으니 혜택 화면을 연다)
+ *      상대가 결제 → «○○님 덕분에»(내가 관리할 구독이 없으니 혜택 화면을 연다).
+ *      내가 결제했고 상대가 둘 이상이면 «함께 쓰는 상대»를 고른다(097 — 한 사람과만)
  *   5. 카드: 알림 · 언어 · 위치 공유 · 연결 관리(상대가 있을 때) · 지난 기록(끊긴 지 90일 안) · 문의하기
  *   6. 카드: 계정(로그아웃·탈퇴 — 스토어 필수) · 앱 잠금(앱만) · 국가
  *   7. 아래 작은 글: 별점 남기기 · 오픈소스 라이선스 · 앱 버전
@@ -30,7 +31,10 @@ import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonInputSheet } from '@/components/couple/CrayonInputSheet';
 import { CrayonRow } from '@/components/couple/CrayonRow';
 import { StartedOnPicker } from '@/components/couple/home/StartedOnPicker';
+import { PartnerSheet } from '@/components/couple/PartnerSheet';
+import { SwitchPartnerSheet } from '@/components/couple/SwitchPartnerSheet';
 import { CRAYON, CRAYON_DISPLAY_FONT, SETTINGS_CARD } from '@/constants/coupleTheme';
+import { useProPartner } from '@/hooks/useProPartner';
 import { daysTogether, formatDay } from '@/lib/coupleDays';
 import { logError } from '@/lib/errorLogger';
 import * as authService from '@/services/authService';
@@ -61,6 +65,12 @@ export function CoupleMy({ couple }: CoupleMyProps) {
   const ownPlan = useSubscriptionStore((s) => s.ownPlan);
   const refreshCouple = useCoupleStore((s) => s.refresh);
   const hasEnded = useCoupleStore((s) => s.ended.length > 0);
+
+  const couples = useCoupleStore((s) => s.couples);
+  const { shared, choose } = useProPartner();
+  /** 지금 열린 상대 고르기 — 보는 상대 / Pro 를 함께 쓸 상대 */
+  const [picking, setPicking] = useState<'partner' | 'pro' | null>(null);
+  const [proFailed, setProFailed] = useState(false);
 
   const [nameOpen, setNameOpen] = useState(false);
   const [savingDate, setSavingDate] = useState(false);
@@ -102,10 +112,11 @@ export function CoupleMy({ couple }: CoupleMyProps) {
     }
   }, [ownPlan]);
 
-  /** Pro 줄 작은 글 — Free 는 권유 한 줄, 상대가 결제했으면 고마움 한 줄 */
-  const partnerName = couple.partner?.nickname ?? null;
+  const partnerName = couple.partner ? (couple.partner.nickname || t('couple.q_partner_default')) : null;
+  const canShare = ownPlan === 'pro' && couples.length > 1;
+  /** Pro 줄 작은 글 — Free 는 권유 한 줄, 상대가 결제했으면 고마움 한 줄(상대가 여럿이면 누구 덕분인지 앱은 모른다) */
   const proSub = plan !== 'pro' ? t('couple.my_pro_free_sub')
-    : ownPlan !== 'pro' && partnerName ? t('couple.my_pro_thanks', { name: partnerName }) : undefined;
+    : ownPlan !== 'pro' && partnerName && couples.length === 1 ? t('couple.my_pro_thanks', { name: partnerName }) : undefined;
 
   const days = couple.startedOn ? daysTogether(couple.startedOn) : null;
   const sinceLine = couple.startedOn
@@ -136,8 +147,11 @@ export function CoupleMy({ couple }: CoupleMyProps) {
         </View>
         {sinceLine && <Text style={styles.since} testID="couple-my-since">{sinceLine}</Text>}
 
-        {/* 사귄 날 */}
+        {/* 상대 · 사귄 날 */}
         <CrayonBox seed={41} style={styles.card}>
+          {partnerName && (
+            <CrayonRow label={t('couple.partners')} value={partnerName} onPress={() => setPicking('partner')} testID="couple-my-partner" />
+          )}
           <StartedOnPicker value={couple.startedOn} saving={savingDate} onPick={(v) => { void pickDate(v); }} testID="couple-my-started-on">
             <CrayonRow
               label={t('couple.my_started_on')}
@@ -156,8 +170,17 @@ export function CoupleMy({ couple }: CoupleMyProps) {
             value={plan === 'pro' ? t('couple.my_pro_active') : undefined}
             onPress={openPro}
             testID="couple-my-pro"
-            last
+            last={!canShare}
           />
+          {canShare && (
+            <CrayonRow
+              label={t('couple.my_pro_with')}
+              value={shared ? (shared.partner?.nickname || t('couple.q_partner_default')) : undefined}
+              onPress={() => { setProFailed(false); setPicking('pro'); }}
+              testID="couple-my-pro-with"
+              last
+            />
+          )}
         </CrayonBox>
 
         {/* 알림 · 언어 · 문의하기 */}
@@ -198,6 +221,17 @@ export function CoupleMy({ couple }: CoupleMyProps) {
       </ScrollView>
       <FreeBannerAd style={styles.ad} />
 
+      <SwitchPartnerSheet visible={picking === 'partner'} onClose={() => setPicking(null)} />
+      <PartnerSheet
+        visible={picking === 'pro'}
+        onClose={() => setPicking(null)}
+        title={t('couple.my_pro_with')}
+        couples={couples}
+        selectedId={shared?.spaceId ?? null}
+        onSelect={(id) => { void choose(id).then((ok) => { if (ok) setPicking(null); else setProFailed(true); }); }}
+        notice={proFailed ? t('couple.err_unknown') : null}
+        testID="couple-pro-partners"
+      />
       <CrayonInputSheet
         visible={nameOpen}
         title={t('couple.my_name')}

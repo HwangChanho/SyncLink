@@ -8,6 +8,7 @@
  */
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
+import { readCurrentSpace } from './currentCouple';
 import { logError } from './errorLogger';
 
 const TASK = 'couple-drawing-push';
@@ -49,6 +50,9 @@ export function registerDrawingPushTask(): void {
     const push = readDrawingPush(data);
     if (!push) return RESULT.noData;
     try {
+      // 상대가 여럿이면 위젯에는 앱에서 고른 상대의 그림만 띄운다
+      const current = await readCurrentSpace();
+      if (current && current !== push.spaceId) return RESULT.noData;
       // 서버 연결 코드는 그림이 왔을 때만 불러온다
       const { refreshWidgetDrawing } = await import('@/services/widgetDrawingService');
       await refreshWidgetDrawing(push.spaceId, push.name);

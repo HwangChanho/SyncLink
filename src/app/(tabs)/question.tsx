@@ -59,10 +59,10 @@ function toQuestionLocale(language: string): SupportedLocale {
  */
 export default function QuestionScreenEntry() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const hasCouple = useCoupleStore((s) => s.couple != null);
+  const spaceId = useCoupleStore((s) => s.couple?.spaceId);
   if (!isAuthenticated) return <QuestionDemo />;
-  if (!hasCouple) return <CoupleRetry />;
-  return <QuestionScreen />;
+  if (!spaceId) return <CoupleRetry />;
+  return <QuestionScreen key={spaceId} />;
 }
 
 function QuestionScreen() {

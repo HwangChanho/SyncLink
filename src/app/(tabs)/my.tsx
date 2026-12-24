@@ -23,5 +23,5 @@ export default function MyScreen() {
     return <GuestGate description={t('auth.guest.gate_my')} testID="guest-gate-my" />;
   }
   if (!couple) return <CoupleRetry />;
-  return <CoupleMy couple={couple} />;
+  return <CoupleMy key={couple.spaceId} couple={couple} />;
 }

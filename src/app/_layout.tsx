@@ -412,6 +412,8 @@ const isJoinNotification = (type: unknown) => type === 'couple_join_request' || 
  */
 function openNotification(data: Record<string, unknown>, router: ReturnType<typeof useRouter>): void {
   const eventId = data['eventId'] ?? data['event_id'];
+  // 상대가 여럿이면 알림을 보낸 상대의 화면이 열리게 한다(연결이 바뀐 알림이면 다시 읽기도 한다)
+  if (typeof data['space_id'] === 'string' && data['type'] !== 'couple_ended') void useCoupleStore.getState().selectCouple(data['space_id']);
   switch (data['type']) {
     case 'event':
     case 'reminder':

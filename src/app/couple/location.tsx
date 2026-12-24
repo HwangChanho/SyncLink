@@ -41,7 +41,7 @@ export default function CoupleLocationScreen() {
   useEffect(() => { if (state === 'idle') void refresh(); }, [state, refresh]);
 
   if (couple?.partner) {
-    return <LocationView spaceId={couple.spaceId} partnerName={couple.partner.nickname || t('couple.q_partner_default')} />;
+    return <LocationView key={couple.spaceId} spaceId={couple.spaceId} partnerName={couple.partner.nickname || t('couple.q_partner_default')} />;
   }
   if (couple) return <AloneIntro />;
   return state === 'ready' ? <GoHome /> : <View style={styles.wait}><ActivityIndicator color={CRAYON.coral} /></View>;
@@ -81,7 +81,7 @@ function LocationView({ spaceId, partnerName }: { spaceId: string; partnerName: 
       />
     );
   }
-  return <MapView value={value} myName={myName} partnerName={partnerName} onTurnOn={() => setIntro(true)} reload={reload} />;
+  return <MapView spaceId={spaceId} value={value} myName={myName} partnerName={partnerName} onTurnOn={() => setIntro(true)} reload={reload} />;
 }
 
 /** 지역 이름(«마포구 서교동») — 휴대폰 기능이라 웹에는 없다. 못 찾으면 null */
@@ -110,8 +110,8 @@ function openMaps({ lat, lng }: SharedPoint): void {
   }));
 }
 
-function MapView({ value, myName, partnerName, onTurnOn, reload }: {
-  value: CoupleLocation; myName: string; partnerName: string; onTurnOn: () => void; reload: () => Promise<void>;
+function MapView({ spaceId, value, myName, partnerName, onTurnOn, reload }: {
+  spaceId: string; value: CoupleLocation; myName: string; partnerName: string; onTurnOn: () => void; reload: () => Promise<void>;
 }) {
   const { t, i18n } = useTranslation();
   const { mine, partner, device, now } = value;
@@ -140,7 +140,7 @@ function MapView({ value, myName, partnerName, onTurnOn, reload }: {
   /** 끄기 — 위치와 보낸 내역이 지워지므로 한 번 묻는다 */
   const confirmOff = () => showAlert(t('couple.loc_off'), t('couple.loc_off_sub'), [
     { text: t('common.cancel'), style: 'cancel' },
-    { text: t('couple.loc_off'), style: 'destructive', onPress: () => { void act(turnOffLocation); } },
+    { text: t('couple.loc_off'), style: 'destructive', onPress: () => { void act(() => turnOffLocation(spaceId)); } },
   ]);
 
   const ago = partner?.point ? agoText(partner.point.at, now) : null;
@@ -188,7 +188,7 @@ function MapView({ value, myName, partnerName, onTurnOn, reload }: {
           <View style={styles.buttons}>
             <View style={styles.button}>
               {!mine ? <CrayonButton label={t('couple.loc_me_too')} onPress={onTurnOn} testID="couple-location-me-too" />
-                : paused ? <CrayonButton label={t('couple.loc_resume')} loading={busy} onPress={() => { void act(resumeLocation); }} testID="couple-location-resume" />
+                : paused ? <CrayonButton label={t('couple.loc_resume')} loading={busy} onPress={() => { void act(() => resumeLocation(spaceId)); }} testID="couple-location-resume" />
                   : <CrayonButton label={t(device ? 'couple.loc_pause' : 'couple.loc_off')} variant="secondary" loading={busy} onPress={device ? () => setSheet(true) : confirmOff} testID="couple-location-pause-open" />}
             </View>
             <View style={styles.button}>
@@ -201,7 +201,7 @@ function MapView({ value, myName, partnerName, onTurnOn, reload }: {
         visible={sheet}
         partnerName={partnerName}
         onClose={() => setSheet(false)}
-        onPause={(until) => { void act(() => pauseLocation(until)); }}
+        onPause={(until) => { void act(() => pauseLocation(spaceId, until)); }}
         onTurnOff={confirmOff}
       />
     </View>

@@ -22,6 +22,7 @@ import { useCoupleStore } from '@/stores/coupleStore';
 import { useEventStore } from '@/stores/eventStore';
 import { useTodoStore } from '@/stores/todoStore';
 import { LocationCard } from '@/components/couple/location/LocationCard';
+import { SwitchPartnerSheet } from '@/components/couple/SwitchPartnerSheet';
 import { CoupleHomeView } from './CoupleHomeView';
 import type { TodayItem } from './TodayCard';
 
@@ -38,6 +39,8 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
   const { t, i18n } = useTranslation();
   const me = useAuthStore((s) => s.user);
   const refreshCouple = useCoupleStore((s) => s.refresh);
+  const many = useCoupleStore((s) => s.couples.length > 1);
+  const [switching, setSwitching] = useState(false);
   const call = useCoupleCall();
   const myName = me?.nickname || t('couple.me');
   const partnerName = couple.partner ? (couple.partner.nickname || t('couple.q_partner_default')) : null;
@@ -134,6 +137,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
   }, [loadToday, home, refreshCouple]);
 
   return (
+    <>
     <CoupleHomeView
       myName={myName}
       partnerName={partnerName}
@@ -158,6 +162,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       onRefresh={() => { void handleRefresh(); }}
       onPickDate={(v) => { void handlePickDate(v); }}
       onCall={(otherApp) => { void call(otherApp); }}
+      onSwitch={many ? () => setSwitching(true) : undefined}
       onNudge={() => { void home.nudge(); }}
       onOpenQuestion={() => router.push('/(tabs)/question')}
       onOpenToday={() => router.push('/(tabs)/calendar')}
@@ -165,5 +170,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       onOpenPhotos={() => router.push('/(tabs)/photos')}
       onDraw={couple.partner ? () => router.push('/couple/draw') : undefined}
     />
+    <SwitchPartnerSheet visible={switching} onClose={() => setSwitching(false)} />
+    </>
   );
 }

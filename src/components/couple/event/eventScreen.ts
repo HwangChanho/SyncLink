@@ -18,7 +18,8 @@ export function leaveEventScreen(): void {
 export async function loadCouple(): Promise<CoupleSummary | null> {
   const { state, couple, refresh } = useCoupleStore.getState();
   if (state === 'ready') return couple;
-  const fresh = await refresh();
-  if (useCoupleStore.getState().state !== 'ready') throw new Error('couple_unreachable');
-  return fresh;
+  await refresh();
+  const read = useCoupleStore.getState();
+  if (read.state !== 'ready') throw new Error('couple_unreachable');
+  return read.couple;
 }

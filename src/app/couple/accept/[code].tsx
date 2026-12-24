@@ -11,10 +11,11 @@
  *       not_couple  → 1.x 그룹 공간 초대 → «쓸 수 없는 초대» 안내
  *       그 밖       → 한 줄 안내 + «홈으로»
  *       requested   → «○○님이 확인하면 연결돼요» — 부른 사람이 «맞아요»를 누르면 저절로 홈(축하 장면)으로 간다
+ *   - 이미 상대가 있어도 다른 사람의 초대는 받을 수 있다(최대 50명, 097) — 연결되면 그 상대의 홈으로 간다
  *   - 수락 = 확인 요청(096). 보관한 코드는 연결되거나 닫을 때 지운다 → 앱을 껐다 켜도 이 화면으로 돌아온다
  *   - 휴대폰 브라우저에서 열었으면 로그인 대신 «앱 받고 수락»(LEAD 12-23 «모바일은 앱을 다운받게»)
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -37,6 +38,7 @@ const MESSAGE_KEY: Partial<Record<CoupleInvitePreview['status'] | CoupleInviteEr
   full: 'couple.err_couple_space_full',
   couple_space_full: 'couple.err_couple_space_full',
   already_coupled: 'couple.err_already_coupled',
+  couple_limit: 'couple.err_couple_limit',
   ended: 'couple.err_couple_ended',
   couple_ended: 'couple.err_couple_ended',
   expired: 'couple.err_invite_expired',
@@ -70,17 +72,28 @@ export default function CoupleAcceptScreen() {
   const keepPendingInvite = useCoupleStore((s) => s.keepPendingInvite);
   const dropPendingInvite = useCoupleStore((s) => s.dropPendingInvite);
   const refresh = useCoupleStore((s) => s.refresh);
+  const selectCouple = useCoupleStore((s) => s.selectCouple);
 
   const [view, setView] = useState<View_>({ kind: 'loading' });
   const [accepting, setAccepting] = useState(false);
   /** «다시 시도»를 누른 횟수 — 바뀌면 미리보기를 다시 읽는다 */
   const [attempt, setAttempt] = useState(0);
+  /** 수락하기 전부터 있던 연결들 — 기다리는 동안 여기 없는 것이 생기면 연결된 것이다 */
+  const known = useRef<Set<string>>(new Set());
 
   /** 쓸 수 없는 초대 — 보관한 코드를 지우고 한 줄 안내로 */
   const showMessage = useCallback(async (key: string) => {
     await dropPendingInvite();
     setView({ kind: 'message', key });
   }, [dropPendingInvite]);
+
+  /** 연결됨 — 보관한 코드를 지우고 그 상대의 홈으로(홈 위에 축하 장면) */
+  const goHomeConnected = useCallback(async (spaceId: string) => {
+    await dropPendingInvite();
+    await refresh();
+    await selectCouple(spaceId);
+    router.dismissTo('/(tabs)');
+  }, [dropPendingInvite, refresh, selectCouple]);
 
   // 코드·로그인 상태가 정해지면 미리보기를 읽는다
   useEffect(() => {
@@ -97,8 +110,9 @@ export default function CoupleAcceptScreen() {
       }
       setView({ kind: 'loading' });
       try {
-        const preview = await coupleService.previewCoupleInvite(code);
+        const [preview, { linked }] = await Promise.all([coupleService.previewCoupleInvite(code), coupleService.getMyCouples()]);
         if (cancelled) return;
+        known.current = new Set(linked.map((c) => c.spaceId));
         if (!preview) { await showMessage('couple.err_invite_invalid'); return; }
         if (preview.status === 'ok') { setView({ kind: 'ready', preview }); return; }
         if (preview.status === 'requested') {
@@ -106,6 +120,8 @@ export default function CoupleAcceptScreen() {
           setView({ kind: 'waiting', name: preview.inviter?.nickname ?? '' });
           return;
         }
+        // 앱을 닫은 사이 확인돼 이미 연결된 초대다
+        if (known.current.has(preview.spaceId)) { await goHomeConnected(preview.spaceId); return; }
         await showMessage(MESSAGE_KEY[preview.status] ?? 'couple.err_unknown');
       } catch (error) {
         logError({ context: 'couple.accept.preview', error });
@@ -113,14 +129,7 @@ export default function CoupleAcceptScreen() {
       }
     })();
     return () => { cancelled = true; };
-  }, [code, isAuthenticated, keepPendingInvite, dropPendingInvite, showMessage, attempt]);
-
-  /** 연결됨 — 보관한 코드를 지우고 커플을 다시 읽어 홈으로(홈 위에 축하 장면) */
-  const goHomeConnected = useCallback(async () => {
-    await dropPendingInvite();
-    await refresh();
-    router.dismissTo('/(tabs)');
-  }, [dropPendingInvite, refresh]);
+  }, [code, isAuthenticated, keepPendingInvite, showMessage, goHomeConnected, attempt]);
 
   // 기다리는 동안: 잠깐마다 + 앱이 앞으로 올 때 확인됐는지 본다
   const waiting = view.kind === 'waiting';
@@ -130,13 +139,13 @@ export default function CoupleAcceptScreen() {
     const check = async () => {
       if (stopped || AppState.currentState === 'background') return;
       try {
-        const couple = await coupleService.getMyCouple();
-        if (stopped) return;
-        if (couple?.partner) { stopped = true; await goHomeConnected(); return; }
         const preview = await coupleService.previewCoupleInvite(code);
         if (stopped || preview?.status === 'requested') return;
-        // 연결이 두 번의 읽기 사이에 끝났을 수 있다 → 구성원이 됐으면('self') 다음 확인에서 홈으로 간다
-        if (preview?.status === 'self') return;
+        // 요청이 사라졌다 = 연결됐거나 거절됐다. 끊었던 사이면 옛 공간이 되살아나 초대의 공간과 다를 수 있다 → 새로 생긴 연결로 본다
+        const { linked } = await coupleService.getMyCouples();
+        if (stopped) return;
+        const joined = linked.find((c) => !known.current.has(c.spaceId));
+        if (joined) { stopped = true; await goHomeConnected(joined.spaceId); return; }
         stopped = true;
         await showMessage('couple.err_join_ended');
       } catch {
@@ -151,14 +160,15 @@ export default function CoupleAcceptScreen() {
   /** 수락 = 확인 요청 */
   const handleAccept = useCallback(async () => {
     if (!code || view.kind !== 'ready') return;
-    const name = view.preview.inviter?.nickname ?? '';
+    const { inviter, spaceId } = view.preview;
+    const name = inviter?.nickname ?? '';
     setAccepting(true);
     try {
       await coupleService.acceptCoupleInvite(code);
     } catch (err) {
       const errCode = err instanceof coupleService.CoupleInviteError ? err.code : 'unknown';
       setAccepting(false);
-      if (errCode === 'already_member') { await goHomeConnected(); return; } // 이미 연결됨
+      if (errCode === 'already_member') { await goHomeConnected(spaceId); return; } // 이미 연결됨
       if (errCode === 'unknown') {
         logError({ context: 'couple.accept.request', error: err });
         setView({ kind: 'retry' });

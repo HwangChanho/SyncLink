@@ -53,6 +53,7 @@ import {
   shareEventToSpace,
   unshareEventFromSpace,
 } from '@/services/eventShareService';
+import { setHiddenSpaces } from '@/lib/currentCouple';
 import type { EventRow } from '@/types';
 
 // ─── 헬퍼 ────────────────────────────────────────────────────────────────────
@@ -197,6 +198,17 @@ describe('eventService', () => {
       expect(supabase.from).toHaveBeenCalledTimes(2);
       expect(result).toHaveLength(1);
       expect(result[0]?.id).toBe('event-001');
+    });
+
+    it('지금 보고 있지 않은 상대와의 공간은 묻지 않는다(097)', async () => {
+      const shares = makeChain({ data: [], error: null });
+      (supabase.from as jest.Mock)
+        .mockReturnValueOnce(makeChain({ data: [], error: null }))
+        .mockReturnValueOnce(makeChain({ data: [{ space_id: 'now' }, { space_id: 'other' }], error: null }))
+        .mockReturnValueOnce(shares);
+      setHiddenSpaces(['other']);
+      await getEventsInRange(range).finally(() => setHiddenSpaces([]));
+      expect(shares.in).toHaveBeenCalledWith('space_id', ['now']);
     });
 
     it('공유 일정 없음: event_shares 빈 배열 → 내 일정만 반환', async () => {

@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
-import { readDeviceShare, type DeviceShare } from '@/lib/locationShare';
+import { readDeviceShares, type DeviceShare } from '@/lib/locationShare';
 import { getLocations, subscribeToLocations, type SharedLocation } from '@/services/coupleLocationService';
 
 const REFRESH_MS = 60_000;
@@ -17,7 +17,7 @@ const WAS_ON_KEY = '@uriharu/location-on/';
 export interface CoupleLocation {
   mine: SharedLocation;
   partner: SharedLocation;
-  /** 이 휴대폰에서 켰으면 그 상태(멈춤 포함) */
+  /** 이 휴대폰에서 이 상대에게 켰으면 그 상태(멈춤 포함) */
   device: DeviceShare | null;
   /** 읽은 때(ms) — «3분 전»의 기준 */
   now: number;
@@ -41,8 +41,8 @@ export function useCoupleLocation(spaceId: string): {
 
   const reload = useCallback(async () => {
     try {
-      const [both, device] = await Promise.all([getLocations(spaceId), readDeviceShare()]);
-      setValue({ ...both, device, now: Date.now() });
+      const [both, devices] = await Promise.all([getLocations(spaceId), readDeviceShares()]);
+      setValue({ ...both, device: devices[spaceId] ?? null, now: Date.now() });
       setFailed(false);
       void AsyncStorage.setItem(WAS_ON_KEY + spaceId, both.mine || both.partner ? '1' : '0').catch(() => undefined);
     } catch {

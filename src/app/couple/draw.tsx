@@ -52,7 +52,7 @@ export default function CoupleDrawScreen() {
     return <View style={styles.screen} />;
   }
   if (!couple?.partner) return <GoHome />;
-  return <DrawView spaceId={couple.spaceId} partnerName={couple.partner.nickname} />;
+  return <DrawView key={couple.spaceId} spaceId={couple.spaceId} partnerName={couple.partner.nickname} />;
 }
 
 function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: string }) {
