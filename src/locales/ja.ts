@@ -416,6 +416,7 @@ const ja = {
     p_uploading: 'アップロード中 {{done}} / {{total}}',
     p_hung: '写真{{count}}枚を飾りました',
     p_failed: '{{count}}枚をアップロードできませんでした。通信を確認して、もう一度お試しください',
+    p_unreadable: '写真{{count}}枚を読み込めませんでした。別の写真でお試しください',
     p_pick_failed: '写真を読み込めませんでした。別の写真でお試しください',
     p_delete: '削除',
     p_delete_confirm: 'もう一度押すと削除',

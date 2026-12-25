@@ -421,6 +421,7 @@ const ko = {
     p_uploading: '올리는 중 {{done}} / {{total}}',
     p_hung: '사진 {{count}}장을 걸었어요',
     p_failed: '{{count}}장을 올리지 못했어요. 인터넷을 확인하고 다시 올려 주세요',
+    p_unreadable: '사진 {{count}}장을 읽지 못했어요. 다른 사진으로 올려 주세요',
     p_pick_failed: '사진을 불러오지 못했어요. 다른 사진으로 해 보세요',
     p_delete: '지우기',
     p_delete_confirm: '한 번 더 누르면 지워요',

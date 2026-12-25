@@ -420,6 +420,8 @@ const en = {
     p_hung_one: '{{count}} photo is up',
     p_failed: 'Couldn’t upload {{count}} photos. Check your connection and try again',
     p_failed_one: 'Couldn’t upload {{count}} photo. Check your connection and try again',
+    p_unreadable: 'Couldn’t read {{count}} photos. Please try different ones',
+    p_unreadable_one: 'Couldn’t read {{count}} photo. Please try a different one',
     p_pick_failed: 'Couldn’t open that photo. Try a different one',
     p_delete: 'Delete',
     p_delete_confirm: 'Tap again to delete',

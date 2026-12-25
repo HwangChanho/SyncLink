@@ -48,6 +48,14 @@ async function atStep<T>(step: UploadStep, work: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * 올리기 실패가 휴대폰 안에서 난 것인지(사진을 읽지 못함) — 인터넷과 무관하니 다른 사진을 권한다.
+ * @param error - uploadPhoto 가 던진 값(atStep 이 단계를 적어 둔다)
+ */
+export function isPhotoUnreadableError(error: unknown): boolean {
+  return error instanceof Error && /^photo (prepare|read):/.test(error.message);
+}
+
 /** 휴대폰 안에서 하는 단계(줄이기·읽기)를 기다리는 시간(ms) */
 const LOCAL_STEP_MS = 60_000;
 

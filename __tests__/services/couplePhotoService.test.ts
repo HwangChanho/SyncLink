@@ -17,7 +17,7 @@ jest.mock('@/services/space/_internals', () => ({ supa: { from: jest.fn() } }));
 
 import { manipulateAsync } from 'expo-image-manipulator';
 import { supa } from '@/services/space/_internals';
-import { setPhotoCaption, uploadPhoto } from '@/services/couplePhotoService';
+import { isPhotoUnreadableError, setPhotoCaption, uploadPhoto } from '@/services/couplePhotoService';
 
 it('전역 crypto 가 없어도 공간 폴더 아래로 올린다', async () => {
   const savedCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
@@ -56,6 +56,13 @@ it('사진 줄이기가 영영 안 끝나면 60초 뒤 실패로 돌린다', asy
   } finally {
     jest.useRealTimers();
   }
+});
+
+it('사진을 읽지 못한 실패와 통신 실패를 가른다 — 권할 행동이 다르다', () => {
+  expect(isPhotoUnreadableError(new Error('photo prepare: timed out'))).toBe(true);
+  expect(isPhotoUnreadableError(new Error('photo read: no file'))).toBe(true);
+  expect(isPhotoUnreadableError(new Error('photo upload: no response'))).toBe(false);
+  expect(isPhotoUnreadableError(new Error('photo record: denied'))).toBe(false);
 });
 
 describe('메모', () => {

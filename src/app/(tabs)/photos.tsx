@@ -30,7 +30,7 @@ import { logError } from '@/lib/errorLogger';
 import { recall, remember } from '@/lib/spaceCache';
 import { groupByMonth } from '@/lib/couplePhotoDates';
 import {
-  COUPLE_PHOTO_FREE_LIMIT, deletePhoto, isPhotoLimitError, listPhotos, setPhotoCaption, uploadPhoto, type CouplePhoto,
+  COUPLE_PHOTO_FREE_LIMIT, deletePhoto, isPhotoLimitError, isPhotoUnreadableError, listPhotos, setPhotoCaption, uploadPhoto, type CouplePhoto,
 } from '@/services/couplePhotoService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
@@ -180,6 +180,8 @@ function PhotosScreen({ title }: { title: ReactNode }) {
     const total = result.assets.length;
     const added: CouplePhoto[] = [];
     let failed = 0;
+    /** 실패한 것 중 사진 파일을 읽지 못한 장수 */
+    let unreadable = 0;
     let full = false;
     for (const asset of result.assets) {
       setUploading({ done: added.length + failed, total });
@@ -193,12 +195,14 @@ function PhotosScreen({ title }: { title: ReactNode }) {
         }
         void logError({ context: 'couple.photos.upload', error });
         failed += 1;
+        if (isPhotoUnreadableError(error)) unreadable += 1;
       }
     }
     setFresh(new Set(added.map((p) => p.id)));
     await load();
     setUploading(null);
-    if (failed > 0) setNotice(t('couple.p_failed', { count: failed }));
+    // 모두 사진 파일 탓이면 «다른 사진으로», 하나라도 통신 탓이 섞이면 «인터넷 확인»
+    if (failed > 0) setNotice(t(unreadable === failed ? 'couple.p_unreadable' : 'couple.p_failed', { count: failed }));
     else if (added.length > 1) setNotice(t('couple.p_hung', { count: added.length }));
     if (full) openPhotoPaywall();
     // 한 장이면 바로 크게 보인다 — 옛날 사진은 그달 줄에 걸려 화면에 안 보일 수 있고, 메모도 여기서 쓴다

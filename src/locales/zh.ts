@@ -416,6 +416,7 @@ const zh = {
     p_uploading: '正在上传 {{done}} / {{total}}',
     p_hung: '已挂上 {{count}} 张照片',
     p_failed: '有 {{count}} 张照片上传失败，请检查网络后重试',
+    p_unreadable: '有 {{count}} 张照片无法读取，请换一张试试',
     p_pick_failed: '无法读取这张照片，请换一张试试',
     p_delete: '删除',
     p_delete_confirm: '再点一次删除',

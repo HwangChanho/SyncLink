@@ -2,7 +2,7 @@
   "expo": {
     "name": "SyncLink",
     "slug": "synclink",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "orientation": "portrait",
     "icon": "./images/UriharuLogo.png",
     "scheme": "synclink",
@@ -65,7 +65,7 @@
       "package": "io.synclink.app",
       "playStoreUrl": "https://play.google.com/store/apps/details?id=io.synclink.app",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 42,
+      "versionCode": 43,
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "intentFilters": [
@@ -170,17 +170,35 @@
         {
           "android": {
             "datePicker": {
-              "colorAccent": { "light": "#EE8577" },
-              "colorControlActivated": { "light": "#EE8577" },
-              "textColorPrimary": { "light": "#3E3631" },
-              "windowBackground": { "light": "#FBF4E8" }
+              "colorAccent": {
+                "light": "#EE8577"
+              },
+              "colorControlActivated": {
+                "light": "#EE8577"
+              },
+              "textColorPrimary": {
+                "light": "#3E3631"
+              },
+              "windowBackground": {
+                "light": "#FBF4E8"
+              }
             },
             "timePicker": {
-              "background": { "light": "#FBF4E8" },
-              "headerBackground": { "light": "#EE8577" },
-              "numbersBackgroundColor": { "light": "#FFFDF8" },
-              "numbersSelectorColor": { "light": "#EE8577" },
-              "numbersTextColor": { "light": "#3E3631" }
+              "background": {
+                "light": "#FBF4E8"
+              },
+              "headerBackground": {
+                "light": "#EE8577"
+              },
+              "numbersBackgroundColor": {
+                "light": "#FFFDF8"
+              },
+              "numbersSelectorColor": {
+                "light": "#EE8577"
+              },
+              "numbersTextColor": {
+                "light": "#3E3631"
+              }
             }
           }
         }
