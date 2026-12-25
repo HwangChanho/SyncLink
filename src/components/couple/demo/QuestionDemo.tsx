@@ -8,13 +8,18 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
+import { BalanceView } from '@/components/couple/BalanceGame';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { Envelope, Seat } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { questionFontFor } from '@/constants/fonts';
+import { BALANCE_PAIRS } from '@/lib/coupleBalance';
 import { DEMO_QUESTION_ID } from '@/lib/coupleDemo';
 import { useLoginPromptStore } from '@/stores/loginPromptStore';
+
+/** 예시 문제 — 아직 고르지 않은 첫 문제 */
+const DEMO_BALANCE = { round: 1, pair: BALANCE_PAIRS[0]!, mine: null, partner: null, partnerPicked: false };
 
 export function QuestionDemo() {
   const { t, i18n } = useTranslation();
@@ -54,6 +59,12 @@ export function QuestionDemo() {
             testID="couple-question-demo-cta"
           />
         </View>
+
+        <BalanceView
+          today={DEMO_BALANCE}
+          partnerName={t('couple.demo_partner')}
+          onPick={() => openPrompt('couple_question', t('couple.demo_prompt'))}
+        />
       </ScrollView>
     </SafeAreaView>
   );

@@ -25,12 +25,12 @@ begin
   insert into public.space_members (space_id, user_id, role, color) values (s1, a, 'owner', '#EE8577'), (bsolo, b, 'owner', '#EE8577');
   perform set_config('role', 'authenticated', true);
 
-  -- ── 부르기: 24시간, 다시 불러도 같은 코드 ─────────────────────────────────
+  -- ── 부르기: 7일(101), 다시 불러도 같은 코드 ─────────────────────────────────
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   if public.issue_couple_invite() = k1 and public.issue_couple_invite() = k1 then passes := passes + 1; res := res || 'T1 같은 코드 유지 ok | ';
   else fails := fails + 1; res := res || 'T1 FAIL | '; end if;
-  select count(*) into n from public.spaces where id = s1 and invite_code_expires_at between now() + interval '23 hours' and now() + interval '25 hours';
-  if n = 1 then passes := passes + 1; res := res || 'T2 24시간 만료 ok | '; else fails := fails + 1; res := res || 'T2 FAIL | '; end if;
+  select count(*) into n from public.spaces where id = s1 and invite_code_expires_at between now() + interval '167 hours' and now() + interval '169 hours';
+  if n = 1 then passes := passes + 1; res := res || 'T2 7일 만료 ok | '; else fails := fails + 1; res := res || 'T2 FAIL | '; end if;
 
   -- ── 남(c)이 먼저 수락 → 연결되지 않고 요청만 ──────────────────────────────
   perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
