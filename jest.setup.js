@@ -381,3 +381,9 @@ console.warn = (...args) => {
 
 // expo-task-manager — 불러오는 순간 네이티브 모듈을 찾는다(위치 공유·그림 푸시 작업이 쓴다). 시험에서는 정의만 받는다.
 jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
+
+// @maplibre/maplibre-react-native — 불러오는 순간 네이티브 모듈을 찾는다. 시험에서는 자식(핀)만 그린다.
+jest.mock('@maplibre/maplibre-react-native', () => {
+  const show = ({ children }) => children ?? null;
+  return { __esModule: true, Map: show, Marker: show, GeoJSONSource: show, Camera: () => null, Layer: () => null };
+});

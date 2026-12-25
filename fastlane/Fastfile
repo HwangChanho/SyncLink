@@ -105,6 +105,8 @@ platform :ios do
       # "<hash>: no identity found" 로 깨졌다(2026-06-18). --keychain 으로
       # codesign 이 login.keychain 만 보게 해 이 세션 간 레이스에 면역시킨다.
       login_keychain = File.expand_path('~/Library/Keychains/login.keychain-db')
+      # -packageAuthorizationProvider netrc: 지도 엔진(MapLibre)을 받을 때 xcodebuild 가 키체인 허락을
+      # 기다리며 끝없이 멈춘다(2026-12-25). 공개 파일이라 로그인이 필요 없어 키체인 대신 netrc 를 보게 한다.
       sh("xcodebuild " \
          "-workspace '#{PROJECT_ROOT}/ios/SyncLink.xcworkspace' " \
          "-scheme SyncLink " \
@@ -116,6 +118,7 @@ platform :ios do
          "-authenticationKeyIssuerID #{API_ISSUER} " \
          "OTHER_CODE_SIGN_FLAGS='--keychain #{login_keychain}' " \
          "SENTRY_DISABLE_AUTO_UPLOAD=true " \
+         "-packageAuthorizationProvider netrc " \
          "archive")
 
       # 3. IPA export
