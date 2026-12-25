@@ -72,6 +72,26 @@ export function placePins(
   };
 }
 
+/** 지도에 적어도 이만큼은 보인다(도) — 위도 0.008도는 약 900m. 한 사람뿐이거나 붙어 있어도 동네 이름이 보이는 넓이 */
+const MIN_SPAN = 0.008;
+
+/**
+ * 두 사람(또는 한 사람)이 다 들어오는 지도 범위.
+ * @param points - 위치들(한 개 이상)
+ * @returns [서, 남, 동, 북]
+ */
+export function mapBounds(points: SharedPoint[]): [number, number, number, number] {
+  /** 최솟값·최댓값을 가운데를 지키며 MIN_SPAN 이상으로 벌린다 */
+  const range = (values: number[]): [number, number] => {
+    const [low, high] = [Math.min(...values), Math.max(...values)];
+    const half = Math.max(high - low, MIN_SPAN) / 2;
+    return [(low + high) / 2 - half, (low + high) / 2 + half];
+  };
+  const [west, east] = range(points.map((p) => p.lng));
+  const [south, north] = range(points.map((p) => p.lat));
+  return [west, south, east, north];
+}
+
 /** 멈춤이 끝나는 때 — 1시간 뒤 · 내일 아침 9시 */
 export function pauseUntil(kind: 'hour' | 'today', now: Date): number {
   if (kind === 'hour') return now.getTime() + 3_600_000;

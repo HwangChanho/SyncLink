@@ -1,5 +1,5 @@
 /** 위치 공유 계산 — 거리·방향·핀 자리·멈춤·지난 시간 */
-import { agoText, distanceMeters, formatDistance, isPaused, PAUSED_BY_HAND, pauseUntil, placePins } from '@/lib/coupleLocation';
+import { agoText, distanceMeters, formatDistance, isPaused, mapBounds, PAUSED_BY_HAND, pauseUntil, placePins } from '@/lib/coupleLocation';
 
 const at = (lat: number, lng: number) => ({ lat, lng, at: 0 });
 const SEOUL = at(37.5665, 126.978);
@@ -65,4 +65,23 @@ it('지난 시간', () => {
   expect([0, 1.9 * m, 2 * m, 59 * m, 60 * m, 1439 * m, 1440 * m].map((ms) => agoText(0, ms)))
     .toEqual([['loc_now', 0], ['loc_now', 0], ['loc_min', 2], ['loc_min', 59], ['loc_hour', 1], ['loc_hour', 23], ['loc_day', 1]]
       .map(([key, n]) => ({ key, n })));
+});
+
+describe('mapBounds — 두 사람이 다 들어오는 지도 범위', () => {
+  const at = (lat: number, lng: number) => ({ lat, lng, at: 0 });
+
+  it('떨어진 두 사람은 두 점이 네 모서리가 된다', () => {
+    const bounds = mapBounds([at(37.5, 127), at(35.1, 129.1)]);
+    [127, 35.1, 129.1, 37.5].forEach((edge, i) => expect(bounds[i]).toBeCloseTo(edge));
+  });
+
+  it('한 사람뿐이거나 붙어 있으면 그 사람을 가운데 두고 동네 넓이로 벌린다', () => {
+    for (const points of [[at(37.5, 127)], [at(37.5, 127), at(37.5, 127)]]) {
+      const [west, south, east, north] = mapBounds(points);
+      expect(east - west).toBeCloseTo(0.008);
+      expect(north - south).toBeCloseTo(0.008);
+      expect((west + east) / 2).toBeCloseTo(127);
+      expect((south + north) / 2).toBeCloseTo(37.5);
+    }
+  });
 });

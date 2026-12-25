@@ -2,7 +2,7 @@
  * 둘의 위치(2.0 단계 L · 시안 docs/design/couple-2.0/mock-loc.png).
  *
  * 누군가 켰으면 지도, 아무도 안 켰으면(또는 «나도 켜기») 켜기 전 안내.
- *   지도 화면 = 꽉 찬 낙서 지도 + 아래 종이: «우리 사이 3.2km» · 상대 줄(지역 이름·몇 분 전 → 지도 앱) · 내 줄(→ 보낸 내역) · 단추 둘
+ *   지도 화면 = 꽉 찬 진짜 지도(확대·축소) + 아래 종이: «우리 사이 3.2km» · 상대 줄(지역 이름·몇 분 전 → 지도 앱) · 내 줄(→ 보낸 내역) · 단추 둘
  * 한 명만 켜도 상대에게 보인다. 내가 멈춘 것은 상대에게 알리지 않는다(LEAD 12-20).
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -18,6 +18,7 @@ import { CoupleRetry } from '@/components/couple/CoupleRetry';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CrayonRow } from '@/components/couple/CrayonRow';
 import { CoupleMap } from '@/components/couple/location/CoupleMap';
+import { LiveMap } from '@/components/couple/location/LiveMap';
 import { LocationIntro } from '@/components/couple/location/LocationIntro';
 import { PauseSheet } from '@/components/couple/location/PauseSheet';
 import { showAlert } from '@/lib/webAlert';
@@ -157,7 +158,9 @@ function MapView({ spaceId, value, myName, partnerName, onTurnOn, reload }: {
   return (
     <View style={styles.screen} testID="couple-location">
       <View style={styles.map}>
-        <CoupleMap me={mine?.point ?? null} partner={partner?.point ?? null} myName={myName} partnerName={partnerName} pin={72} />
+        {mine?.point || partner?.point
+          ? <LiveMap me={mine?.point ?? null} partner={partner?.point ?? null} myName={myName} partnerName={partnerName} pin={60} />
+          : <CoupleMap me={null} partner={null} myName={myName} partnerName={partnerName} />}
         <SafeAreaView edges={['top', 'left']} style={styles.backArea}>
           <Pressable onPress={goBack} style={styles.back} accessibilityRole="button" accessibilityLabel={t('common.back')} testID="couple-location-back">
             <Ionicons name="chevron-back" size={24} color={CRAYON.ink} />

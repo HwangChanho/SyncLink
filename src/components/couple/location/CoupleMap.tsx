@@ -1,5 +1,5 @@
 /**
- * CoupleMap — 크레용 낙서 지도 위 두 사람(시안 mock-loc).
+ * CoupleMap — 크레용 낙서 지도 위 두 사람(시안 mock-loc). 켜기 전 안내의 예시와, 아직 아무 위치도 없을 때 쓴다(진짜 지도 = LiveMap).
  *
  * 길·강·공원은 꾸밈 그림이다(실제 지도가 아니다). 두 핀의 방향만 실제와 같다 — 정확한 곳은 «지도 앱에서 보기»로.
  * 크기는 부모가 정한다(부모를 꽉 채운다). 카드의 둥근 모서리는 부모가 overflow 로 자른다.
@@ -60,16 +60,25 @@ export function CoupleMap({ me, partner, myName, partnerName, pin = 64 }: Couple
   );
 }
 
-/** 이름이 든 동그란 핀 — 띄어 쓴 긴 이름은 두 줄까지 */
+/** 낙서 지도의 정해진 자리에 놓인 핀 */
 function Pin({ spot, name, color, size }: { spot: PinSpot; name: string; color: string; size: number }) {
   return (
-    <View style={[styles.pin, { left: spot.x - size / 2, top: spot.y - size / 2, width: size, height: size, borderRadius: size / 2, backgroundColor: color }]}>
+    <View style={{ position: 'absolute', left: spot.x - size / 2, top: spot.y - size / 2 }}>
+      <PinFace name={name} color={color} size={size} />
+    </View>
+  );
+}
+
+/** 이름이 든 동그란 핀 — 띄어 쓴 긴 이름은 두 줄까지 */
+export function PinFace({ name, color, size }: { name: string; color: string; size: number }) {
+  return (
+    <View style={[styles.pin, { width: size, height: size, borderRadius: size / 2, backgroundColor: color }]}>
       <Text style={[styles.name, { fontSize: Math.max(12, Math.round(size / 4.6)) }]} numberOfLines={2}>{name}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  pin: { position: 'absolute', borderWidth: 3, borderColor: CRAYON.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  pin: { borderWidth: 3, borderColor: CRAYON.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   name: { fontWeight: '700', color: CRAYON.ink, textAlign: 'center' },
 });

@@ -1,6 +1,6 @@
 /**
  * LocationCard — 둘의 홈 «지금 우리»(시안 mock-loc ③).
- *   - 누군가 켰으면: 작은 낙서 지도 + «우리 사이 3.2km · 3분 전»
+ *   - 누군가 켰으면: 작은 지도(움직이지 않는 그림) + «우리 사이 3.2km · 3분 전»
  *   - 아무도 안 켰으면: «서로 어디쯤인지 보기» 한 줄
  *   - 읽는 중: 지난번 모양대로 자리만 잡는다(늦게 끼어들면 아래 카드가 밀려 엉뚱한 곳이 눌린다)
  * 누르면 위치 화면(예시 홈은 로그인 안내).
@@ -15,6 +15,7 @@ import { agoText, type SharedPoint } from '@/lib/coupleLocation';
 import { useLocationTitle } from '@/hooks/useLocationTitle';
 import type { SharedLocation } from '@/services/coupleLocationService';
 import { CoupleMap } from './CoupleMap';
+import { LiveMap } from './LiveMap';
 
 export interface LocationCardProps {
   mine: SharedLocation;
@@ -48,7 +49,9 @@ export function LocationCard({ mine, partner, now, waiting, myName, partnerName,
     <Pressable onPress={onOpen} accessibilityRole="button" testID="couple-home-location">
       <CrayonBox seed={29} style={styles.card}>
         <View style={styles.map}>
-          <CoupleMap me={mine?.point ?? null} partner={at} myName={myName} partnerName={partnerName} pin={48} />
+          {mine?.point || at
+            ? <LiveMap me={mine?.point ?? null} partner={at} myName={myName} partnerName={partnerName} pin={44} interactive={false} />
+            : <CoupleMap me={null} partner={null} myName={myName} partnerName={partnerName} />}
         </View>
         <View style={styles.caption}>
           <Text style={styles.title} numberOfLines={1}>{waiting ? ' ' : title}</Text>
