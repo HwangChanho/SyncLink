@@ -21,6 +21,8 @@ export const PAPER_STYLE = {
 
 /** 기념일 당일의 바탕 — 버터색 */
 export const PARTY_STYLE = { ...PAPER_STYLE, backgroundColor: CRAYON.highlight } as const;
+/** 버터 바탕 위 보조 글자 — inkSub 는 흐려서 진하게(iOS partySub 와 같은 값) */
+export const PARTY_SUB = '#665C54';
 
 /**
  * 남는 자리를 똑같이 나눠 갖는 칸(가로 줄 안 / 세로 줄 안).

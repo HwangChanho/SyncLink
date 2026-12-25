@@ -59,14 +59,14 @@ export function DaysWidget({ snapshot, width, height }: Props) {
         )}
         {showQuestion && (
           <FlexWidget style={FILL_ROW}>
-            <QuestionBlock question={question} />
+            <QuestionBlock question={question} party={party} />
           </FlexWidget>
         )}
       </FlexWidget>
       {events.length + todos.length > 0 && (
         <FlexWidget style={{ width: 'match_parent', height: 1, backgroundColor: CRAYON.divider, marginVertical: 8 }} />
       )}
-      {events.map((e) => <EventRow key={e.id} event={e} />)}
+      {events.map((e) => <EventRow key={e.id} event={e} party={party} />)}
       {todos.map((t) => <TodoRow key={t.id} todo={t} />)}
     </FlexWidget>
   );

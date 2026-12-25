@@ -7,7 +7,7 @@ import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import { CRAYON } from '@/constants/coupleTheme';
 import type { WidgetQuestion } from '@/lib/widgetCouple';
 import type { WidgetEvent, WidgetTodo } from '@/services/widgetDataService';
-import { FILL_COLUMN, FILL_ROW, QUESTION_URI, WIDGET_ACTION_TOGGLE_TODO, WIDGET_FONT } from './theme';
+import { FILL_COLUMN, FILL_ROW, PARTY_SUB, QUESTION_URI, WIDGET_ACTION_TOGGLE_TODO, WIDGET_FONT } from './theme';
 
 /** 오늘의 질문 봉투 — 앱의 Envelope(CoupleArt)와 같은 그림 */
 const ENVELOPE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 44">
@@ -106,12 +106,12 @@ export function DaysBlock({ names, days, milestone, party, template, pickDate }:
 }
 
 /** 봉투 + 질문 상태 두 줄. 누르면 질문 탭으로 바로 간다 */
-export function QuestionBlock({ question }: { question: WidgetQuestion }) {
+export function QuestionBlock({ question, party }: { question: WidgetQuestion; party: boolean }) {
   return (
     <FlexWidget clickAction="OPEN_URI" clickActionData={{ uri: QUESTION_URI }} style={{ width: 'match_parent', flexDirection: 'column', justifyContent: 'center' }}>
       <SvgWidget svg={ENVELOPE_SVG} style={{ width: 52, height: 36, marginBottom: 6 }} />
       <TextWidget text={question.title} maxLines={1} truncate="END" style={{ fontSize: 13, fontWeight: '700', color: CRAYON.ink }} />
-      <TextWidget text={question.line} maxLines={1} truncate="END" style={{ fontSize: 12, color: CRAYON.inkSub }} />
+      <TextWidget text={question.line} maxLines={1} truncate="END" style={{ fontSize: 12, color: party ? PARTY_SUB : CRAYON.inkSub }} />
     </FlexWidget>
   );
 }
@@ -127,12 +127,12 @@ export function StartBlock({ label }: { label: string }) {
 }
 
 /** 일정 한 줄 — 색 점(코랄 = 나 · 하늘 = 상대) · 시간 · 제목 */
-export function EventRow({ event }: { event: WidgetEvent }) {
+export function EventRow({ event, party }: { event: WidgetEvent; party: boolean }) {
   return (
     <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
       <FlexWidget style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: event.color, marginRight: 8, marginLeft: 4 }} />
       {!!event.startTime && (
-        <TextWidget text={event.startTime} style={{ fontSize: 12, color: CRAYON.inkSub, marginRight: 6 }} />
+        <TextWidget text={event.startTime} style={{ fontSize: 12, color: party ? PARTY_SUB : CRAYON.inkSub, marginRight: 6 }} />
       )}
       <FillText text={event.title} style={{ fontSize: 13, color: CRAYON.ink }} />
     </FlexWidget>

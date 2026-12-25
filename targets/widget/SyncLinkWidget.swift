@@ -408,6 +408,8 @@ extension Color {
   static let divider  = Color(hex: "#D9CDBE")
   /// 기념일 당일 바탕(버터)
   static let party    = Color(hex: "#F9DC86")
+  /// 버터 바탕 위 보조 글자 — inkSub 는 명암이 2.9 라 흐려서 진하게(4.8)
+  static let partySub = Color(hex: "#665C54")
 
   init(hex: String) {
     var s = hex.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -570,6 +572,8 @@ private struct DaysBlock: View {
 /// 봉투 + 질문 상태 두 줄. 누르면 질문 탭으로 바로 간다.
 private struct QuestionBlock: View {
   let question: QuestionText
+  /// 기념일 당일(버터 바탕) 위에 놓이는가
+  var onParty = false
 
   var body: some View {
     let content = VStack(alignment: .leading, spacing: 2) {
@@ -581,7 +585,7 @@ private struct QuestionBlock: View {
         .minimumScaleFactor(0.8)
       Text(question.line)
         .font(.system(size: 12))
-        .foregroundColor(.inkSub)
+        .foregroundColor(onParty ? .partySub : .inkSub)
         .lineLimit(2)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -677,6 +681,8 @@ private struct TodoRow: View {
 private struct MonthGrid: View {
   let snapshot: WidgetSnapshot
   let date: Date
+  /// 기념일 당일(버터 바탕) 위에 놓이는가
+  var onParty = false
 
   var body: some View {
     let today = Day.key(date)
@@ -689,7 +695,7 @@ private struct MonthGrid: View {
         ForEach(Array(weekdays.enumerated()), id: \.offset) { _, name in
           Text(name)
             .font(.system(size: 10))
-            .foregroundColor(.inkSub)
+            .foregroundColor(onParty ? .partySub : .inkSub)
             .frame(maxWidth: .infinity)
         }
       }
@@ -700,6 +706,7 @@ private struct MonthGrid: View {
               key: week[i],
               isToday: week[i] == today,
               isMilestone: week[i].map(marks.contains) ?? false,
+              onParty: onParty,
               dots: week[i].flatMap { dots[$0] } ?? []
             )
           }
@@ -735,13 +742,15 @@ private struct DayCell: View {
   let key: String?
   let isToday: Bool
   let isMilestone: Bool
+  /// 버터 바탕에서는 코랄 숫자가 안 읽혀(1.9) 굵은 먹색으로 쓴다
+  let onParty: Bool
   let dots: [String]
 
   var body: some View {
     VStack(spacing: 1) {
       Text(key.flatMap { Int($0.suffix(2)) }.map(String.init) ?? "")
         .font(.system(size: 12, weight: isMilestone ? .bold : .regular).monospacedDigit())
-        .foregroundColor(isMilestone ? .coral : .ink)
+        .foregroundColor(isMilestone && !onParty ? .coral : .ink)
         .frame(width: 22, height: 22)
         .overlay(Circle().strokeBorder(Color.coral, lineWidth: 2).opacity(isToday ? 1 : 0))
       HStack(spacing: 2) {
@@ -796,7 +805,7 @@ private struct CoupleEntryView: View {
       case .systemLarge:
         VStack(alignment: .leading, spacing: 6) {
           MonthHeader(snapshot: snapshot, date: entry.date)
-          MonthGrid(snapshot: snapshot, date: entry.date)
+          MonthGrid(snapshot: snapshot, date: entry.date, onParty: couple.party)
           // 기념일 당일은 할 일 자리에 축하 한 줄(달력이 뭉개지지 않게 자리를 바꿔 쓴다)
           if couple.party, let milestone = couple.milestone {
             HStack(spacing: 6) {
@@ -813,7 +822,7 @@ private struct CoupleEntryView: View {
           DaysBlock(couple: couple, labels: snapshot.labels)
           if let question = couple.question {
             DashedDivider().padding(.vertical, 6)
-            QuestionBlock(question: question)
+            QuestionBlock(question: question, onParty: couple.party)
           }
         }
         .frame(maxHeight: .infinity)
