@@ -4,7 +4,7 @@
 
 | 바꾼 것 | 상태 |
 |---|---|
-| 재방문 알림: 상대 있음 / 혼자(가입 1~90일) / 헤어짐·확인 대기(안 보냄) | 커밋 618d348, **함수 배포 안 됨** |
+| 재방문 알림: 상대 있음 / 혼자(가입 1~90일) / 헤어짐·확인 대기(안 보냄) | 커밋 618d348, 함수 배포함(실제 발송은 미확인) |
 | 단계 기록: couple_start_view → invite_call → invite_open → invite_accept → couple_connected | 웹 공개, DB 에 남는 것 확인(couple_start_view 는 미확인) |
 | 한국어 줄바꿈(웹 word-break, iOS hangul-word) | 웹 공개, 네 언어 320폭 넘침 0 |
 
