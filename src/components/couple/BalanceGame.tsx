@@ -63,6 +63,9 @@ export function BalanceView({ today, partnerName, onPick, notice }: BalanceViewP
   );
 }
 
+/** 상대를 기다리는 동안 다시 읽는 간격 — 표를 앱이 못 읽어 실시간 신호를 받을 수 없다(102) */
+const WAIT_MS = 10_000;
+
 export interface BalanceGameProps {
   spaceId: string;
   partnerName: string;
@@ -93,6 +96,13 @@ export function BalanceGame({ spaceId, partnerName }: BalanceGameProps) {
   }, [load]);
 
   const today = state && balanceToday(state, new Date());
+  // 나는 골랐고 상대를 기다린다 — 이 화면을 보고 있을 때만 다시 읽어, 상대가 고르면 저절로 열린다
+  const waiting = today != null && today.mine != null && today.partner == null;
+  useFocusEffect(useCallback(() => {
+    if (!waiting) return undefined;
+    const timer = setInterval(() => { void load(); }, WAIT_MS);
+    return () => clearInterval(timer);
+  }, [waiting, load]));
   if (!state || !today) return null;
 
   /** 누르는 즉시 칠하고 저장한다. 실패하면 되돌리고 한 줄로 알린다 */

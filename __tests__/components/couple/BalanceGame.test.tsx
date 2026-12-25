@@ -61,3 +61,20 @@ it('그사이 상대가 골라 거절되면 오류 대신 열린 결과를 보�
   await act(async () => { fireEvent.press(screen.getByTestId('couple-balance-1')); });
   expect(screen.getByTestId('couple-balance-line')).toHaveTextContent(/bal_same|통했어요/);
 });
+
+it('기다리는 동안 상대가 고르면 화면을 켜 둔 채로 열리고, 그 뒤에는 더 읽지 않는다', async () => {
+  jest.useFakeTimers();
+  try {
+    get.mockResolvedValue({ ...fresh, mine: 0 });
+    show();
+    await act(async () => { await Promise.resolve(); });
+    get.mockResolvedValue({ round: 2, mine: null, partnerPicked: false, last: { round: 1, mine: 0, partner: 0, doneAt: new Date().toISOString() } });
+    await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+    expect(screen.getByLabelText(/도윤/)).toBeTruthy();
+    const calls = get.mock.calls.length;
+    await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+    expect(get).toHaveBeenCalledTimes(calls);
+  } finally {
+    jest.useRealTimers();
+  }
+});
