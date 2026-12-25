@@ -15,6 +15,7 @@ jest.mock('@/lib/supabase', () => ({
 }));
 jest.mock('@/services/space/_internals', () => ({ supa: { from: jest.fn() } }));
 
+import { manipulateAsync } from 'expo-image-manipulator';
 import { supa } from '@/services/space/_internals';
 import { setPhotoCaption, uploadPhoto } from '@/services/couplePhotoService';
 
@@ -42,6 +43,18 @@ it('인터넷이 끊겨 실패하면 어느 단계였는지 적는다 — 원래
     await expect(uploadPhoto('space-1', { uri: 'ph://1', width: 10, height: 10, exif: null })).rejects.toThrow(/^photo upload: no response$/);
   } finally {
     globalThis.fetch = savedFetch;
+  }
+});
+
+it('사진 줄이기가 영영 안 끝나면 60초 뒤 실패로 돌린다', async () => {
+  jest.useFakeTimers();
+  jest.mocked(manipulateAsync).mockReturnValueOnce(new Promise(() => {}));
+  try {
+    const result = expect(uploadPhoto('space-1', { uri: 'ph://1', width: 10, height: 10, exif: null })).rejects.toThrow('photo prepare: timed out');
+    await jest.advanceTimersByTimeAsync(60_000);
+    await result;
+  } finally {
+    jest.useRealTimers();
   }
 });
 

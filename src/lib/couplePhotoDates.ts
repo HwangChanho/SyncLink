@@ -60,21 +60,3 @@ export function groupByMonth<T extends { takenOn: string }>(items: T[]): PhotoMo
   }
   return [...map.values()].sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
 }
-
-/**
- * 같은 날 사진 중 첫 장에만 날짜 표시(«12/20»)를 붙이기 위한 판정.
- *
- * @param items - 한 달 안의 항목들(표시 순서)
- * @returns 날짜를 보여 줄 항목의 위치 집합
- */
-export function firstOfDayIndexes<T extends { takenOn: string }>(items: T[]): Set<number> {
-  const seen = new Set<string>();
-  const out = new Set<number>();
-  items.forEach((item, i) => {
-    if (!seen.has(item.takenOn)) {
-      seen.add(item.takenOn);
-      out.add(i);
-    }
-  });
-  return out;
-}

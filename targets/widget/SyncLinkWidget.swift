@@ -797,7 +797,13 @@ private struct CoupleEntryView: View {
         VStack(alignment: .leading, spacing: 6) {
           MonthHeader(snapshot: snapshot, date: entry.date)
           MonthGrid(snapshot: snapshot, date: entry.date)
-          if !snapshot.todos.isEmpty {
+          // 기념일 당일은 할 일 자리에 축하 한 줄(달력이 뭉개지지 않게 자리를 바꿔 쓴다)
+          if couple.party, let milestone = couple.milestone {
+            HStack(spacing: 6) {
+              Image(systemName: "heart.fill").font(.system(size: 18)).foregroundColor(.coral).accessibilityHidden(true)
+              Text(milestone).font(.system(size: 18, weight: .bold)).foregroundColor(.ink).lineLimit(1).minimumScaleFactor(0.6)
+            }
+          } else if !snapshot.todos.isEmpty {
             Rectangle().fill(Color.divider).frame(height: 1)
             ForEach(snapshot.todos.prefix(Self.largeTodoLimit)) { TodoRow(todo: $0) }
           }

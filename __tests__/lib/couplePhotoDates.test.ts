@@ -1,7 +1,7 @@
 /**
  * lib/couplePhotoDates 시험 — 사진 «그날»(찍은 날 → 없으면 오늘)과 달별 묶기.
  */
-import { firstOfDayIndexes, groupByMonth, photoTakenOn } from '@/lib/couplePhotoDates';
+import { groupByMonth, photoTakenOn } from '@/lib/couplePhotoDates';
 
 describe('photoTakenOn', () => {
   const today = new Date(2026, 11, 21, 15); // 2026-12-21(지역)
@@ -51,12 +51,5 @@ describe('groupByMonth', () => {
 
   it('빈 배열은 빈 묶음', () => {
     expect(groupByMonth([])).toEqual([]);
-  });
-});
-
-describe('firstOfDayIndexes', () => {
-  it('같은 날 첫 장에만 날짜', () => {
-    const items = [{ takenOn: '2026-12-20' }, { takenOn: '2026-12-20' }, { takenOn: '2026-12-14' }];
-    expect([...firstOfDayIndexes(items)]).toEqual([0, 2]);
   });
 });

@@ -121,7 +121,7 @@ function Piece({ index, width, height, still }: { index: number; width: number; 
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(251,244,232,0.95)', zIndex: 40 },
+  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgb(251,244,232)', zIndex: 40 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   pop: { alignItems: 'center', gap: 18 },
   title: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 40, color: CRAYON.ink, textAlign: 'center' },

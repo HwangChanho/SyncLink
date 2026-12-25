@@ -48,6 +48,21 @@ async function atStep<T>(step: UploadStep, work: () => Promise<T>): Promise<T> {
   }
 }
 
+/** 휴대폰 안에서 하는 단계(줄이기·읽기)를 기다리는 시간(ms) */
+const LOCAL_STEP_MS = 60_000;
+
+/**
+ * 휴대폰 안에서 하는 일이 끝나지 않으면 실패로 돌린다.
+ * iOS 가 어떤 HEIC 를 읽다가 영영 돌아오지 않는 일이 있었다(12-25) — 그대로 두면 도는 표시만 보이고 다음 장도 못 올린다.
+ * @param work - 줄이기·읽기 약속
+ * @throws 제한 시간이 지나면 'timed out'
+ */
+function withinLimit<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), LOCAL_STEP_MS); });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 /** 메모 글자 수 상한(화면에서 막는다 — DB 는 500자까지) */
 export const PHOTO_CAPTION_MAX = 60;
 
@@ -192,12 +207,12 @@ export async function uploadPhoto(spaceId: string, picked: PickedPhoto): Promise
   const actions: Action[] = Math.max(w, h) > MAX_EDGE
     ? [{ resize: w >= h ? { width: MAX_EDGE } : { height: MAX_EDGE } }]
     : [];
-  const resized = await atStep('prepare', () => manipulateAsync(picked.uri, actions, { compress: 0.82, format: SaveFormat.JPEG }));
+  const resized = await atStep('prepare', () => withinLimit(manipulateAsync(picked.uri, actions, { compress: 0.82, format: SaveFormat.JPEG })));
 
   // 2) 파일 올리기 — 경로 첫 폴더 = 공간(083 저장소 정책)
   const id = Crypto.randomUUID(); // 🔴 전역 crypto 는 앱(Hermes)에 없다 — 웹·시험에서만 되고 폰에서는 늘 실패했다(12-23)
   const path = `${spaceId}/photos/${id}.jpg`;
-  const body = await atStep('read', async () => (await fetch(resized.uri)).arrayBuffer());
+  const body = await atStep('read', () => withinLimit(fetch(resized.uri).then((r) => r.arrayBuffer())));
   await atStep('upload', async () => {
     const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: 'image/jpeg', upsert: false });
     if (error) throw error;

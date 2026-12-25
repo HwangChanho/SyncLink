@@ -9,8 +9,8 @@
  *   - 무료는 둘이 합쳐 100장(087): 장수를 «12 / 100장»으로 보이고, 차면 «+» 가 결제 화면으로 간다. Pro 는 장수만.
  * 화면 원칙: 제목 한 줄 · 그림(사진)이 전부 · 주 버튼 하나(+).
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, SectionList, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, Pressable, SectionList, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -114,6 +114,12 @@ function PhotosScreen({ title }: { title: ReactNode }) {
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>(() => (recall('photos', spaceId) ? 'ready' : 'loading'));
   /** 사진을 고르거나 올리는 중 — 고르는 동안은 total 0 */
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
+  /** 지금 이 탭을 보고 있나 */
+  const focused = useRef(false);
+  useFocusEffect(useCallback(() => {
+    focused.current = true;
+    return () => { focused.current = false; };
+  }, []));
   /** 방금 올린 사진들(걸리면서 흔들린다) */
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
@@ -146,8 +152,9 @@ function PhotosScreen({ title }: { title: ReactNode }) {
       openPhotoPaywall();
       return;
     }
-    // 고른 뒤에도 iCloud 원본을 내려받느라 한참 걸릴 수 있다 → 그동안도 도는 표시를 보인다
-    setUploading({ done: 0, total: 0 });
+    // 고른 뒤에도 iCloud 원본을 내려받느라 한참 걸릴 수 있다 → 그동안도 도는 표시를 보인다.
+    // 웹은 뺀다 — 옛 브라우저는 파일 창을 취소해도 알려 주지 않아 계속 돌게 된다
+    if (Platform.OS !== 'web') setUploading({ done: 0, total: 0 });
     let result: ImagePicker.ImagePickerResult;
     try {
       result = await ImagePicker.launchImageLibraryAsync({
@@ -156,6 +163,8 @@ function PhotosScreen({ title }: { title: ReactNode }) {
         selectionLimit: Math.min(PICK_LIMIT, room),
         quality: 1,      // 줄이기·압축은 서비스가 한 번만 한다
         exif: true,      // 찍은 날
+        // iOS 가 HEIC 를 JPEG 로 바꿔서 준다 — 앱이 HEIC 를 직접 풀다가 멈추면 뒤 사진까지 다 막혔다(12-25)
+        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
       });
     } catch (error) {
       // 사진함을 못 열었거나 고른 사진을 읽지 못함(iCloud 원본 내려받기 실패 등)
@@ -193,7 +202,8 @@ function PhotosScreen({ title }: { title: ReactNode }) {
     else if (added.length > 1) setNotice(t('couple.p_hung', { count: added.length }));
     if (full) openPhotoPaywall();
     // 한 장이면 바로 크게 보인다 — 옛날 사진은 그달 줄에 걸려 화면에 안 보일 수 있고, 메모도 여기서 쓴다
-    else if (failed === 0 && added.length === 1) setViewing(added[0] ?? null);
+    // 그사이 다른 탭으로 갔거나 다른 사진을 보고 있으면(메모를 쓰는 중일 수 있다) 끼어들지 않는다
+    else if (failed === 0 && added.length === 1 && focused.current) setViewing((v) => v ?? added[0] ?? null);
   }, [spaceId, uploading, room, load, t]);
 
   /** 메모 쓰기·고치기·지우기. 실패하면 false(쓰던 창이 열린 채 알린다) */

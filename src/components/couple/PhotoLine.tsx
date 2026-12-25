@@ -117,5 +117,7 @@ const styles = StyleSheet.create({
   clip: {
     position: 'absolute', top: -10, left: '50%', marginLeft: -5, width: 10, height: 22, borderRadius: 3,
     backgroundColor: CRAYON.envelopeFlap, borderWidth: 1.4, borderColor: CRAYON.ink,
+    // Android 는 elevation 이 큰 쪽을 위에 그린다 — 폴라로이드(2)보다 높아야 사진 뒤로 안 깔린다
+    elevation: 3,
   },
 });
