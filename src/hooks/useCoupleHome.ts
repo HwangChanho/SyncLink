@@ -7,7 +7,7 @@
  *
  * @param spaceId - 커플 공간 id(null 이면 아무것도 읽지 않는다)
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { recall, remember } from '@/lib/spaceCache';
@@ -20,6 +20,7 @@ import { listCoupleAnniversaries, type CoupleAnniversary } from '@/services/coup
 import { getMoods, setMood } from '@/services/coupleMoodService';
 import { CoupleNudgeError, getQuestionState, nudgePartner } from '@/services/coupleQuestionService';
 import { listPhotos, type CouplePhoto } from '@/services/couplePhotoService';
+import { useAuthStore } from '@/stores/authStore';
 import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
 
 /** 홈 사진 카드 장수(시안 = 폴라로이드 2장) */
@@ -66,11 +67,14 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
   const [questionState, setQuestionState] = useState<CoupleQuestionState | null>(seen?.question ?? null);
   const [photos, setPhotos] = useState<CouplePhoto[] | null>(seen?.photos ?? null);
   const [moods, setMoods] = useState<CoupleMood[] | null>(seen?.moods ?? null);
+  /** 마음을 고른 횟수 — 고르기 전에 시작한 읽기가 늦게 와서 새 마음을 덮지 않게 한다 */
+  const picks = useRef(0);
   const [nudging, setNudging] = useState(false);
   const [nudgeNotice, setNudgeNotice] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     if (!spaceId) return;
+    const picked = picks.current;
     await Promise.all([
       // 기념일을 못 읽어도 100일·주년은 계산할 수 있다
       listCoupleAnniversaries(spaceId)
@@ -92,7 +96,11 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
         // 못 읽었으면 보이던 사진을 그대로 둔다(처음이면 빈 카드)
         .catch(() => setPhotos((old) => old ?? [])),
       getMoods(spaceId)
-        .then((list) => { setMoods(list); keep(spaceId, { moods: list }); })
+        .then((list) => {
+          if (picked !== picks.current) return;
+          setMoods(list);
+          keep(spaceId, { moods: list });
+        })
         // 못 읽었으면 보이던 것을 그대로 둔다(처음이면 자리를 숨긴 채로)
         .catch(() => undefined),
     ]);
@@ -106,7 +114,11 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
   const pickMood = useCallback(async (mood: Mood | null) => {
     if (!spaceId) return;
     await setMood(spaceId, mood);
-    const list = await getMoods(spaceId);
+    picks.current += 1;
+    // 저장이 끝난 값을 바로 넣는다 — 다시 읽다 실패해 «저장 안 됨»으로 보이는 일이 없다
+    const userId = useAuthStore.getState().user?.id;
+    const others = (recall<HomeCards>('home', spaceId)?.moods ?? []).filter((m) => m.userId !== userId);
+    const list = mood && userId ? [...others, { userId, mood, at: new Date().toISOString() }] : others;
     setMoods(list);
     keep(spaceId, { moods: list });
   }, [spaceId]);
