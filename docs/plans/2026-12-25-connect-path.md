@@ -9,6 +9,6 @@
 | 한국어 줄바꿈(웹 word-break, iOS hangul-word) | 웹 공개, 네 언어 320폭 넘침 0 |
 
 - «혼자» 알림을 90일에서 끊는 까닭: 끊은 지 90일이면 공간 기록이 지워져 헤어진 회원과 구별되지 않는다. 이력을 따로 남기면 «90일 뒤 지운다»는 약속과 어긋난다. 대신 가입 90일이 넘은 혼자인 회원 17명은 알림을 더 받지 않는다.
-- 단계 기록 보기: `select step, platform, count(distinct device_id) from funnel_events where step like 'invite%' or step like 'couple_%' group by 1,2` — 시험 계정이 섞인다(12-25 웹 기록은 시험).
+- 단계 기록 보기: `select step, platform, count(distinct anon_id) from funnel_events where step like 'invite%' or step like 'couple_%' group by 1,2` — 시험 계정이 섞인다(12-25 웹 기록은 시험).
 - iPhone 시뮬레이터(2.1.0 앱 + 지도만 뺀 개발 서버)에서 홈·마음 날씨·둘 중 하나·질문 줄바꿈 확인. Android 화면은 미확인.
 - 배포 명령: `npx supabase functions deploy reactivation-push` (config.toml 이 verify_jwt=false 를 지킨다)
