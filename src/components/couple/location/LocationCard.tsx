@@ -12,6 +12,7 @@ import { Text } from '@/components/common/AppText';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CRAYON } from '@/constants/coupleTheme';
 import { agoText, type SharedPoint } from '@/lib/coupleLocation';
+import { nextTermsStarted } from '@/lib/locationTerms';
 import { useLocationTitle } from '@/hooks/useLocationTitle';
 import type { SharedLocation } from '@/services/coupleLocationService';
 import { CoupleMap } from './CoupleMap';
@@ -49,9 +50,9 @@ export function LocationCard({ mine, partner, now, waiting, myName, partnerName,
     <Pressable onPress={onOpen} accessibilityRole="button" testID="couple-home-location">
       <CrayonBox seed={29} style={styles.card}>
         <View style={styles.map}>
-          {mine?.point || at
+          {nextTermsStarted() && (mine?.point || at)
             ? <LiveMap me={mine?.point ?? null} partner={at} myName={myName} partnerName={partnerName} pin={44} interactive={false} />
-            : <CoupleMap me={null} partner={null} myName={myName} partnerName={partnerName} />}
+            : <CoupleMap me={mine?.point ?? null} partner={at} myName={myName} partnerName={partnerName} pin={48} />}
         </View>
         <View style={styles.caption}>
           <Text style={styles.title} numberOfLines={1}>{waiting ? ' ' : title}</Text>

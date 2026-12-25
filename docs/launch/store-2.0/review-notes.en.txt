@@ -25,3 +25,5 @@ The location terms shown in the app are public: https://synclink.pages.dev/locat
 
 WHAT CHANGED IN 2.2.0
 Photos hang on a string like polaroids and the person who uploaded a photo can add a short memo under it. Users can add, edit and delete their own anniversaries. On the day of an anniversary the app shows a short celebration and the Home Screen widget changes its look.
+
+The location screen currently shows a simple drawn map. From January 8, 2027 (Korea time) the same screen switches to a real map (MapLibre with OpenStreetMap data) that can be zoomed. The date is fixed in the app because our location terms promise users 7 days' notice before a change; until then the app shows a notice about it. Nothing else changes on that date.

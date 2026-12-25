@@ -23,6 +23,7 @@ import { useEventStore } from '@/stores/eventStore';
 import { useTodoStore } from '@/stores/todoStore';
 import { FreeBannerAd } from '@/components/ads/FreeBannerAd';
 import { LocationCard } from '@/components/couple/location/LocationCard';
+import { TermsNotice } from '@/components/couple/location/TermsNotice';
 import { SwitchPartnerSheet } from '@/components/couple/SwitchPartnerSheet';
 import { CoupleHomeView } from './CoupleHomeView';
 import { MilestoneParty } from './MilestoneParty';
@@ -160,7 +161,10 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
         // 혼자일 때도 이런 기능이 있다는 것은 보인다 — 누르면 소개와 «부르기»
         <LocationCard mine={null} partner={null} now={0} myName={myName} partnerName="" onOpen={() => router.push('/couple/location')} />
       ) : where || wasOn !== null ? (
-        <LocationCard {...(where ?? { mine: null, partner: null, now: 0, waiting: wasOn === true })} myName={myName} partnerName={partnerName} onOpen={() => router.push('/couple/location')} />
+        <>
+          <LocationCard {...(where ?? { mine: null, partner: null, now: 0, waiting: wasOn === true })} myName={myName} partnerName={partnerName} onOpen={() => router.push('/couple/location')} />
+          {(where?.mine || where?.partner) && <TermsNotice />}
+        </>
       ) : undefined}
       notice={notice}
       refreshing={refreshing}

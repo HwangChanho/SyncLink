@@ -4,10 +4,8 @@
  */
 import { getCurrentUserId, supabase } from '@/lib/supabase';
 import type { SharedPoint } from '@/lib/coupleLocation';
+import { locationTermsVersion } from '@/lib/locationTerms';
 import { supa } from './space/_internals';
-
-/** 위치정보 이용약관 — 글이 바뀌면 판(날짜)도 바꾼다. 동의 기록에 이 판이 남는다 */
-export const LOCATION_TERMS = { version: '2026-12-24', url: 'https://synclink.pages.dev/location-terms.html' } as const;
 
 /** 한 사람의 공유 상태. null = 안 켬 · point 가 null = 켰지만 아직 첫 위치가 안 옴 */
 export type SharedLocation = { point: SharedPoint | null } | null;
@@ -48,7 +46,7 @@ export async function getLocations(spaceId: string): Promise<{ mine: SharedLocat
 
 /** 켜기 — 약관 동의와 «30일마다 모아서 알림» 별도 동의를 함께 남긴다 */
 export function startSharing(spaceId: string, digest: boolean): Promise<void> {
-  return rpc('couple_location_start', { p_space: spaceId, p_terms: LOCATION_TERMS.version, p_digest: digest, p_many: true });
+  return rpc('couple_location_start', { p_space: spaceId, p_terms: locationTermsVersion(), p_digest: digest, p_many: true });
 }
 
 /**

@@ -552,6 +552,8 @@ const ja = {
     loc_zoom_in: '地図を拡大',
     loc_zoom_out: '地図を縮小',
     loc_fit: '全体を表示',
+    loc_terms_soon: '1月8日から位置情報の規約が変わります',
+    loc_terms_soon_sub: '本物の地図になります。地図の画像は外部サーバーから受け取ります',
     loc_pause: '一時停止',
     loc_resume: '再開する',
     loc_draw: '絵を送る',

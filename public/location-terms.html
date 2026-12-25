@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>우리하루 위치기반서비스 이용약관</title>
   <!-- {{BIZ_…}} 는 웹 빌드 때 scripts/web/fill-location-terms.mjs 가 채운다(값은 .env · 저장소에는 적지 않는다). -->
-  <!-- 내용을 바꾸면 시행일과 coupleLocationService 의 LOCATION_TERMS.version 을 같이 바꾼다. -->
+  <!-- 내용을 바꾸면 시행일과 src/lib/locationTerms.ts 를 같이 바꾼다. -->
   <style>
     /* 앱의 크레용 다이어리와 같은 색(src/constants/coupleTheme.ts CRAYON). 앱처럼 밝은 종이 하나만 쓴다. */
     :root { color-scheme: light; }
@@ -43,7 +43,7 @@
       <img src="/get/logo.png" alt="" width="56" height="56" />
       <h1>위치기반서비스 이용약관</h1>
     </header>
-    <p class="sub">앱: 우리하루 · 시행일: <time datetime="2026-12-24">2026-12-24</time> · <a class="lang" href="#en">English summary</a></p>
+    <p class="sub">앱: 우리하루 · 시행일: <time datetime="2026-12-24">2026-12-24</time>(제8조 둘째 문단은 <time datetime="2027-01-08">2027-01-08</time>) · <a class="lang" href="#en">English summary</a></p>
 
     <h2>한눈에 보기</h2>
     <div class="card">
@@ -91,6 +91,7 @@
 
     <h2>제8조 (지도와 지역 이름)</h2>
     <p>상대가 있는 동네의 이름은 휴대폰 운영체제(Apple·Google)의 주소 찾기 기능으로 바꿔 보여 줍니다. «지도 앱에서 보기»를 누르면 휴대폰의 지도 앱이 열리며, 그 뒤로는 그 앱의 약관을 따릅니다.</p>
+    <p><strong>(2027-01-08 시행)</strong> 앱 안의 지도 그림은 외부 지도 서버인 OpenFreeMap(tiles.openfreemap.org)에서 받아 옵니다. 이때 <strong>화면에 보이는 지역과 인터넷 주소(IP)</strong>가 그 서버에 전달됩니다. 이름, 계정, 정확한 위치 좌표, 누구의 위치인지는 보내지 않습니다. 원하지 않으면 위치 공유를 끌 수 있습니다.</p>
 
     <h2>제9조 (만 14세 미만)</h2>
     <p>우리하루는 만 14세 미만의 이용을 허용하지 않으므로 위치 공유도 이용할 수 없습니다. 만 14세 미만의 위치를 모은 것을 알게 되면 바로 지우며, 법정대리인은 제11조의 연락처로 열람이나 삭제를 요청할 수 있습니다.</p>
@@ -117,6 +118,7 @@
         <li>We keep only your latest location, not where you have been. We also keep a record of when it was shown to your partner (without coordinates) for 6 months.</li>
         <li>You can <strong>pause</strong> at any time. While paused, nothing new is sent and your partner still sees your last location and its time. If you <strong>turn it off</strong>, your location and the record are deleted right away.</li>
         <li>You are notified each time your location is shown to your partner, or every 30 days if you agree to that separately.</li>
+        <li><strong>From January 8, 2027:</strong> map images in the app load from an outside map server, OpenFreeMap (tiles.openfreemap.org). That server receives the area shown on screen and your IP address, but not your name, account, exact coordinates or whose location it is.</li>
         <li>Not available to anyone under 14.</li>
         <li>Contact: {{BIZ_NAME}} · {{BIZ_EMAIL}}</li>
       </ul>
@@ -126,6 +128,7 @@
     <h2>바뀐 내용</h2>
     <div class="card">
       <ul>
+        <li><strong>2027-01-08 시행 예정</strong>(2026-12-25 알림) — 지도 그림을 외부 지도 서버에서 받아 온다는 내용을 넣었습니다(제8조).</li>
         <li><strong>2026-12-24</strong> — 상대를 여러 명과 연결할 수 있게 되어, 위치를 상대마다 따로 켜고 끈다는 내용을 넣었습니다(한눈에 보기·제2조·제6조).</li>
         <li><strong>2026-12-21</strong> — 처음 만들었습니다.</li>
       </ul>

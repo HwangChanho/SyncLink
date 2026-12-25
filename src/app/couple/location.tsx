@@ -21,6 +21,7 @@ import { CoupleMap } from '@/components/couple/location/CoupleMap';
 import { LiveMap } from '@/components/couple/location/LiveMap';
 import { LocationIntro } from '@/components/couple/location/LocationIntro';
 import { PauseSheet } from '@/components/couple/location/PauseSheet';
+import { TermsNotice } from '@/components/couple/location/TermsNotice';
 import { showAlert } from '@/lib/webAlert';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { useCoupleLocation, type CoupleLocation } from '@/hooks/useCoupleLocation';
@@ -28,6 +29,7 @@ import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useLocationTitle } from '@/hooks/useLocationTitle';
 import { agoText, isPaused, PAUSED_BY_HAND, type SharedPoint } from '@/lib/coupleLocation';
 import { logError } from '@/lib/errorLogger';
+import { nextTermsStarted } from '@/lib/locationTerms';
 import { pauseLocation, resumeLocation, turnOffLocation } from '@/lib/locationShare';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
@@ -158,9 +160,9 @@ function MapView({ spaceId, value, myName, partnerName, onTurnOn, reload }: {
   return (
     <View style={styles.screen} testID="couple-location">
       <View style={styles.map}>
-        {mine?.point || partner?.point
+        {nextTermsStarted() && (mine?.point || partner?.point)
           ? <LiveMap me={mine?.point ?? null} partner={partner?.point ?? null} myName={myName} partnerName={partnerName} pin={60} />
-          : <CoupleMap me={null} partner={null} myName={myName} partnerName={partnerName} />}
+          : <CoupleMap me={mine?.point ?? null} partner={partner?.point ?? null} myName={myName} partnerName={partnerName} pin={72} />}
         <SafeAreaView edges={['top', 'left']} style={styles.backArea}>
           <Pressable onPress={goBack} style={styles.back} accessibilityRole="button" accessibilityLabel={t('common.back')} testID="couple-location-back">
             <Ionicons name="chevron-back" size={24} color={CRAYON.ink} />
@@ -189,6 +191,7 @@ function MapView({ spaceId, value, myName, partnerName, onTurnOn, reload }: {
               last
             />
           </View>
+          <TermsNotice />
           {failed && <Text style={styles.notice}>{t('couple.err_unknown')}</Text>}
           <View style={styles.buttons}>
             <View style={styles.button}>

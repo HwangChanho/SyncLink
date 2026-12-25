@@ -19,7 +19,7 @@ import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { DEMO_LOCATION } from '@/lib/coupleDemo';
 import { logError } from '@/lib/errorLogger';
 import { turnOnLocation } from '@/lib/locationShare';
-import { LOCATION_TERMS } from '@/services/coupleLocationService';
+import { LOCATION_TERMS_URL } from '@/lib/locationTerms';
 import { CoupleMap } from './CoupleMap';
 
 type LocationIntroProps = {
@@ -80,7 +80,7 @@ export function LocationIntro({ spaceId, myName, partnerName, onBack, onDone, on
         <>
           <View>
             <Agree label={t('couple.loc_agree_terms')} on={terms} onToggle={() => setTerms((v) => !v)} testID="couple-location-terms">
-              <Pressable onPress={() => { void Linking.openURL(LOCATION_TERMS.url); }} hitSlop={10} accessibilityRole="link">
+              <Pressable onPress={() => { void Linking.openURL(LOCATION_TERMS_URL); }} hitSlop={10} accessibilityRole="link">
                 <Text style={styles.view}>{t('couple.loc_view')}</Text>
               </Pressable>
             </Agree>
