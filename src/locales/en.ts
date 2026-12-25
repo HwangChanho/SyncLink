@@ -558,7 +558,7 @@ const en = {
     loc_zoom_out: 'Zoom out',
     loc_fit: 'Fit everyone on the map',
     loc_terms_soon: 'Location terms change on January 8',
-    loc_terms_soon_sub: 'A real map is coming. Map images load from an outside server',
+    loc_terms_soon_sub: 'Real map images load from an outside server',
     loc_pause: 'Pause',
     loc_resume: 'Resume',
     loc_draw: 'Send a drawing',

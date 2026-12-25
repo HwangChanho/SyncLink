@@ -558,7 +558,7 @@ const ko = {
     loc_zoom_out: '지도 축소',
     loc_fit: '한눈에 보기',
     loc_terms_soon: '1월 8일부터 위치 약관이 바뀌어요',
-    loc_terms_soon_sub: '진짜 지도가 열려요. 지도 그림은 외부 서버에서 받아요',
+    loc_terms_soon_sub: '진짜 지도 그림을 외부 서버에서 받아요',
     loc_pause: '잠시 멈추기',
     loc_resume: '다시 켜기',
     loc_draw: '그림 보내기',

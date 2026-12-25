@@ -553,7 +553,7 @@ const zh = {
     loc_zoom_out: '缩小地图',
     loc_fit: '查看全部',
     loc_terms_soon: '位置条款将于1月8日变更',
-    loc_terms_soon_sub: '将换成真实地图，地图图片来自外部服务器',
+    loc_terms_soon_sub: '真实地图的图片来自外部服务器',
     loc_pause: '暂停',
     loc_resume: '恢复共享',
     loc_draw: '发送画作',
