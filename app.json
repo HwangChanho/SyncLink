@@ -28,7 +28,7 @@
       "appleTeamId": "QUVU2PY6PG",
       "appStoreUrl": "https://apps.apple.com/kr/app/id6763083903",
       "newArchEnabled": true,
-      "buildNumber": "195",
+      "buildNumber": "196",
       "entitlements": {
         "com.apple.security.application-groups": [
           "group.io.synclink.app.widget"
