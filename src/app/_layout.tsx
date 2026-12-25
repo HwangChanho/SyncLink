@@ -437,6 +437,10 @@ function openNotification(data: Record<string, unknown>, router: ReturnType<type
       // 2.0 콕 찌르기(085 → dispatch-notifications) — 오늘의 질문으로
       router.push('/(tabs)/question');
       break;
+    case 'couple_mood':
+      // 상대가 마음 날씨를 바꿈(100) — 홈에 보인다
+      router.push('/(tabs)');
+      break;
     case 'milestone':
       // 기념일 기기 알림(milestoneReminderService) — 당일이면 축하 장면이 있는 홈으로
       router.push(data['when'] === 'day' ? '/(tabs)' : '/couple/anniversaries');

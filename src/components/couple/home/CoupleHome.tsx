@@ -14,6 +14,7 @@ import { useCoupleHome } from '@/hooks/useCoupleHome';
 import { useCoupleLocation } from '@/hooks/useCoupleLocation';
 import { getViewRange } from '@/lib/calendarRange';
 import { formatLocalDate } from '@/lib/coupleDays';
+import { currentMoods, type Mood } from '@/lib/coupleMood';
 import * as coupleService from '@/services/coupleService';
 import type { CoupleSummary } from '@/services/coupleService';
 import { trackFunnel } from '@/services/funnelService';
@@ -26,6 +27,7 @@ import { LocationCard } from '@/components/couple/location/LocationCard';
 import { TermsNotice } from '@/components/couple/location/TermsNotice';
 import { SwitchPartnerSheet } from '@/components/couple/SwitchPartnerSheet';
 import { CoupleHomeView } from './CoupleHomeView';
+import { MoodRow } from './MoodRow';
 import { MilestoneParty } from './MilestoneParty';
 import type { TodayItem } from './TodayCard';
 
@@ -133,6 +135,17 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
     }
   }, [couple.spaceId, refreshCouple, t]);
 
+  // ── 마음 날씨 ─────────────────────────────────────────────────────────────
+  const { pickMood } = home;
+  const handlePickMood = useCallback(async (mood: Mood | null) => {
+    setNotice(null);
+    try {
+      await pickMood(mood);
+    } catch {
+      setNotice(t('couple.err_unknown'));
+    }
+  }, [pickMood, t]);
+
   // ── 당겨서 새로 고침(앱만 — 웹은 탭을 다시 열면 읽는다) ─────────────────────
   const [refreshing, setRefreshing] = useState(false);
   const handleRefresh = useCallback(async () => {
@@ -157,6 +170,14 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       todayLoading={!todayRead}
       photos={home.photos}
       savingDate={savingDate}
+      mood={partnerName && home.moods ? (
+        <MoodRow
+          {...currentMoods(home.moods, me?.id, new Date())}
+          myName={myName}
+          partnerName={partnerName}
+          onPick={(m) => { void handlePickMood(m); }}
+        />
+      ) : undefined}
       location={!partnerName ? (
         // 혼자일 때도 이런 기능이 있다는 것은 보인다 — 누르면 소개와 «부르기»
         <LocationCard mine={null} partner={null} now={0} myName={myName} partnerName="" onOpen={() => router.push('/couple/location')} />

@@ -44,7 +44,7 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved';
+type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved' | 'couple_mood';
 
 /** 받는 사람 앱 언어(users.locale, 085) — null 이면 한국어 */
 type PushLocale = 'ko' | 'en' | 'ja' | 'zh';
@@ -62,6 +62,8 @@ interface QueueRow {
     actor_nickname?: string;
     /** couple_location_digest — 위치를 준 횟수 */
     times?: number;
+    /** couple_mood — 마음 이름(couple_moods.mood) */
+    mood?: string;
   };
   retry_count: number;
 }
@@ -203,6 +205,34 @@ function buildLocationDigest(name: string | undefined, times: number, locale: Pu
   }
 }
 
+/** 마음 날씨 이름 → 받는 사람 언어. 앱 문구(src/locales 의 couple.mood_*)와 같은 뜻으로 맞춘다. */
+const MOOD_PUSH: Record<PushLocale, Record<string, string>> = {
+  ko: { sun: '☀️ 좋아요', miss: '💗 보고 싶어', cloud: '☁️ 그저 그래', rain: '🌧️ 슬퍼요', storm: '⚡ 화나요', moon: '🌙 피곤해' },
+  en: { sun: '☀️ Happy', miss: '💗 Miss you', cloud: '☁️ So-so', rain: '🌧️ Sad', storm: '⚡ Upset', moon: '🌙 Tired' },
+  ja: { sun: '☀️ うれしい', miss: '💗 会いたい', cloud: '☁️ まあまあ', rain: '🌧️ かなしい', storm: '⚡ おこ', moon: '🌙 つかれた' },
+  zh: { sun: '☀️ 开心', miss: '💗 想你', cloud: '☁️ 一般般', rain: '🌧️ 难过', storm: '⚡ 生气', moon: '🌙 累了' },
+};
+
+/**
+ * 마음 날씨 알림 문구(100 set_couple_mood 가 큐에 넣는다).
+ * @param name   - 보낸 사람 별명(비면 언어별 기본 호칭)
+ * @param mood   - 마음 이름
+ * @param locale - 받는 사람 앱 언어
+ */
+function buildCoupleMood(name: string | undefined, mood: string, locale: PushLocale): { title: string; body: string } {
+  const body = MOOD_PUSH[locale][mood] ?? '💌';
+  switch (locale) {
+    case 'en':
+      return { title: `How ${name || 'your partner'} feels now`, body };
+    case 'ja':
+      return { title: `${name ? name + 'さん' : '相手'}の今の気持ち`, body };
+    case 'zh':
+      return { title: `${name || '对方'}现在的心情`, body };
+    default:
+      return { title: `${name ? `${name}님` : '상대'}의 지금 마음`, body };
+  }
+}
+
 /** 일정 알림 한 줄 — «누가 · 무엇을 했다». 본문에는 일정 제목만 둔다. */
 const EVENT_PUSH: Record<PushLocale, {
   /** 별명 → 주어(비면 기본 호칭). 띄어쓰기까지 담는다 — 일본어는 붙여 쓴다 */
@@ -252,6 +282,8 @@ function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body:
       return buildCoupleJoinRequest(name, locale);
     case 'couple_join_approved':
       return buildCoupleJoinApproved(name, locale);
+    case 'couple_mood':
+      return buildCoupleMood(name, row.payload.mood ?? '', locale);
   }
 }
 

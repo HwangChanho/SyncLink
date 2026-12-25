@@ -12,10 +12,12 @@ import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { recall, remember } from '@/lib/spaceCache';
 import { formatLocalDate } from '@/lib/coupleDays';
+import type { CoupleMood, Mood } from '@/lib/coupleMood';
 import { nextMilestone, type Milestone } from '@/lib/coupleMilestones';
 import { pickQuestionView, type CoupleQuestionState, type QuestionView } from '@/lib/coupleQuestionDay';
 import { useAutoMilestones } from '@/stores/milestonePrefsStore';
 import { listCoupleAnniversaries, type CoupleAnniversary } from '@/services/coupleAnniversaryService';
+import { getMoods, setMood } from '@/services/coupleMoodService';
 import { CoupleNudgeError, getQuestionState, nudgePartner } from '@/services/coupleQuestionService';
 import { listPhotos, type CouplePhoto } from '@/services/couplePhotoService';
 import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
@@ -32,6 +34,10 @@ export interface CoupleHomeData {
   questionView: QuestionView;
   /** 최근 사진 — null = 아직 읽는 중(빈 안내를 보이지 않는다) */
   photos: CouplePhoto[] | null;
+  /** 두 사람의 마지막 마음 — null = 아직 못 읽음(자리를 숨긴다) */
+  moods: CoupleMood[] | null;
+  /** 내 마음 바꾸기(null = 지우기) — 실패하면 던진다 */
+  pickMood: (mood: Mood | null) => Promise<void>;
   /** 콕 찌르기 중 */
   nudging: boolean;
   /** 콕 결과 한 줄(성공·한도·잠시 뒤·오류) */
@@ -44,6 +50,7 @@ export interface CoupleHomeData {
 interface HomeCards {
   question?: CoupleQuestionState;
   photos?: CouplePhoto[];
+  moods?: CoupleMood[];
 }
 
 /** 카드 하나를 읽을 때마다 그것만 바꿔 들고 있는다 */
@@ -58,6 +65,7 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
   const [anniversaries, setAnniversaries] = useState<CoupleAnniversary[] | null>(() => recall('anniversaries', spaceId) ?? null);
   const [questionState, setQuestionState] = useState<CoupleQuestionState | null>(seen?.question ?? null);
   const [photos, setPhotos] = useState<CouplePhoto[] | null>(seen?.photos ?? null);
+  const [moods, setMoods] = useState<CoupleMood[] | null>(seen?.moods ?? null);
   const [nudging, setNudging] = useState(false);
   const [nudgeNotice, setNudgeNotice] = useState<string | null>(null);
 
@@ -83,6 +91,10 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
         .then((list) => { setPhotos(list); keep(spaceId, { photos: list }); })
         // 못 읽었으면 보이던 사진을 그대로 둔다(처음이면 빈 카드)
         .catch(() => setPhotos((old) => old ?? [])),
+      getMoods(spaceId)
+        .then((list) => { setMoods(list); keep(spaceId, { moods: list }); })
+        // 못 읽었으면 보이던 것을 그대로 둔다(처음이면 자리를 숨긴 채로)
+        .catch(() => undefined),
     ]);
   }, [spaceId]);
 
@@ -90,6 +102,14 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
     setNudgeNotice(null);
     void reload();
   }, [reload]));
+
+  const pickMood = useCallback(async (mood: Mood | null) => {
+    if (!spaceId) return;
+    await setMood(spaceId, mood);
+    const list = await getMoods(spaceId);
+    setMoods(list);
+    keep(spaceId, { moods: list });
+  }, [spaceId]);
 
   /** 콕 찌르기 — 질문 탭과 같은 규칙(무료 하루 1번·Pro 무제한·1분 간격은 서버가 판정) */
   const nudge = useCallback(async () => {
@@ -125,6 +145,8 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
     questionState,
     questionView: questionState ? pickQuestionView(questionState, new Date()) : { kind: 'none' },
     photos,
+    moods,
+    pickMood,
     nudging,
     nudgeNotice,
     reload,

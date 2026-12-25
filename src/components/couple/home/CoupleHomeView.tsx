@@ -4,6 +4,7 @@
  *  ┌ (badge)       둘러보기 예시면 «예시» 표
  *  ├ HomeHero      이름 ♥ 이름 · 큰 «312일째» · «2026. 2. 11.부터»(혼자면 «부르기», 날짜 없으면 «사귄 날 정하기»)
  *  ├ (afterHero)   둘러보기 예시면 «시작하기» 버튼
+ *  ├ (mood)        마음 날씨 두 자리(상대가 있을 때만)
  *  ├ MilestoneCard 다음 기념일 D-N + 막대
  *  ├ (location)    둘의 위치(상대가 있을 때만)
  *  ├ QuestionCard  오늘의 질문 상태 + 콕 찌르기
@@ -68,6 +69,8 @@ export interface CoupleHomeViewProps {
   onOpenToday: () => void;
   onCompleteTodo: (todoId: string) => void;
   onOpenPhotos: () => void;
+  /** 마음 날씨(MoodRow) — 없으면 비운다(상대가 없음·아직 못 읽음) */
+  mood?: ReactNode | undefined;
   /** 위치 카드(LocationCard) — 없으면 비운다(상대가 없음) */
   location?: ReactNode | undefined;
   /** 그림 그리기 — 없으면 연필을 숨긴다(상대가 없음 · 둘러보기) */
@@ -79,7 +82,7 @@ export interface CoupleHomeViewProps {
 export function CoupleHomeView(props: CoupleHomeViewProps) {
   const {
     myName, partnerName, startedOn, milestone, questionView, questionState, nudging, nudgeNotice,
-    todayItems, todayLoading, photos, savingDate, notice, badge, afterHero, location, refreshing, onRefresh,
+    todayItems, todayLoading, photos, savingDate, notice, badge, afterHero, mood, location, refreshing, onRefresh,
     onPickDate, onCall, onSwitch, onOpenMilestone, onNudge, onOpenQuestion, onOpenToday, onCompleteTodo, onOpenPhotos, onDraw, footer,
   } = props;
 
@@ -106,6 +109,7 @@ export function CoupleHomeView(props: CoupleHomeViewProps) {
         />
         {afterHero}
         {notice && <Text style={styles.notice}>{notice}</Text>}
+        {mood}
         {milestone && <MilestoneCard milestone={milestone} onOpen={onOpenMilestone} />}
         {location}
         <QuestionCard
