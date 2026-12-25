@@ -5,6 +5,7 @@
  */
 import { getCurrentUserId, supabase } from '@/lib/supabase';
 import type { Stroke } from '@/lib/drawing';
+import { signPhotoPaths } from './couplePhotoService';
 import { supa } from './space/_internals';
 
 /** 그림 한 장 */
@@ -13,6 +14,8 @@ export interface CoupleDrawing {
   senderId: string;
   strokes: Stroke[];
   createdAt: string;
+  /** 바탕 사진(103). 빈 종이면 null · url 은 표시 전용 서명 주소(못 만들면 null) */
+  photo: { id: string; storagePath: string; url: string | null } | null;
 }
 
 /** couple_drawings 한 행 */
@@ -21,13 +24,20 @@ interface DrawingRow {
   sender_id: string;
   strokes: Stroke[];
   created_at: string;
+  photo?: { id: string; storage_path: string } | null;
 }
 
 const COLUMNS = 'id, sender_id, strokes, created_at';
+/** 낙서장은 바탕 사진까지 — 위젯은 획만 그린다 */
+const COLUMNS_WITH_PHOTO = `${COLUMNS}, photo:couple_photos(id, storage_path)`;
 /** 낙서장이 한 번에 읽는 수 */
 const PAGE = 100;
 
-const toDrawing = (r: DrawingRow): CoupleDrawing => ({ id: r.id, senderId: r.sender_id, strokes: r.strokes, createdAt: r.created_at });
+/** 행 → 그림. urls = 사진 경로별 서명 주소 */
+const toDrawing = (r: DrawingRow, urls: Map<string, string>): CoupleDrawing => ({
+  id: r.id, senderId: r.sender_id, strokes: r.strokes, createdAt: r.created_at,
+  photo: r.photo ? { id: r.photo.id, storagePath: r.photo.storage_path, url: urls.get(r.photo.storage_path) ?? null } : null,
+});
 
 /**
  * 낙서장 — 주고받은 그림, 최신순.
@@ -36,12 +46,14 @@ const toDrawing = (r: DrawingRow): CoupleDrawing => ({ id: r.id, senderId: r.sen
  * @returns 최대 100장
  */
 export async function listDrawings(spaceId: string, before?: string): Promise<CoupleDrawing[]> {
-  let query = supa.from('couple_drawings').select(COLUMNS).eq('space_id', spaceId)
+  let query = supa.from('couple_drawings').select(COLUMNS_WITH_PHOTO).eq('space_id', spaceId)
     .order('created_at', { ascending: false }).limit(PAGE);
   if (before) query = query.lt('created_at', before);
   const { data, error } = await query as { data: DrawingRow[] | null; error: Error | null };
   if (error) throw error;
-  return (data ?? []).map(toDrawing);
+  const rows = data ?? [];
+  const urls = await signPhotoPaths([...new Set(rows.flatMap((r) => (r.photo ? [r.photo.storage_path] : [])))]);
+  return rows.map((r) => toDrawing(r, urls));
 }
 
 /**
@@ -55,17 +67,20 @@ export async function latestDrawingForMe(spaceId: string): Promise<CoupleDrawing
     .order('created_at', { ascending: false }).limit(1) as { data: DrawingRow[] | null; error: Error | null };
   if (error) throw error;
   const row = data?.[0];
-  return row ? toDrawing(row) : null;
+  return row ? toDrawing(row, new Map()) : null;
 }
 
 /**
  * 그림을 보낸다.
+ * @param photoId - 바탕 사진(빈 종이면 null). 그리는 사이 지워진 사진이면 획만 보낸다
  * @throws 로그인 안 됨 · 서버 오류(끊긴 커플 포함)
  */
-export async function sendDrawing(spaceId: string, strokes: Stroke[]): Promise<void> {
+export async function sendDrawing(spaceId: string, strokes: Stroke[], photoId: string | null): Promise<void> {
   const me = await getCurrentUserId();
   if (!me) throw new Error('로그인이 필요합니다.');
-  const { error } = await supa.from('couple_drawings').insert({ space_id: spaceId, sender_id: me, strokes }) as { error: Error | null };
+  const { error } = await supa.from('couple_drawings').insert({ space_id: spaceId, sender_id: me, strokes, photo_id: photoId }) as { error: (Error & { code?: string }) | null };
+  // 23503 = 가리키는 사진이 없음
+  if (error?.code === '23503' && photoId) { await sendDrawing(spaceId, strokes, null); return; }
   if (error) throw error;
 }
 

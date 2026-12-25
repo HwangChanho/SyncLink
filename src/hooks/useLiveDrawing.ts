@@ -3,6 +3,7 @@
  *
  * 한 획을 다 그을 때마다, 2.5초에 한 번까지(iOS 가 실시간 현황을 고치는 횟수를 제한한다).
  * 상대가 받을 수 없으면(Android·옛 iPhone·알림 끔) 서버가 live=false 로 답하고, 그때부터 부르지 않는다.
+ * 상대가 이미 같은 종이에 들어와 있으면 쉰다 — 눈앞에서 보고 있다(useDrawTogether).
  * 실패해도 그리기·보내기는 그대로 된다 — 실시간은 덤이다.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -16,9 +17,10 @@ const INTERVAL = 2500;
 /**
  * @param spaceId - 커플 공간
  * @param strokes - 지금까지의 획
+ * @param paused  - 상대가 같은 종이에 있음
  * @returns live = 상대 화면에 보이는 중 · finish = 보냈다고 알린다(부르지 않고 화면을 떠나면 «그만둠»)
  */
-export function useLiveDrawing(spaceId: string, strokes: Stroke[]): { live: boolean; finish: () => void } {
+export function useLiveDrawing(spaceId: string, strokes: Stroke[], paused: boolean): { live: boolean; finish: () => void } {
   const [live, setLive] = useState(false);
   /** 받을 수 없다고 확인됨 — 이 그림에서는 더 묻지 않는다 */
   const off = useRef(false);
@@ -30,7 +32,7 @@ export function useLiveDrawing(spaceId: string, strokes: Stroke[]): { live: bool
 
   useEffect(() => {
     // 첫 획 전에는 띄우지 않는다. 다 지웠을 때는 빈 종이도 보낸다(지운 그림이 남아 있지 않게)
-    if (off.current || (strokes.length === 0 && !shown.current)) return undefined;
+    if (paused || off.current || (strokes.length === 0 && !shown.current)) return undefined;
     const wait = Math.max(0, lastAt.current + INTERVAL - Date.now());
     const timer = setTimeout(() => {
       lastAt.current = Date.now();
@@ -43,7 +45,7 @@ export function useLiveDrawing(spaceId: string, strokes: Stroke[]): { live: bool
         .catch(() => { off.current = true; setLive(false); });
     }, wait);
     return () => clearTimeout(timer);
-  }, [spaceId, strokes]);
+  }, [spaceId, strokes, paused]);
 
   /** 끝을 한 번만 알린다 */
   const end = useCallback((phase: 'sent' | 'cancel') => {

@@ -17,7 +17,7 @@ import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { deleteDrawing, listDrawings, type CoupleDrawing } from '@/services/coupleDrawingService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
-import { DrawingView } from './DrawingView';
+import { DrawingView, SentDrawing } from './DrawingView';
 import { DrawFab } from './DrawFab';
 
 const COLUMN_MAX = 480;
@@ -25,6 +25,8 @@ const SIDE = 20;
 const GAP = 12;
 
 const openCanvas = () => router.push('/couple/draw');
+/** 답장 — 사진 위 그림이면 같은 사진 위에 */
+const reply = (d: CoupleDrawing | null) => router.push(d?.photo ? `/couple/draw?photo=${d.photo.id}` : '/couple/draw');
 
 export function CoupleDrawings({ header }: { header: ReactNode }) {
   const { t, i18n } = useTranslation();
@@ -132,7 +134,7 @@ export function CoupleDrawings({ header }: { header: ReactNode }) {
             accessibilityLabel={`${whoOf(item)} ${dayOf(item)}`}
             testID="couple-drawing-cell"
           >
-            <DrawingView strokes={item.strokes} size={cell} />
+            <SentDrawing drawing={item} size={cell} />
             <View style={styles.meta}>
               <View style={[styles.dot, { backgroundColor: isMine(item) ? CRAYON.coral : CRAYON.sky }]} />
               <Text style={styles.who} numberOfLines={1}>{whoOf(item)}</Text>
@@ -151,12 +153,12 @@ export function CoupleDrawings({ header }: { header: ReactNode }) {
         onDelete={() => { if (viewing) void remove(viewing); }}
         action={partner && (
           <View style={styles.reply}>
-            <CrayonButton label={t('couple.d_reply')} onPress={() => { setViewing(null); openCanvas(); }} testID="couple-drawing-reply" />
+            <CrayonButton label={t('couple.d_reply')} onPress={() => { setViewing(null); reply(viewing); }} testID="couple-drawing-reply" />
           </View>
         )}
       >
         {viewing && (
-          <View style={styles.big}><DrawingView strokes={viewing.strokes} size={Math.min(width - 32, COLUMN_MAX)} /></View>
+          <View style={styles.big}><SentDrawing drawing={viewing} size={Math.min(width - 32, COLUMN_MAX)} /></View>
         )}
       </AlbumViewer>
     </>

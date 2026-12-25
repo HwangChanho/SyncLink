@@ -535,6 +535,12 @@ const en = {
     d_width_2: 'Thick',
     d_full: 'The paper is full',
     d_live: 'Showing live',
+    d_together: 'Drawing together',
+    d_call: 'Invite',
+    d_called: 'Invited',
+    d_photo: 'Draw on a photo',
+    d_photo_add: 'Add photo',
+    d_photo_none: 'Blank paper',
     // 위치 공유(단계 L)
     loc_title: 'Location sharing',
     loc_open: 'See where you both are',

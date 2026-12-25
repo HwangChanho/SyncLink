@@ -4,25 +4,31 @@
  * 한 화면 = 제목 → 정사각형 종이 → 색 5개·지우개 → 굵기 3개 → «보내기».
  *   - 종이의 점선 띠 = 상대 잠금 화면 위젯에 보이는 자리(잠금 화면 위젯은 가로로 길다)
  *   - 보내면 상대에게 알림이 바로 가고, 상대 위젯에 뜬다
+ *   - 둘의 사진을 바탕으로 깔 수 있다. 상대도 이 화면에 있으면 서로의 획이 긋는 대로 보인다(103)
  *   - 그리다 나가면 한 번 묻는다(그림은 어디에도 저장되지 않는다)
  * 여는 곳: 홈의 연필 · 사진 탭 «그림» · 그림 위젯 · 받은 그림의 «답장».
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { GoHome } from '@/components/common/GoHome';
 import { Text } from '@/components/common/AppText';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
-import { DrawCanvas } from '@/components/couple/draw/DrawCanvas';
+import { DrawCanvas, LiveStroke } from '@/components/couple/draw/DrawCanvas';
+import { DrawingPhoto, DrawingView } from '@/components/couple/draw/DrawingView';
+import { DrawPhotoSheet } from '@/components/couple/draw/DrawPhotoSheet';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { DRAW_COLORS, DRAW_WIDTHS, LOCK_BAND, isOverLimit, type Stroke } from '@/lib/drawing';
 import { logError } from '@/lib/errorLogger';
 import { showAlert } from '@/lib/webAlert';
 import { sendDrawing } from '@/services/coupleDrawingService';
+import { callToDraw } from '@/services/coupleDrawRoomService';
+import { getPhoto, type CouplePhoto } from '@/services/couplePhotoService';
+import { useDrawTogether } from '@/hooks/useDrawTogether';
 import { useLiveDrawing } from '@/hooks/useLiveDrawing';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
@@ -41,6 +47,8 @@ export default function CoupleDrawScreen() {
   const state = useCoupleStore((s) => s.state);
   const refresh = useCoupleStore((s) => s.refresh);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const me = useAuthStore((s) => s.user?.id);
+  const { photo } = useLocalSearchParams<{ photo?: string }>();
   const authLoading = useAuthStore((s) => s.isLoading);
   // 위젯으로 바로 열면(앱이 꺼져 있었음) 탭을 거치지 않아 커플을 읽어 줄 곳이 없다 — 여기서 읽는다
   useEffect(() => {
@@ -51,11 +59,14 @@ export default function CoupleDrawScreen() {
   if (authLoading || (isAuthenticated && !couple && (state === 'idle' || state === 'loading'))) {
     return <View style={styles.screen} />;
   }
-  if (!couple?.partner) return <GoHome />;
-  return <DrawView key={couple.spaceId} spaceId={couple.spaceId} partnerName={couple.partner.nickname} />;
+  if (!couple?.partner || !me) return <GoHome />;
+  return <DrawView key={couple.spaceId} spaceId={couple.spaceId} me={me} firstPhotoId={photo ?? null} partnerName={couple.partner.nickname} />;
 }
 
-function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: string }) {
+/** 보낸 그림이 놓이는 곳(낙서장)으로 — 갔다는 것을 눈으로 본다 */
+const goToDrawings = () => router.dismissTo('/(tabs)/photos?tab=drawings');
+
+function DrawView({ spaceId, me, firstPhotoId, partnerName }: { spaceId: string; me: string; firstPhotoId: string | null; partnerName: string }) {
   const { t } = useTranslation();
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   /** 되돌리기 — 바꾸기 전 획들 */
@@ -68,17 +79,44 @@ function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: stri
   /** 아래 한 줄 알림 — 보내기 실패 · 종이가 가득 참 */
   const [notice, setNotice] = useState<string | null>(null);
 
-  const { live, finish } = useLiveDrawing(spaceId, strokes);
+  const { together, theirs, photoId, setPhotoId, tellLive, tellSent } = useDrawTogether(spaceId, me, strokes, firstPhotoId, goToDrawings);
+  /** 종이에 보이는 획 전부(보낼 것) — 상대 획 위에 내 획 */
+  const all = useMemo(() => [...theirs.strokes, ...strokes], [theirs.strokes, strokes]);
+  const { live, finish } = useLiveDrawing(spaceId, all, together);
+
+  /** 바탕 사진 — 상대가 고른 것은 id 만 오므로 여기서 읽는다 */
+  const [photo, setPhoto] = useState<CouplePhoto | null>(null);
+  const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    if (!photoId || photo?.id === photoId) return undefined;
+    let gone = false;
+    getPhoto(photoId).then((p) => { if (!gone) setPhoto(p); }).catch((error) => logError({ context: 'couple.draw.photo', error }));
+    return () => { gone = true; };
+  }, [photoId, photo?.id]);
+  /** 지금 깔린 사진 */
+  const paper = photo && photo.id === photoId ? photo : null;
+
+  const [called, setCalled] = useState(false);
+  const call = useCallback(() => {
+    setCalled(true);
+    setNotice(null);
+    callToDraw(spaceId).catch((error) => {
+      logError({ context: 'couple.draw.call', error });
+      setCalled(false);
+      setNotice(t('couple.err_unknown'));
+    });
+  }, [spaceId, t]);
 
   const handleStroke = useCallback((stroke: Stroke) => {
     const next = [...strokes, stroke];
-    if (isOverLimit(next)) {
+    if (isOverLimit([...theirs.strokes, ...next])) {
+      tellLive(null);
       setNotice(t('couple.d_full'));
       return;
     }
     setHistory((h) => [...h, strokes]);
     setStrokes(next);
-  }, [strokes, t]);
+  }, [strokes, theirs.strokes, tellLive, t]);
 
   const handleErase = useCallback((left: Stroke[], first: boolean) => {
     if (first) setHistory((h) => [...h, strokes]);
@@ -98,16 +136,16 @@ function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: stri
     setSending(true);
     setNotice(null);
     try {
-      await sendDrawing(spaceId, strokes);
+      await sendDrawing(spaceId, all, photoId);
       finish();
-      // 보낸 그림이 놓이는 곳(낙서장)으로 — 갔다는 것을 눈으로 본다
-      router.dismissTo('/(tabs)/photos?tab=drawings');
+      tellSent();
+      goToDrawings();
     } catch (error) {
       logError({ context: 'couple.draw.send', error });
       setNotice(t('couple.err_unknown'));
       setSending(false);
     }
-  }, [spaceId, strokes, finish, t]);
+  }, [spaceId, all, photoId, finish, tellSent, t]);
 
   const leave = useCallback(() => {
     if (strokes.length === 0) {
@@ -148,13 +186,19 @@ function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: stri
           </Pressable>
         </View>
 
-        {/* 상대 iPhone 에 실시간으로 보이는 중(받을 수 있을 때만). 자리를 늘 비워 둬 종이가 들썩이지 않는다 */}
+        {/* 상대가 같은 종이에 있으면 «같이», 아니면 부르기. 상대 iPhone 잠금 화면에 보이는 중이면 그것도 알린다 */}
         <View style={styles.liveRow}>
-          {live && (
-            <View style={styles.live} testID="couple-draw-live">
+          {(together || live) && (
+            <View style={styles.live} testID={together ? 'couple-draw-together' : 'couple-draw-live'} accessibilityLiveRegion="polite">
               <View style={styles.liveDot} />
-              <Text style={styles.liveText} numberOfLines={1}>{t('couple.d_live')}</Text>
+              <Text style={styles.liveText} numberOfLines={1}>{t(together ? 'couple.d_together' : 'couple.d_live')}</Text>
             </View>
+          )}
+          {!together && (
+            <Pressable onPress={call} disabled={called} hitSlop={8} style={[styles.call, called && styles.dim]} accessibilityRole="button" testID="couple-draw-call">
+              <Ionicons name={called ? 'checkmark' : 'notifications-outline'} size={15} color={CRAYON.ink} />
+              <Text style={styles.callText} numberOfLines={1}>{t(called ? 'couple.d_called' : 'couple.d_call')}</Text>
+            </Pressable>
           )}
         </View>
 
@@ -165,13 +209,25 @@ function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: stri
         >
           {size > 0 && (
             <CrayonBox seed={91} style={{ width: size, height: size }}>
-              <View
-                pointerEvents="none"
-                style={[styles.band, { top: (size * LOCK_BAND.y) / 1000, height: (size * LOCK_BAND.h) / 1000 }]}
-              >
-                <Ionicons name="lock-closed-outline" size={13} color={CRAYON.inkSub} accessibilityLabel={t('couple.d_lock')} />
+              {paper ? (
+                <View style={styles.photo}><DrawingPhoto photo={paper} size={size} /></View>
+              ) : (
+                <View
+                  pointerEvents="none"
+                  style={[styles.band, { top: (size * LOCK_BAND.y) / 1000, height: (size * LOCK_BAND.h) / 1000 }]}
+                >
+                  <Ionicons name="lock-closed-outline" size={13} color={CRAYON.inkSub} accessibilityLabel={t('couple.d_lock')} />
+                </View>
+              )}
+              {/* 상대가 그린 것 — 내 손은 위의 내 종이가 받는다 */}
+              <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="couple-draw-theirs">
+                <DrawingView strokes={theirs.strokes} size={size} halo={paper != null} />
+                {theirs.live && <LiveStroke stroke={theirs.live} size={size} halo={paper != null} />}
               </View>
-              <DrawCanvas size={size} strokes={strokes} color={color} width={width} onStroke={handleStroke} onErase={handleErase} />
+              <DrawCanvas
+                size={size} strokes={strokes} color={color} width={width} halo={paper != null}
+                onLive={tellLive} onStroke={handleStroke} onErase={handleErase}
+              />
             </CrayonBox>
           )}
         </View>
@@ -216,6 +272,9 @@ function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: stri
               <View style={{ width: DOT_SIZES[i], height: DOT_SIZES[i], borderRadius: 11, backgroundColor: width === i ? CRAYON.ink : CRAYON.divider }} />
             </Pressable>
           ))}
+          <Pressable onPress={() => setPicking(true)} style={styles.dotArea} accessibilityRole="button" accessibilityLabel={t('couple.d_photo')} testID="couple-draw-photo-open">
+            <Ionicons name="image-outline" size={26} color={CRAYON.ink} />
+          </Pressable>
         </View>
 
         {notice && <Text style={styles.notice}>{notice}</Text>}
@@ -223,10 +282,22 @@ function DrawView({ spaceId, partnerName }: { spaceId: string; partnerName: stri
           label={t('couple.d_send')}
           onPress={() => { void send(); }}
           loading={sending}
-          disabled={strokes.length === 0}
+          disabled={all.length === 0}
           testID="couple-draw-send"
         />
       </View>
+      <DrawPhotoSheet
+        visible={picking}
+        spaceId={spaceId}
+        hasPhoto={photoId != null}
+        onPick={(p) => {
+          if (p) setPhoto(p);
+          setPhotoId(p?.id ?? null);
+          setPicking(false);
+        }}
+        onFull={() => { setPicking(false); router.push('/subscription/paywall?from=photos'); }}
+        onClose={() => setPicking(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -246,10 +317,13 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', marginHorizontal: -12 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, textAlign: 'center', fontFamily: CRAYON_DISPLAY_FONT, fontSize: 26, color: CRAYON.ink },
-  liveRow: { height: 30, alignItems: 'center' },
+  liveRow: { height: 30, flexDirection: 'row', justifyContent: 'center', gap: 8 },
   live: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 30, paddingHorizontal: 14, borderRadius: 15, backgroundColor: CRAYON.ink },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: CRAYON.coral },
   liveText: { fontSize: 13, color: CRAYON.card },
+  call: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 14, borderRadius: 15, borderWidth: 1.5, borderColor: CRAYON.ink },
+  callText: { fontSize: 13, color: CRAYON.ink },
+  photo: { ...StyleSheet.absoluteFillObject, borderRadius: 22, overflow: 'hidden' },
   area: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   band: {
     position: 'absolute', left: 8, right: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: CRAYON.divider, borderRadius: 14,

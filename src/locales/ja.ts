@@ -530,6 +530,12 @@ const ja = {
     d_width_2: '太い',
     d_full: '紙がいっぱいです',
     d_live: 'リアルタイムで表示中',
+    d_together: 'いっしょに描いています',
+    d_call: '呼ぶ',
+    d_called: '呼びました',
+    d_photo: '写真に描く',
+    d_photo_add: '写真を追加',
+    d_photo_none: '白い紙',
     // 위치 공유(단계 L)
     loc_title: '位置の共有',
     loc_open: 'お互いの居場所を見る',

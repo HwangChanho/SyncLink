@@ -535,6 +535,12 @@ const ko = {
     d_width_2: '굵게',
     d_full: '종이가 가득 찼어요',
     d_live: '실시간으로 보이는 중',
+    d_together: '같이 그리는 중',
+    d_call: '부르기',
+    d_called: '불렀어요',
+    d_photo: '사진 위에 그리기',
+    d_photo_add: '사진 올리기',
+    d_photo_none: '빈 종이',
     // 위치 공유(단계 L)
     loc_title: '위치 공유',
     loc_open: '서로 어디쯤인지 보기',

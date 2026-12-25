@@ -530,6 +530,12 @@ const zh = {
     d_width_2: '粗',
     d_full: '纸已经画满了',
     d_live: '正在实时显示',
+    d_together: '正在一起画',
+    d_call: '叫TA来画',
+    d_called: '已邀请',
+    d_photo: '在照片上画',
+    d_photo_add: '上传照片',
+    d_photo_none: '空白纸',
     // 위치 공유(단계 L)
     loc_title: '位置共享',
     loc_open: '看看彼此在哪里',

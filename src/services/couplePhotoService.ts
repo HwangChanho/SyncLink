@@ -174,6 +174,16 @@ export async function listPhotos(spaceId: string, limit?: number): Promise<Coupl
 }
 
 /**
+ * 사진 한 장(함께 그리기의 바탕 — 상대가 고른 것은 id 만 온다).
+ * @returns 지워졌으면 null
+ */
+export async function getPhoto(id: string): Promise<CouplePhoto | null> {
+  const { data, error } = await supa.from('couple_photos').select(COLUMNS).eq('id', id).maybeSingle() as { data: PhotoRow | null; error: Error | null };
+  if (error) throw error;
+  return data ? (await toPhotos([data]))[0] ?? null : null;
+}
+
+/**
  * 캘린더 칸 사진 — 기간 안에서 날마다 한 장(그날 처음 올린 것). 서명 URL 은 고른 장에만 만든다.
  *
  * @param spaceId - 커플 공간 id

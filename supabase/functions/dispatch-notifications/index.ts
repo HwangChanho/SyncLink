@@ -44,7 +44,7 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved' | 'couple_mood';
+type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved' | 'couple_mood' | 'couple_draw_call';
 
 /** 받는 사람 앱 언어(users.locale, 085) — null 이면 한국어 */
 type PushLocale = 'ko' | 'en' | 'ja' | 'zh';
@@ -156,6 +156,20 @@ function buildCoupleDrawing(name: string | undefined, locale: PushLocale): { tit
       return { title: `${name || '对方'} 给你画了一张画 🖍️`, body: '点击查看' };
     default:
       return { title: `${name ? `${name}님이` : '상대가'} 그림을 보냈어요 🖍️`, body: '눌러서 보기' };
+  }
+}
+
+/** 같이 그리자고 부름(103 call_couple_to_draw) — 누르면 그리기 화면이 열리고, 상대가 긋는 획이 바로 보인다. */
+function buildCoupleDrawCall(name: string | undefined, locale: PushLocale): { title: string; body: string } {
+  switch (locale) {
+    case 'en':
+      return { title: `${name || 'Your partner'} wants to draw with you 🖍️`, body: 'Tap to draw together live' };
+    case 'ja':
+      return { title: `${name ? name + 'さん' : '相手'}がいっしょに描こうと呼んでいます 🖍️`, body: 'タップしていっしょに描く' };
+    case 'zh':
+      return { title: `${name || '对方'} 想和你一起画画 🖍️`, body: '点击一起画' };
+    default:
+      return { title: `${name ? `${name}님이` : '상대가'} 같이 그리자고 불러요 🖍️`, body: '눌러서 같이 그리기' };
   }
 }
 
@@ -276,6 +290,8 @@ function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body:
       return buildCoupleEnded(name, locale);
     case 'couple_drawing':
       return buildCoupleDrawing(name, locale);
+    case 'couple_draw_call':
+      return buildCoupleDrawCall(name, locale);
     case 'couple_location_digest':
       return buildLocationDigest(name, row.payload.times ?? 0, locale);
     case 'couple_join_request':

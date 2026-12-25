@@ -22,13 +22,27 @@ export interface DrawCanvasProps {
   color: number | null;
   /** 굵기 번호 */
   width: number;
+  /** 사진 위인가 — 획에 흰 테두리를 두른다 */
+  halo: boolean;
+  /** 긋는 중 — 손가락이 움직일 때마다 지금까지의 획(상대 화면으로 간다) */
+  onLive: (stroke: Stroke) => void;
   /** 획 하나를 다 그음 */
   onStroke: (stroke: Stroke) => void;
   /** 지우개로 획이 빠짐 — first = 이번에 문지르면서 처음 빠진 것(되돌리기를 한 번으로 묶는 자리) */
   onErase: (left: Stroke[], first: boolean) => void;
 }
 
-export function DrawCanvas({ size, strokes, color, width, onStroke, onErase }: DrawCanvasProps) {
+/** 긋는 중인 획 하나 — 내 것도 상대 것도 */
+export function LiveStroke({ stroke, size, halo }: { stroke: Stroke; size: number; halo: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox={`0 0 ${DRAW_SIZE} ${DRAW_SIZE}`} style={StyleSheet.absoluteFill} pointerEvents="none">
+      {halo && <StrokePath stroke={stroke} halo />}
+      <StrokePath stroke={stroke} />
+    </Svg>
+  );
+}
+
+export function DrawCanvas({ size, strokes, color, width, halo, onLive, onStroke, onErase }: DrawCanvasProps) {
   /** 지금 긋는 획의 점들 — 빠르게 그으면 상태가 한 박자 늦어 따로 둔다 */
   const points = useRef<number[]>([]);
   const [live, setLive] = useState<Stroke | null>(null);
@@ -44,7 +58,9 @@ export function DrawCanvas({ size, strokes, color, width, onStroke, onErase }: D
     const touch = (x: number, y: number) => {
       if (color != null) {
         points.current.push(x, y);
-        setLive({ c: color, w: width, p: [...points.current] });
+        const stroke = { c: color, w: width, p: [...points.current] };
+        setLive(stroke);
+        onLive(stroke);
         return;
       }
       const left = eraseAt(latest.current, x, y, ERASER_RADIUS);
@@ -70,17 +86,13 @@ export function DrawCanvas({ size, strokes, color, width, onStroke, onErase }: D
         points.current = [];
         setLive(null);
       });
-  }, [size, color, width, onStroke, onErase]);
+  }, [size, color, width, onLive, onStroke, onErase]);
 
   return (
     <GestureDetector gesture={gesture}>
       <View style={{ width: size, height: size }} testID="couple-draw-canvas">
-        <DrawingView strokes={strokes} size={size} />
-        {live && (
-          <Svg width={size} height={size} viewBox={`0 0 ${DRAW_SIZE} ${DRAW_SIZE}`} style={StyleSheet.absoluteFill} pointerEvents="none">
-            <StrokePath stroke={live} />
-          </Svg>
-        )}
+        <DrawingView strokes={strokes} size={size} halo={halo} />
+        {live && <LiveStroke stroke={live} size={size} halo={halo} />}
       </View>
     </GestureDetector>
   );
