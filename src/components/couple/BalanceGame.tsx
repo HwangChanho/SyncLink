@@ -100,7 +100,10 @@ export function BalanceGame({ spaceId, partnerName }: BalanceGameProps) {
   const waiting = today != null && today.mine != null && today.partner == null;
   useFocusEffect(useCallback(() => {
     if (!waiting) return undefined;
-    const timer = setInterval(() => { void load(); }, WAIT_MS);
+    // 저장 중에 읽으면 옛 선택이 잠깐 돌아오고, 앱이 뒤에 있으면 볼 사람이 없다 → 그 차례는 쉰다
+    const timer = setInterval(() => {
+      if (!saving.current && AppState.currentState !== 'background') void load();
+    }, WAIT_MS);
     return () => clearInterval(timer);
   }, [waiting, load]));
   if (!state || !today) return null;
