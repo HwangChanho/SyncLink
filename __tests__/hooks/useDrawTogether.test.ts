@@ -11,6 +11,8 @@ jest.mock('@/services/coupleDrawRoomService', () => ({
   openDrawRoom: (_s: string, _m: string, handlers: typeof on) => { on = handlers; return { say: mockSay, close: mockClose }; },
 }));
 
+jest.mock('expo-router', () => ({ useFocusEffect: (f: () => void) => jest.requireActual<typeof import('react')>('react').useEffect(f, [f]) }));
+
 const s = (n: number): Stroke => ({ c: 0, w: 1, p: [n, n] });
 const onSent = jest.fn();
 const setup = (first: string | null = null) => renderHook(
@@ -70,6 +72,8 @@ it('바탕은 나중에 고른 것 · 보냄은 화면에 알린다 · 떠나면
   expect(h.result.current.photoId).toBeNull();
   act(() => on.message({ k: 'sent' }));
   expect(onSent).toHaveBeenCalledTimes(1);
+  act(() => h.result.current.tellLeft());
+  expect(mockSay).toHaveBeenLastCalledWith({ k: 'sync', s: [], photo: { id: null, rev: 5 } });
   h.unmount();
   expect(mockClose).toHaveBeenCalled();
 });

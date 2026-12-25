@@ -4,6 +4,7 @@
  * 상대가 없으면 아무것도 보내지 않는다. 통로가 안 열려도 혼자 그리기·보내기는 그대로 된다.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import type { Stroke } from '@/lib/drawing';
 import { EMPTY_THEIRS, hear, laterPhoto, tellChange, type RoomPhoto, type Theirs } from '@/lib/drawRoom';
 import { openDrawRoom, type DrawRoom } from '@/services/coupleDrawRoomService';
@@ -22,6 +23,8 @@ export interface DrawTogether {
   tellLive: (stroke: Stroke | null) => void;
   /** 둘의 그림을 보냈다고 알린다 */
   tellSent: () => void;
+  /** 내 그림을 지우고 나간다 — 상대 종이에서도 내 획을 걷는다 */
+  tellLeft: () => void;
 }
 
 /**
@@ -61,7 +64,8 @@ export function useDrawTogether(
     sent.current = 0;
   }, []);
 
-  useEffect(() => {
+  // 화면이 앞에 있는 동안만 연다 — 다른 화면에 덮였다가 돌아오면 다시 열고, 그때 서로 전부 맞춘다
+  useFocusEffect(useCallback(() => {
     const opened = openDrawRoom(spaceId, me, {
       here: (here) => {
         now.current.together = here;
@@ -88,8 +92,10 @@ export function useDrawTogether(
     return () => {
       resetLive();
       opened.close();
+      now.current.together = false;
+      setTogether(false);
     };
-  }, [spaceId, me, changePhoto, resetLive]);
+  }, [spaceId, me, changePhoto, resetLive]));
 
   // 내 획이 바뀜 — 긋기를 마침 · 지우기 · 되돌리기
   const before = useRef(mine);
@@ -132,6 +138,9 @@ export function useDrawTogether(
       if (now.current.together) room.current?.say({ k: 'photo', photo: next });
     }, [changePhoto]),
     tellLive,
+    tellLeft: useCallback(() => {
+      if (now.current.together) room.current?.say({ k: 'sync', s: [], photo: now.current.photo });
+    }, []),
     tellSent: useCallback(() => { if (now.current.together) room.current?.say({ k: 'sent' }); }, []),
   };
 }

@@ -79,20 +79,27 @@ function DrawView({ spaceId, me, firstPhotoId, partnerName }: { spaceId: string;
   /** 아래 한 줄 알림 — 보내기 실패 · 종이가 가득 참 */
   const [notice, setNotice] = useState<string | null>(null);
 
-  const { together, theirs, photoId, setPhotoId, tellLive, tellSent } = useDrawTogether(spaceId, me, strokes, firstPhotoId, goToDrawings);
+  const { together, theirs, photoId, setPhotoId, tellLive, tellSent, tellLeft } = useDrawTogether(spaceId, me, strokes, firstPhotoId, goToDrawings);
   /** 종이에 보이는 획 전부(보낼 것) — 상대 획 위에 내 획 */
   const all = useMemo(() => [...theirs.strokes, ...strokes], [theirs.strokes, strokes]);
-  const { live, finish } = useLiveDrawing(spaceId, all, together);
+  const { live, finish } = useLiveDrawing(spaceId, strokes, all, together);
 
   /** 바탕 사진 — 상대가 고른 것은 id 만 오므로 여기서 읽는다 */
   const [photo, setPhoto] = useState<CouplePhoto | null>(null);
   const [picking, setPicking] = useState(false);
+  /** 사진을 못 읽어 다시 읽는 횟수 — 그냥 두면 두 폰의 바탕이 다른 채 남는다 */
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (!photoId || photo?.id === photoId) return undefined;
     let gone = false;
-    getPhoto(photoId).then((p) => { if (!gone) setPhoto(p); }).catch((error) => logError({ context: 'couple.draw.photo', error }));
-    return () => { gone = true; };
-  }, [photoId, photo?.id]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    getPhoto(photoId).then((p) => { if (!gone) setPhoto(p); }).catch((error) => {
+      if (gone) return;
+      if (retry === 0) logError({ context: 'couple.draw.photo', error });
+      timer = setTimeout(() => setRetry((n) => n + 1), 3000);
+    });
+    return () => { gone = true; clearTimeout(timer); };
+  }, [photoId, photo?.id, retry]);
   /** 지금 깔린 사진 */
   const paper = photo && photo.id === photoId ? photo : null;
 
@@ -154,9 +161,9 @@ function DrawView({ spaceId, me, firstPhotoId, partnerName }: { spaceId: string;
     }
     showAlert(t('couple.d_leave'), undefined, [
       { text: t('common.cancel'), style: 'cancel' },
-      { text: t('couple.d_leave_ok'), style: 'destructive', onPress: close },
+      { text: t('couple.d_leave_ok'), style: 'destructive', onPress: () => { tellLeft(); close(); } },
     ]);
-  }, [strokes.length, t]);
+  }, [strokes.length, tellLeft, t]);
 
   // Android 의 뒤로 키·가장자리 밀기도 ✕ 와 같게 묻는다(iOS 의 밀어서 뒤로는 app/_layout 에서 껐다)
   useFocusEffect(useCallback(() => {
@@ -208,7 +215,7 @@ function DrawView({ spaceId, me, firstPhotoId, partnerName }: { spaceId: string;
           onLayout={(e) => setSize(Math.floor(Math.min(e.nativeEvent.layout.width, e.nativeEvent.layout.height)))}
         >
           {size > 0 && (
-            <CrayonBox seed={91} style={{ width: size, height: size }}>
+            <CrayonBox seed={91} stroke={paper ? null : CRAYON.ink} style={{ width: size, height: size }}>
               {paper ? (
                 <View style={styles.photo}><DrawingPhoto photo={paper} size={size} /></View>
               ) : (

@@ -58,7 +58,10 @@ export function SentDrawing({ drawing, size }: { drawing: { strokes: Stroke[]; p
   return (
     <View style={{ width: size, height: size }}>
       {drawing.photo && <DrawingPhoto photo={drawing.photo} size={size} />}
-      <DrawingView strokes={drawing.strokes} size={size} halo={drawing.photo?.url != null} />
+      {/* 사진이 떠 있는 층(absolute)이라 획도 같은 층에 두어야 사진 위로 온다 */}
+      <View style={StyleSheet.absoluteFill}>
+        <DrawingView strokes={drawing.strokes} size={size} halo={drawing.photo?.url != null} />
+      </View>
     </View>
   );
 }

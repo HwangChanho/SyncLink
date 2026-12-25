@@ -135,7 +135,7 @@ export function CoupleDrawings({ header }: { header: ReactNode }) {
             testID="couple-drawing-cell"
           >
             <SentDrawing drawing={item} size={cell} />
-            <View style={styles.meta}>
+            <View style={[styles.meta, item.photo && styles.metaUnderPhoto]}>
               <View style={[styles.dot, { backgroundColor: isMine(item) ? CRAYON.coral : CRAYON.sky }]} />
               <Text style={styles.who} numberOfLines={1}>{whoOf(item)}</Text>
               <Text style={styles.sub}>{dayOf(item)}</Text>
@@ -172,6 +172,7 @@ const styles = StyleSheet.create({
   pair: { gap: GAP, marginBottom: GAP },
   card: { backgroundColor: CRAYON.card, borderRadius: 18, overflow: 'hidden' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingBottom: 10 },
+  metaUnderPhoto: { paddingTop: 8 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   who: { flex: 1, fontSize: 13, color: CRAYON.ink },
   sub: { fontSize: 13, color: CRAYON.inkSub, textAlign: 'center' },
