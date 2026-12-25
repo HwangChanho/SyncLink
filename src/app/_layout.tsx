@@ -24,7 +24,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/stores/authStore';
 import { onAuthStateChange, getUserProfile } from '@/services/authService';
-import { initI18n } from '@/lib/i18n';
+import i18n, { initI18n } from '@/lib/i18n';
 import {
   initializeNotifications,
   setupNotificationHandlers,
@@ -57,6 +57,8 @@ import { PinPad } from '@/components/common/PinPad';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { GroupGoodbye } from '@/components/couple/GroupGoodbye';
 import { OtaAutoUpdater } from '@/components/common/OtaAutoUpdater';
+import { UpdateWall } from '@/components/common/UpdateWall';
+import { mustUpdateApp } from '@/services/appVersionService';
 import { LoginPromptSheet } from '@/components/common/LoginPromptSheet';
 import { MyNameSheet } from '@/components/couple/MyNameSheet';
 import { useLoginPromptStore } from '@/stores/loginPromptStore';
@@ -502,6 +504,10 @@ export default function RootLayout() {
   /** Track previous AppState to detect background→foreground transitions. */
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
 
+  // 강제 업데이트 — 켤 때 한 번 확인한다. 최소 버전보다 낮으면 업데이트 화면이 앱을 덮는다
+  const [mustUpdate, setMustUpdate] = useState(false);
+  useEffect(() => { void mustUpdateApp().then(setMustUpdate); }, []);
+
   const { routingReady } = useAuthGuard();
 
   // Web 반응형 본문 폭: 폰 520(현행 유지) / 태블릿 720 / 데스크탑 880.
@@ -921,7 +927,8 @@ export default function RootLayout() {
         {/* 2.0: 앱은 늘 밝은 종이(다크 모드 없음) → 상태바 글자는 늘 어두운 색 */}
         <StatusBar style="dark" />
         {/* TASK-900: App lock overlay — rendered above all content when locked */}
-        {isLocked && <LockLayer><LockOverlay onUnlock={unlock} /></LockLayer>}
+        {isLocked && !mustUpdate && <LockLayer><LockOverlay onUnlock={unlock} /></LockLayer>}
+        {mustUpdate && <LockLayer><UpdateWall language={i18n.language} /></LockLayer>}
         {/*
           Sprint 15 TASK-1520 — offline banner.
           Rendered at the root so every tab / modal sees it, and below the
