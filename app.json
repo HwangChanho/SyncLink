@@ -170,35 +170,17 @@
         {
           "android": {
             "datePicker": {
-              "colorAccent": {
-                "light": "#EE8577"
-              },
-              "colorControlActivated": {
-                "light": "#EE8577"
-              },
-              "textColorPrimary": {
-                "light": "#3E3631"
-              },
-              "windowBackground": {
-                "light": "#FBF4E8"
-              }
+              "colorAccent": { "light": "#EE8577" },
+              "colorControlActivated": { "light": "#EE8577" },
+              "textColorPrimary": { "light": "#3E3631" },
+              "windowBackground": { "light": "#FBF4E8" }
             },
             "timePicker": {
-              "background": {
-                "light": "#FBF4E8"
-              },
-              "headerBackground": {
-                "light": "#EE8577"
-              },
-              "numbersBackgroundColor": {
-                "light": "#FFFDF8"
-              },
-              "numbersSelectorColor": {
-                "light": "#EE8577"
-              },
-              "numbersTextColor": {
-                "light": "#3E3631"
-              }
+              "background": { "light": "#FBF4E8" },
+              "headerBackground": { "light": "#EE8577" },
+              "numbersBackgroundColor": { "light": "#FFFDF8" },
+              "numbersSelectorColor": { "light": "#EE8577" },
+              "numbersTextColor": { "light": "#3E3631" }
             }
           }
         }
