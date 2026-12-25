@@ -58,6 +58,9 @@ export default function PaywallScreen() {
   const { t } = useTranslation();
   const { from } = useLocalSearchParams<{ from?: string }>();
   const myName = useAuthStore((s) => s.user?.nickname ?? '');
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const coupleState = useCoupleStore((s) => s.state);
+  const refreshCouple = useCoupleStore((s) => s.refresh);
   const plan = useSubscriptionStore((s) => s.plan);
   const ownPlan = useSubscriptionStore((s) => s.ownPlan);
   const many = useCoupleStore((s) => s.couples.length > 1);
@@ -87,6 +90,9 @@ export default function PaywallScreen() {
       setPrice({ phase: 'error' });
     }
   }, []);
+
+  // 탭을 거치지 않고 바로 열리면 상대도 «상대 덕분에 Pro»도 모른다(두 번 결제할 수 있다) → 여기서 읽는다
+  useEffect(() => { if (isAuthenticated && coupleState === 'idle') void refreshCouple(); }, [isAuthenticated, coupleState, refreshCouple]);
 
   useEffect(() => {
     if (CAN_PURCHASE && !isPro) void loadPrice();

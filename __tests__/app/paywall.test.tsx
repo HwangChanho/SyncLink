@@ -15,6 +15,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import PaywallScreen from '@/app/subscription/paywall';
 import { COUPLE_PHOTO_FREE_LIMIT, isPhotoLimitError } from '@/services/couplePhotoService';
 import * as purchase from '@/services/purchaseService';
+import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 
@@ -110,4 +111,20 @@ it('무료 사진 한도는 DB 트리거와 같은 값이고, 그 오류를 알�
   expect(sql).toContain("raise exception 'couple_photo_limit'");
   expect(isPhotoLimitError({ message: 'couple_photo_limit', code: 'P0001' })).toBe(true);
   expect(isPhotoLimitError(new Error('network'))).toBe(false);
+});
+
+it('탭을 거치지 않고 바로 열려도 로그인이 확인되면 상대를 읽어 온다', async () => {
+  const before = useCoupleStore.getState().refresh;
+  const refresh = jest.fn().mockResolvedValue(undefined);
+  useCoupleStore.setState({ couple: null, couples: [], state: 'idle', refresh });
+  useAuthStore.setState({ isAuthenticated: false });
+  try {
+    await open();
+    expect(refresh).not.toHaveBeenCalled();
+    await act(async () => { useAuthStore.setState({ isAuthenticated: true }); });
+    expect(refresh).toHaveBeenCalledTimes(1);
+  } finally {
+    useCoupleStore.setState({ refresh: before });
+    useAuthStore.setState({ isAuthenticated: false });
+  }
 });
