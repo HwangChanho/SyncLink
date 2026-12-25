@@ -5,7 +5,7 @@
  */
 /* global Intl */
 import { createElement } from 'react';
-import { AppRegistry } from 'react-native';
+import { registerRootComponent } from 'expo'; // 업데이트로 받은 그림을 찾아 주는 준비까지 한다(빠지면 그림이 안 보인다)
 import { UpdateWall } from '@/components/common/UpdateWall';
 
 /** 기기 언어(앱 안에서 고른 언어는 옛 앱마다 저장 자리가 달라 읽지 않는다) */
@@ -14,4 +14,4 @@ const language = Intl.DateTimeFormat().resolvedOptions().locale;
 function Wall() {
   return createElement(UpdateWall, { language });
 }
-AppRegistry.registerComponent('main', () => Wall);
+registerRootComponent(Wall);
