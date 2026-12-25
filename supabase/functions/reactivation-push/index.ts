@@ -4,12 +4,12 @@
  * 비활성 사용자에게 재참여 푸시 발송.
  *
  * 대상 조건 (모두 충족):
- *   1. 가입 (auth.users.created_at) 후 7일 이상 경과
- *   2. 최근 7일 이내 일정·질문 답·사진·그림을 하나도 안 올림 (활동 없음)
+ *   1. 상대가 있으면: 가입 7일 뒤 + 최근 7일 이내 일정·질문 답·사진·그림을 하나도 안 올림
+ *   2. 상대가 없으면: 가입 하루 뒤부터 90일까지. 헤어진 회원·상대의 확인을 기다리는 회원에게는 보내지 않는다(_shared/reactivation.ts)
  *   3. users.push_token 보유
  *   4. reactivation_pushes 에 최근 14일 발송 이력 없음 (cooldown)
  *
- * 메시지(2.0): «오늘의 질문이 도착했어요» — 받는 사람 앱 언어(users.locale, 없으면 한국어)
+ * 메시지: 상대가 있으면 «오늘의 질문이 도착했어요», 없으면 «상대를 불러 보세요» — 받는 사람 앱 언어(users.locale, 없으면 한국어)
  * 🔴 2.0 이 공개되는 날 배포할 것 — 1.5.2 앱에는 오늘의 질문이 없다.
  *
  * 호출 방식:
@@ -25,21 +25,17 @@ import { createClient } from 'npm:@supabase/supabase-js';
 // @ts-ignore — Deno 는 배포 시점에 상대 경로를 해석한다.
 import { requireSharedSecret } from '../_shared/serviceAuth.ts';
 import { expoAuthHeader } from '../_shared/expoPush.ts';
+// @ts-ignore — 위와 같다.
+import { ALONE_DAYS, INACTIVE_DAYS, reactivationKind, reactivationMessage, type CoupleSpace, type ReactivationKind } from '../_shared/reactivation.ts';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
-const INACTIVE_DAYS = 7;
 const COOLDOWN_DAYS = 14;
 
 /** 활동으로 치는 표(사람 칸, 만든 때는 모두 created_at) */
 const ACTIVITY = [['events', 'user_id'], ['couple_answers', 'user_id'], ['couple_photos', 'uploaded_by'], ['couple_drawings', 'sender_id']] as const;
 
-/** 언어별 문구 */
-const MESSAGE = {
-  ko: { title: '오늘의 질문이 도착했어요', body: '둘 다 답하면 편지가 열려요.' },
-  en: { title: "Today's question is here", body: 'The letter opens when you both answer.' },
-  ja: { title: '今日の質問が届きました', body: 'ふたりが答えると手紙が開きます。' },
-  zh: { title: '今天的问题来了', body: '两个人都回答，信就会打开。' },
-} as const;
+/** 후보 한 명이 속한 공간 — 사람 수를 세려고 그 공간의 구성원도 함께 읽는다 */
+interface MembershipRow { user_id: string; spaces: { couple_ended_at: string | null; space_members: Array<{ user_id: string }> } }
 
 interface ExpoPushTicket {
   status: 'ok' | 'error';
@@ -74,11 +70,11 @@ Deno.serve(async (req: Request) => {
   );
 
   const now = Date.now();
-  const cutoffSignup = new Date(now - INACTIVE_DAYS * 24 * 3600 * 1000).toISOString();
-  const cutoffActivity = cutoffSignup;
+  const cutoffSignup = new Date(now - ALONE_DAYS * 24 * 3600 * 1000).toISOString();
+  const cutoffActivity = new Date(now - INACTIVE_DAYS * 24 * 3600 * 1000).toISOString();
   const cutoffCooldown = new Date(now - COOLDOWN_DAYS * 24 * 3600 * 1000).toISOString();
 
-  // 1. 가입 7일+ 사용자 + push_token 보유 사용자 후보 fetch.
+  // 1. 가입 1일+ 사용자 + push_token 보유 사용자 후보 fetch.
   //    auth.users + users (push_token) JOIN 은 RPC 가 깔끔하지만 단일 쿼리로
   //    처리: users 테이블의 created_at 이 auth.users 와 동기화돼 있다고 가정
   //    (서비스 초기 트리거가 둘을 함께 채움). 안 그러면 listUsers 로 우회.
@@ -101,13 +97,16 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  // 2. 최근에 활동했거나 얼마 전 이미 보낸 사람은 뺀다 — 표마다 한 번씩만 읽는다(사람마다 읽으면 후보가 늘수록 느려진다)
+  // 2. 최근에 활동한 사람 · 얼마 전 이미 보낸 사람 · 각자의 커플 공간을 읽는다 — 표마다 한 번씩만 읽는다(사람마다 읽으면 후보가 늘수록 느려진다)
   const ids = candidates.map((c) => c.id as string);
-  const reads = await Promise.all([
-    ...ACTIVITY.map(([table, column]) => sb.from(table).select(column).in(column, ids).gte('created_at', cutoffActivity)),
+  const [recent, waiting, spaces, ...activity] = await Promise.all([
     sb.from('reactivation_pushes').select('user_id').in('user_id', ids).gte('sent_at', cutoffCooldown),
+    // 초대를 수락하고 부른 사람의 확인을 기다리는 회원 — 이미 상대를 만났으니 부르라고 하지 않는다
+    sb.from('couple_join_requests').select('user_id').in('user_id', ids),
+    sb.from('space_members').select('user_id, spaces!inner(couple_ended_at, space_members(user_id))').in('user_id', ids).eq('spaces.type', 'couple'),
+    ...ACTIVITY.map(([table, column]) => sb.from(table).select(column).in(column, ids).gte('created_at', cutoffActivity)),
   ]);
-  const failed = reads.find((r) => r.error);
+  const failed = [recent, waiting, spaces, ...activity].find((r) => r.error);
   if (failed?.error) {
     // 못 읽은 채 보내면 활동 중인 사람에게도 간다 → 보내지 않는다
     return new Response(JSON.stringify({ error: failed.error.message }), {
@@ -115,8 +114,21 @@ Deno.serve(async (req: Request) => {
       headers: { 'Content-Type': 'application/json' },
     });
   }
-  const skip = new Set(reads.flatMap((r) => ((r.data ?? []) as unknown as Record<string, string>[]).map((row) => Object.values(row)[0])));
-  const targetUserIds = ids.filter((id) => !skip.has(id));
+  /** 이번에 건너뛸 사람 = 얼마 전 보낸 사람 + 확인을 기다리는 사람 */
+  const skip = new Set([...(recent.data ?? []), ...(waiting.data ?? [])].map((row) => row.user_id as string));
+  const active = new Set(activity.flatMap((r) => ((r.data ?? []) as unknown as Record<string, string>[]).map((row) => Object.values(row)[0])));
+  const spacesOf = new Map<string, CoupleSpace[]>();
+  for (const { user_id, spaces: s } of (spaces.data ?? []) as unknown as MembershipRow[]) {
+    spacesOf.set(user_id, [...(spacesOf.get(user_id) ?? []), { members: s.space_members.length, ended: s.couple_ended_at !== null }]);
+  }
+  /** 보낼 사람 → 알림 종류 */
+  const kinds = new Map<string, ReactivationKind>();
+  for (const c of candidates) {
+    if (skip.has(c.id)) continue;
+    const kind = reactivationKind(spacesOf.get(c.id) ?? [], c.created_at, active.has(c.id), now);
+    if (kind) kinds.set(c.id, kind);
+  }
+  const targetUserIds = [...kinds.keys()];
 
   if (dryRun) {
     return new Response(JSON.stringify({ ok: true, dryRun: true, targets: targetUserIds }), {
@@ -150,7 +162,7 @@ Deno.serve(async (req: Request) => {
         },
         body: JSON.stringify({
           to: c.push_token,
-          ...(MESSAGE[c.locale as keyof typeof MESSAGE] ?? MESSAGE.ko),
+          ...reactivationMessage(kinds.get(userId) ?? 'together', c.locale),
           sound: 'default',
           data: { type: 'reactivation' },
         }),

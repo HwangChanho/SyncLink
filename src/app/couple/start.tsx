@@ -11,7 +11,7 @@
  *   4. «초대 코드가 있어요» → 코드 입력 → 수락 화면.
  * 화면 원칙: 제목 한 줄 · 큰 그림(두 자리) · 주 버튼 하나.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -28,9 +28,11 @@ import { useSheetFocus } from '@/hooks/useSheetFocus';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { normalizeInviteCode } from '@/lib/coupleInvite';
 import * as coupleService from '@/services/coupleService';
+import { trackFunnel } from '@/services/funnelService';
 import { useCoupleStore } from '@/stores/coupleStore';
 
 export default function CoupleStartScreen() {
+  useEffect(() => { void trackFunnel('couple_start_view'); }, []);
   const { t, i18n } = useTranslation();
   const call = useCoupleCall();
   const existing = useCoupleStore((s) => s.couple);

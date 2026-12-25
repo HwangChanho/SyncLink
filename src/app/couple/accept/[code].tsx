@@ -29,6 +29,7 @@ import { buildAppInstallUrl, buildAppOpenUrl, normalizeInviteCode, phoneBrowser,
 import { logError } from '@/lib/errorLogger';
 import * as coupleService from '@/services/coupleService';
 import type { CoupleInvitePreview, CoupleInviteErrorCode } from '@/services/coupleService';
+import { trackFunnel } from '@/services/funnelService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useMyNameStore } from '@/stores/myNameStore';
@@ -102,6 +103,7 @@ export default function CoupleAcceptScreen() {
     void (async () => {
       if (!code) { await showMessage('couple.err_invite_invalid'); return; }
       const phone = phoneBrowser();
+      void trackFunnel(phone ? 'invite_open:phone_web' : 'invite_open:app');
       if (phone) { setView({ kind: 'install', phone, code }); return; }
       if (!isAuthenticated) {
         // 로그인 전 — 코드를 보관해 두고 로그인을 권한다
@@ -179,6 +181,7 @@ export default function CoupleAcceptScreen() {
       await showMessage(MESSAGE_KEY[errCode] ?? 'couple.err_unknown');
       return;
     }
+    void trackFunnel('invite_accept');
     await keepPendingInvite(code);
     setAccepting(false);
     setView({ kind: 'waiting', name });

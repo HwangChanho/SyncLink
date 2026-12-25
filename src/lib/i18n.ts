@@ -21,6 +21,7 @@
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import * as Localization from 'expo-localization';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ko from '@/locales/ko';
 import en from '@/locales/en';
@@ -75,6 +76,17 @@ i18next
       escapeValue: false, // React already escapes values
     },
   });
+
+// 웹: 문서 언어를 앱 언어에 맞춘다 — 한국어일 때 낱말 중간에서 줄이 끊기지 않는다(낱말이 칸보다 길 때만 끊는다).
+// 일본어·중국어는 띄어쓰기가 없어 같은 규칙을 쓰면 줄이 안 바뀐다 → 한국어에만.
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const style = document.createElement('style');
+  style.textContent = ':lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }';
+  document.head.appendChild(style);
+  const sync = (lng: string) => { document.documentElement.lang = lng; };
+  sync(i18next.language);
+  i18next.on('languageChanged', sync);
+}
 
 /**
  * Async initialiser — call once at app startup (_layout.tsx).

@@ -49,7 +49,8 @@ function withBrandFont<S>(style: S, ready: boolean): S | [S, Pick<TextStyle, 'fo
 /** 브랜드 글꼴이 적용되는 Text. props 는 RN Text 와 같다. */
 export const Text = forwardRef<RNText, TextProps>(function AppText({ style, ...rest }, ref) {
   const ready = useBrandFontsReady();
-  return <RNText ref={ref} {...rest} style={withBrandFont(style, ready)} />;
+  // iOS: 한국어가 낱말 중간에서 끊기지 않게(다른 언어에는 영향 없음). 웹은 lib/i18n 이 맡는다
+  return <RNText ref={ref} lineBreakStrategyIOS="hangul-word" {...rest} style={withBrandFont(style, ready)} />;
 });
 
 /** 웹에서 입력칸을 고르면 브라우저 기본 파란 테두리가 뜬다 → 코랄(테두리는 남겨 키보드로 옮겨 다닐 때 보이게) */

@@ -15,6 +15,7 @@ import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
+import { trackFunnel } from '@/services/funnelService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { HeartMark, SeatPair } from './CoupleArt';
@@ -57,6 +58,7 @@ export function ConnectedCelebration() {
       if (await AsyncStorage.getItem(key)) return;
       if (cancelled) return;
       await AsyncStorage.setItem(key, '1');
+      void trackFunnel('couple_connected', { always: true });
       setVisible(true);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       timer = setTimeout(() => setVisible(false), SHOW_MS);

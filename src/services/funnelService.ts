@@ -91,6 +91,21 @@ export type FunnelStep =
    * 둘은 고칠 곳이 정반대다.
    */
   | 'event_form_view:general'
+  /**
+   * 연결까지 가는 길(2.2). 가입해도 상대와 이어진 사람이 거의 없는데(12-25 실측) 어디서 멈추는지 몰랐다.
+   * 부른 쪽: couple_start_view → invite_call → couple_connected
+   * 받은 쪽: invite_open → invite_accept → couple_connected
+   */
+  | 'couple_start_view'
+  /** 부르기를 눌러 초대 코드를 받았다(보냈는지는 공유 창 밖이라 모른다) */
+  | 'invite_call'
+  /** 초대 주소를 열었다 — app: 앱·컴퓨터 웹 · phone_web: 휴대폰 브라우저라 앱 설치를 권했다 */
+  | 'invite_open:app'
+  | 'invite_open:phone_web'
+  /** 수락해 상대의 확인을 기다린다 */
+  | 'invite_accept'
+  /** 연결 축하가 떴다(커플마다 기기에서 한 번) */
+  | 'couple_connected'
   /** 일정을 하나 만듦 — 이 앱의 핵심 행동 */
   | 'event_created';
 

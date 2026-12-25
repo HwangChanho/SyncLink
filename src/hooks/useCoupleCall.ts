@@ -14,6 +14,7 @@ import { logError } from '@/lib/errorLogger';
 import { openShareSheet } from '@/lib/shareSheet';
 import { showAlert } from '@/lib/webAlert';
 import { CoupleInviteError, issueInviteCode } from '@/services/coupleService';
+import { trackFunnel } from '@/services/funnelService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useMyNameStore } from '@/stores/myNameStore';
@@ -32,6 +33,7 @@ export function useCoupleCall(): (otherApp?: boolean) => Promise<boolean> {
       showAlert(t('couple.share_title'), t(full ? 'couple.err_couple_limit' : 'couple.err_unknown'));
       return false;
     }
+    void trackFunnel('invite_call', { always: true });
     // 이미 상대가 있는 사람이면 부르는 자리가 방금 생겼다 → 알아야 «○○님이 맞나요?»를 물을 수 있다
     if (!useCoupleStore.getState().waiting) void useCoupleStore.getState().refresh();
     const name = useAuthStore.getState().user?.nickname || t('couple.me'); // 방금 정한 이름까지
