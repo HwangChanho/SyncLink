@@ -30,6 +30,30 @@ export function isPhotoLimitError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { message?: unknown }).message === 'couple_photo_limit';
 }
 
+/** 올리기의 어느 단계에서 멈췄나 — prepare 줄이기 · read 줄인 파일 읽기 · upload 파일 올리기 · record 기록 */
+type UploadStep = 'prepare' | 'read' | 'upload' | 'record';
+
+/**
+ * 한 단계를 하고, 실패하면 어느 단계였는지 글에 적어 다시 던진다(기록에서 원인을 가르려고).
+ * 'Network request failed' 는 Sentry 가 거르는 글이라(lib/sentry ignoreErrors) 그대로 두면 사진 실패가 아무 데도 안 남는다 → 바꿔 적는다.
+ * 무료 장수 한도 오류는 화면이 알아봐야 하므로 그대로 던진다.
+ */
+async function atStep<T>(step: UploadStep, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (isPhotoLimitError(error)) throw error;
+    const raw = (error as { message?: unknown } | null)?.message;
+    throw new Error(`photo ${step}: ${String(raw ?? error).replace('Network request failed', 'no response')}`);
+  }
+}
+
+/** 메모 글자 수 상한(화면에서 막는다 — DB 는 500자까지) */
+export const PHOTO_CAPTION_MAX = 60;
+
+/** 읽는 칸 */
+const COLUMNS = 'id, space_id, uploaded_by, taken_on, storage_path, created_at, caption';
+
 /** 사진 한 장 */
 export interface CouplePhoto {
   id: string;
@@ -40,6 +64,8 @@ export interface CouplePhoto {
   /** 버킷 안 경로 — 이미지 캐시 열쇠로도 쓴다(서명 URL 은 매번 바뀐다) */
   storagePath: string;
   createdAt: string;
+  /** 폴라로이드 아래 메모(올린 사람만 쓴다) — 없으면 null */
+  caption: string | null;
   /** 표시용 서명 URL(1시간) — 서명 실패면 null */
   url: string | null;
 }
@@ -60,6 +86,7 @@ interface PhotoRow {
   taken_on: string;
   storage_path: string;
   created_at: string;
+  caption: string | null;
 }
 
 /**
@@ -98,6 +125,7 @@ async function toPhotos(rows: PhotoRow[]): Promise<CouplePhoto[]> {
     takenOn: r.taken_on,
     storagePath: r.storage_path,
     createdAt: r.created_at,
+    caption: r.caption,
     url: urls.get(r.storage_path) ?? null,
   }));
 }
@@ -112,7 +140,7 @@ async function toPhotos(rows: PhotoRow[]): Promise<CouplePhoto[]> {
 export async function listPhotos(spaceId: string, limit?: number): Promise<CouplePhoto[]> {
   await requireUserId();
   let query = supa
-    .from('couple_photos').select('id, space_id, uploaded_by, taken_on, storage_path, created_at')
+    .from('couple_photos').select(COLUMNS)
     .eq('space_id', spaceId)
     .order('taken_on', { ascending: false })
     .order('created_at', { ascending: false });
@@ -133,7 +161,7 @@ export async function listPhotos(spaceId: string, limit?: number): Promise<Coupl
 export async function listDayCovers(spaceId: string, from: string, to: string): Promise<CouplePhoto[]> {
   await requireUserId();
   const { data, error } = await supa
-    .from('couple_photos').select('id, space_id, uploaded_by, taken_on, storage_path, created_at')
+    .from('couple_photos').select(COLUMNS)
     .eq('space_id', spaceId)
     .gte('taken_on', from)
     .lte('taken_on', to)
@@ -164,28 +192,51 @@ export async function uploadPhoto(spaceId: string, picked: PickedPhoto): Promise
   const actions: Action[] = Math.max(w, h) > MAX_EDGE
     ? [{ resize: w >= h ? { width: MAX_EDGE } : { height: MAX_EDGE } }]
     : [];
-  const resized = await manipulateAsync(picked.uri, actions, { compress: 0.82, format: SaveFormat.JPEG });
+  const resized = await atStep('prepare', () => manipulateAsync(picked.uri, actions, { compress: 0.82, format: SaveFormat.JPEG }));
 
   // 2) 파일 올리기 — 경로 첫 폴더 = 공간(083 저장소 정책)
   const id = Crypto.randomUUID(); // 🔴 전역 crypto 는 앱(Hermes)에 없다 — 웹·시험에서만 되고 폰에서는 늘 실패했다(12-23)
   const path = `${spaceId}/photos/${id}.jpg`;
-  const body = await (await fetch(resized.uri)).arrayBuffer();
-  const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: 'image/jpeg', upsert: false });
-  if (upErr) throw upErr;
+  const body = await atStep('read', async () => (await fetch(resized.uri)).arrayBuffer());
+  await atStep('upload', async () => {
+    const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: 'image/jpeg', upsert: false });
+    if (error) throw error;
+  });
 
   // 3) 기록
-  const { data, error } = await supa
-    .from('couple_photos')
-    .insert({ id, space_id: spaceId, uploaded_by: userId, taken_on: takenOn, storage_path: path })
-    .select('id, space_id, uploaded_by, taken_on, storage_path, created_at')
-    .single() as { data: PhotoRow | null; error: Error | null };
-  if (error || !data) {
-    await supabase.storage.from(BUCKET).remove([path]);
-    throw error ?? new Error('couple_photos insert 실패');
-  }
+  const data = await atStep('record', async () => {
+    const { data: row, error } = await supa
+      .from('couple_photos')
+      .insert({ id, space_id: spaceId, uploaded_by: userId, taken_on: takenOn, storage_path: path })
+      .select(COLUMNS)
+      .single() as { data: PhotoRow | null; error: Error | null };
+    if (error || !row) {
+      await supabase.storage.from(BUCKET).remove([path]);
+      throw error ?? new Error('couple_photos insert 실패');
+    }
+    return row;
+  });
   const [photo] = await toPhotos([data]);
   if (!photo) throw new Error('couple_photos 변환 실패');
   return photo;
+}
+
+/**
+ * 사진 아래 메모를 쓰거나 지운다(올린 사람만 — couple_photos_update 규칙).
+ * @param photoId - 사진 id
+ * @param caption - 메모. 빈 글이면 지운다
+ * @returns 저장된 메모(지웠으면 null)
+ * @throws 고친 줄이 없으면(남의 사진·끊긴 사이) 오류 — RLS 는 조용히 0줄만 고친다
+ */
+export async function setPhotoCaption(photoId: string, caption: string): Promise<string | null> {
+  await requireUserId();
+  const value = caption.trim() || null;
+  const { data, error } = await supa.from('couple_photos').update({ caption: value }).eq('id', photoId).select('id') as {
+    data: { id: string }[] | null; error: Error | null;
+  };
+  if (error) throw error;
+  if (!data?.length) throw new Error('메모를 쓸 수 없는 사진');
+  return value;
 }
 
 /**

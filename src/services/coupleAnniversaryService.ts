@@ -1,8 +1,8 @@
 /**
- * coupleAnniversaryService — 직접 넣은 기념일 읽기·넣기·지우기(2.0 · 넣기와 지우기는 2.2).
+ * coupleAnniversaryService — 직접 넣은 기념일 읽기·넣기·고치기·지우기(2.0 · 넣기부터는 2.2).
  *
  * `new Date('YYYY-MM-DD')` 는 UTC 자정이라 서쪽 시간대에서 하루 앞당겨진다 → 여기서는 날짜 글자를 그대로 돌려주고 계산은 lib/coupleMilestones 가 지역 날짜로 한다.
- * 권한(002 RLS): 읽기·넣기 = 공간 구성원 · 지우기 = 넣은 사람만.
+ * 권한(002 RLS): 읽기·넣기 = 공간 구성원 · 지우기 = 넣은 사람만. 고치기 규칙(UPDATE)은 없다 → updateAnniversary 참고.
  */
 import { getCurrentUserId } from '@/lib/supabase';
 import type { MilestoneAnniversary } from '@/lib/coupleMilestones';
@@ -53,14 +53,32 @@ export const listCoupleAnniversaries = (spaceId: string): Promise<CoupleAnnivers
  * 기념일을 넣는다.
  * @param spaceId - 커플 공간 id
  * @param input   - 이름 · 'YYYY-MM-DD' · 매년 여부
+ * @returns 새 기념일 id
  */
-export async function addAnniversary(spaceId: string, input: MilestoneAnniversary): Promise<void> {
+export async function addAnniversary(spaceId: string, input: MilestoneAnniversary): Promise<string> {
   const userId = await getCurrentUserId();
   if (!userId) throw new Error('로그인이 필요합니다.');
-  const { error } = await supa.from('anniversaries').insert({
+  const { data, error } = await supa.from('anniversaries').insert({
     space_id: spaceId, title: input.title, date: input.date, repeat_yearly: input.repeatYearly, created_by: userId,
-  }) as { error: Error | null };
-  if (error) throw error;
+  }).select('id').single() as { data: { id: string } | null; error: Error | null };
+  if (error || !data) throw error ?? new Error('기념일 넣기 실패');
+  return data.id;
+}
+
+/**
+ * 내가 넣은 기념일을 고친다 — 표에 고치기 규칙이 없어 새로 넣고 옛것을 지운다(다른 표가 이 id 를 가리키지 않는다).
+ * 넣기를 먼저 해서, 중간에 끊겨도 기념일이 사라지지는 않는다. 옛것을 못 지우면 새것을 거둔다.
+ * @param item  - 지금 기념일(내가 넣은 것)
+ * @param input - 새 값
+ */
+export async function updateAnniversary(item: CoupleAnniversary, input: MilestoneAnniversary): Promise<void> {
+  const added = await addAnniversary(item.spaceId, input);
+  try {
+    await deleteAnniversary(item.id);
+  } catch (error) {
+    await deleteAnniversary(added).catch(() => undefined);
+    throw error;
+  }
 }
 
 /**

@@ -2,7 +2,7 @@
  * lib/coupleMilestones 시험 — 둘의 홈 «다음 기념일»(100일 단위 + 주년 + 직접 넣은 기념일 중 가장 가까운 것).
  * 날짜는 손으로 센 값과 대조한다(사귄 날 = 1일).
  */
-import { nextMilestone } from '@/lib/coupleMilestones';
+import { milestonesInMonth, nextMilestone, upcomingMilestones } from '@/lib/coupleMilestones';
 
 /** 2026-12-21 오후(지역) — 시각이 섞여도 달력 날짜로 센다 */
 const today = new Date(2026, 11, 21, 15, 30);
@@ -74,5 +74,19 @@ describe('nextMilestone — 직접 넣은 기념일', () => {
 
   it('형식이 틀린 날짜는 건너뛴다', () => {
     expect(nextMilestone(null, [{ title: '깨짐', date: '2026-13-40', repeatYearly: true }], today)).toBeNull();
+  });
+});
+
+describe('저절로 세는 기념일 고르기', () => {
+  const now = new Date(2026, 11, 25);
+  it('끈 것은 목록에도 달력에도 나오지 않는다', () => {
+    const kinds = (auto: { days: boolean; years: boolean }) => upcomingMilestones('2026-02-11', [], now, auto).map((m) => m.kind);
+    expect(kinds({ days: true, years: true }).sort()).toEqual(['days', 'years']);
+    expect(kinds({ days: false, years: true })).toEqual(['years']);
+    expect(kinds({ days: false, years: false })).toEqual([]);
+    // 2027년 2월 = 1주년(11일)만, 3월 = 400일(17일)만
+    expect(Object.keys(milestonesInMonth('2026-02-11', [], 2027, 1, { days: true, years: false }))).toEqual([]);
+    expect(Object.keys(milestonesInMonth('2026-02-11', [], 2027, 2, { days: false, years: true }))).toEqual([]);
+    expect(Object.keys(milestonesInMonth('2026-02-11', [], 2027, 2, { days: true, years: false }))).toHaveLength(1);
   });
 });

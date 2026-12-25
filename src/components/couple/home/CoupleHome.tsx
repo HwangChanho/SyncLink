@@ -21,10 +21,15 @@ import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useEventStore } from '@/stores/eventStore';
 import { useTodoStore } from '@/stores/todoStore';
+import { FreeBannerAd } from '@/components/ads/FreeBannerAd';
 import { LocationCard } from '@/components/couple/location/LocationCard';
 import { SwitchPartnerSheet } from '@/components/couple/SwitchPartnerSheet';
 import { CoupleHomeView } from './CoupleHomeView';
+import { MilestoneParty } from './MilestoneParty';
 import type { TodayItem } from './TodayCard';
+
+/** 배너 자리 — 가운데 */
+const AD_STYLE = { alignItems: 'center' } as const;
 
 /** 오늘 0시 ~ 23:59:59 */
 function todayRange(): { start: Date; end: Date } {
@@ -170,7 +175,9 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       onCompleteTodo={(id) => { void toggleTodo(id); }}
       onOpenPhotos={() => router.push('/(tabs)/photos')}
       onDraw={couple.partner ? () => router.push('/couple/draw') : undefined}
+      footer={<FreeBannerAd style={AD_STYLE} />}
     />
+    <MilestoneParty spaceId={couple.spaceId} milestone={home.milestone} myName={myName} partnerName={partnerName} />
     <SwitchPartnerSheet visible={switching} onClose={() => setSwitching(false)} />
     </>
   );

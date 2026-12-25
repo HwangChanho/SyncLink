@@ -2,13 +2,14 @@
  * MilestoneCard — 둘의 홈 «다음 기념일» 카드(시안 mock-crayon «1주년까지 D-53»).
  *
  * 한 줄 제목(형광펜) + 오른쪽 D-N → 진행 막대(처음 보일 때 차오른다) → 그날 날짜.
- * 누르면 기념일 화면(직접 넣기)이 열린다. 오늘이 그날이면 «오늘은 ○○!» 하나만(D-0 대신).
+ * 누르면 기념일 화면(직접 넣기)이 열린다. 오늘이 그날이면 버터색 바탕에 하트와 «오늘은 ○○!»(D-0·막대 대신).
  */
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
+import { HeartMark } from '@/components/couple/CoupleArt';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { formatDay } from '@/lib/coupleDays';
@@ -35,18 +36,20 @@ export function MilestoneCard({ milestone, onOpen }: { milestone: Milestone; onO
 
   return (
     <Pressable onPress={onOpen} style={({ pressed }) => pressed && styles.pressed} accessibilityRole="button" testID="couple-home-milestone-open">
-    <CrayonBox seed={21} style={styles.card} testID="couple-home-milestone">
+    <CrayonBox seed={21} fill={isToday ? CRAYON.highlight : CRAYON.card} style={styles.card} testID="couple-home-milestone">
       <View style={styles.row}>
         {/* 형광펜 밑줄 — 글자 아래 절반에 버터 띠 */}
         <View style={styles.titleWrap}>
-          <View style={styles.highlight} />
-          <Text style={styles.title} numberOfLines={1}>
+          {!isToday && <View style={styles.highlight} />}
+          <Text style={styles.title} numberOfLines={isToday ? 2 : 1}>
             {isToday ? t('couple.h_today_is', { label }) : t('couple.h_until', { label })}
           </Text>
         </View>
-        {!isToday && <Text style={styles.dday}>{`D-${milestone.daysLeft}`}</Text>}
+        {isToday
+          ? <View style={styles.hearts}><HeartMark size={18} /><HeartMark size={28} /></View>
+          : <Text style={styles.dday}>{`D-${milestone.daysLeft}`}</Text>}
       </View>
-      {milestone.progress != null && (
+      {!isToday && milestone.progress != null && (
         <View
           style={styles.track}
           onLayout={(e: LayoutChangeEvent) => setTrackW(Math.round(e.nativeEvent.layout.width))}
@@ -56,7 +59,7 @@ export function MilestoneCard({ milestone, onOpen }: { milestone: Milestone; onO
           <Animated.View style={[styles.fill, fillStyle]} />
         </View>
       )}
-      <Text style={styles.date}>{formatDay(milestone.date, i18n.language)}</Text>
+      <Text style={[styles.date, isToday && styles.dateToday]}>{formatDay(milestone.date, i18n.language)}</Text>
     </CrayonBox>
     </Pressable>
   );
@@ -74,4 +77,7 @@ const styles = StyleSheet.create({
   track: { height: 12, borderRadius: 6, backgroundColor: CRAYON.envelope, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 6, backgroundColor: CRAYON.butter },
   date: { fontSize: 13, color: CRAYON.inkSub },
+  // 버터색 바탕에서는 옅은 글이 잘 안 보인다
+  dateToday: { color: CRAYON.ink },
+  hearts: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
 });

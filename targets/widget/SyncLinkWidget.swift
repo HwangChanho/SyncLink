@@ -227,6 +227,8 @@ private struct CoupleToday {
   /// 사귄 날이 없거나 미래면 nil
   let days:      Int?
   let milestone: String?
+  /// 오늘이 기념일인가 — 위젯이 축하 모습으로 바뀐다
+  let party:     Bool
   let question:  QuestionText?
 
   init?(_ couple: WidgetCouple?, at date: Date) {
@@ -237,8 +239,10 @@ private struct CoupleToday {
     if let next = couple.milestones.first(where: { $0.date >= today }), let day = Day.parse(next.date) {
       let left = Day.between(date, day)
       milestone = left == 0 ? next.today : "\(next.until) D-\(left)"
+      party = left == 0
     } else {
       milestone = nil
+      party = false
     }
     question = couple.question.map { today > $0.dateKey ? $0.later : $0.today }
   }
@@ -402,6 +406,8 @@ extension Color {
   static let flap     = Color(hex: "#F4DDB4")
   static let danger   = Color(hex: "#D9534F")
   static let divider  = Color(hex: "#D9CDBE")
+  /// 기념일 당일 바탕(버터)
+  static let party    = Color(hex: "#F9DC86")
 
   init(hex: String) {
     var s = hex.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -506,6 +512,36 @@ private struct DaysBlock: View {
   let labels: WidgetText
 
   var body: some View {
+    if couple.party, let milestone = couple.milestone {
+      partyBody(milestone)
+    } else {
+      plainBody
+    }
+  }
+
+  /// 기념일 당일 — 하트와 «오늘은 ○○!»을 크게, 날수는 작게
+  private func partyBody(_ milestone: String) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(alignment: .center, spacing: 4) {
+        Image(systemName: "heart.fill").font(.system(size: 15))
+        Image(systemName: "heart.fill").font(.system(size: 24))
+        Image(systemName: "heart.fill").font(.system(size: 15))
+      }
+      .foregroundColor(.coral)
+      .accessibilityHidden(true)
+      Text(milestone)
+        .font(.system(size: 20, weight: .bold))
+        .foregroundColor(.ink)
+        .lineLimit(3)
+        .minimumScaleFactor(0.7)
+      if let days = couple.days {
+        DaysNumber(n: days, template: labels.days, size: 28)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var plainBody: some View {
     VStack(alignment: .leading, spacing: 2) {
       coupleNames(couple.names)
         .font(.system(size: 13))
@@ -919,14 +955,15 @@ extension View {
   /// 홈 위젯 바탕 = 크림 종이 한 장. iOS 17 부터는 containerBackground 로 넘겨야
   /// 틴티드·클리어·스탠바이에서 시스템이 바탕을 걷어낼 수 있다.
   @ViewBuilder
-  func paperBackground() -> some View {
+  /// - Parameter fill: 바탕색(기념일 당일만 버터색)
+  func paperBackground(_ fill: Color = .paper) -> some View {
     let page = padding(16)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .environment(\.colorScheme, .light)
     if #available(iOS 17.0, *) {
-      page.containerBackground(for: .widget) { Color.paper }
+      page.containerBackground(for: .widget) { fill }
     } else {
-      page.background(Color.paper)
+      page.background(fill)
     }
   }
 
@@ -948,7 +985,8 @@ struct SyncLinkWidget: Widget {
 
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: Provider()) { entry in
-      CoupleEntryView(entry: entry).paperBackground()
+      CoupleEntryView(entry: entry)
+        .paperBackground(CoupleToday(entry.snapshot.couple, at: entry.date)?.party == true ? .party : .paper)
     }
     .configurationDisplayName("우리 둘")
     .description("함께한 날과 오늘의 질문. 크게 놓으면 달력과 할 일까지.")

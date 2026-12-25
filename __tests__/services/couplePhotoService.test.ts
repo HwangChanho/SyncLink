@@ -15,7 +15,8 @@ jest.mock('@/lib/supabase', () => ({
 }));
 jest.mock('@/services/space/_internals', () => ({ supa: { from: jest.fn() } }));
 
-import { uploadPhoto } from '@/services/couplePhotoService';
+import { supa } from '@/services/space/_internals';
+import { setPhotoCaption, uploadPhoto } from '@/services/couplePhotoService';
 
 it('전역 crypto 가 없어도 공간 폴더 아래로 올린다', async () => {
   const savedCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
@@ -31,4 +32,36 @@ it('전역 crypto 가 없어도 공간 폴더 아래로 올린다', async () => 
     if (savedCrypto) Object.defineProperty(globalThis, 'crypto', savedCrypto);
     globalThis.fetch = savedFetch;
   }
+});
+
+it('인터넷이 끊겨 실패하면 어느 단계였는지 적는다 — 원래 글(Network request failed)은 Sentry 가 걸러 버린다', async () => {
+  const savedFetch = globalThis.fetch;
+  globalThis.fetch = jest.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(4) })) as never;
+  mockUpload.mockResolvedValue({ error: new Error('Network request failed') });
+  try {
+    await expect(uploadPhoto('space-1', { uri: 'ph://1', width: 10, height: 10, exif: null })).rejects.toThrow(/^photo upload: no response$/);
+  } finally {
+    globalThis.fetch = savedFetch;
+  }
+});
+
+describe('메모', () => {
+  const update = jest.fn();
+  /** 고친 줄 수를 정해 둔 가짜 표 */
+  const table = (rows: { id: string }[]) => {
+    update.mockReturnValue({ eq: () => ({ select: async () => ({ data: rows, error: null }) }) });
+    jest.mocked(supa.from).mockReturnValue({ update } as never);
+  };
+
+  it('앞뒤 빈칸을 떼고, 비우면 지운다', async () => {
+    table([{ id: 'p1' }]);
+    await expect(setPhotoCaption('p1', '  첫눈 ')).resolves.toBe('첫눈');
+    await expect(setPhotoCaption('p1', '   ')).resolves.toBeNull();
+    expect(update.mock.calls).toEqual([[{ caption: '첫눈' }], [{ caption: null }]]);
+  });
+
+  it('남의 사진이라 한 줄도 안 바뀌면 실패로 알린다', async () => {
+    table([]);
+    await expect(setPhotoCaption('p2', '첫눈')).rejects.toThrow();
+  });
 });

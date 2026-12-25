@@ -10,7 +10,7 @@ import { CRAYON } from '@/constants/coupleTheme';
 import { readWidgetCouple } from '@/lib/widgetCouple';
 import type { WidgetSnapshot } from '@/services/widgetDataService';
 import { DaysBlock, EventRow, QuestionBlock, StartBlock, TodoRow } from './shared/parts';
-import { FILL_COLUMN, FILL_ROW, PAPER_STYLE, toLocalDateKey } from './shared/theme';
+import { FILL_COLUMN, FILL_ROW, PAPER_STYLE, PARTY_STYLE, toLocalDateKey } from './shared/theme';
 
 interface Props {
   /** Snapshot loaded by widgetTaskHandler before this component renders. */
@@ -39,7 +39,7 @@ export function DaysWidget({ snapshot, width, height }: Props) {
 
   const { couple, text } = snapshot;
   const now = new Date();
-  const { days, milestone, question } = readWidgetCouple(couple, now);
+  const { days, milestone, party, question } = readWidgetCouple(couple, now);
   const showQuestion = question != null && width >= QUESTION_MIN_WIDTH;
 
   // 오늘 목록 — 일정 먼저, 남는 줄에 할 일. 작게 놓으면 0줄이라 날수만 나온다
@@ -49,10 +49,10 @@ export function DaysWidget({ snapshot, width, height }: Props) {
   const todos = snapshot.todos.slice(0, rows - events.length);
 
   return (
-    <FlexWidget clickAction="OPEN_APP" style={PAPER_STYLE}>
+    <FlexWidget clickAction="OPEN_APP" style={party ? PARTY_STYLE : PAPER_STYLE}>
       <FlexWidget style={{ ...FILL_COLUMN, width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
         <FlexWidget style={FILL_ROW}>
-          <DaysBlock names={couple.names} days={days} milestone={milestone} template={text.days} pickDate={text.pickDate} />
+          <DaysBlock names={couple.names} days={days} milestone={milestone} party={party} template={text.days} pickDate={text.pickDate} />
         </FlexWidget>
         {showQuestion && (
           <FlexWidget style={{ width: 1, height: 72, backgroundColor: CRAYON.divider, marginHorizontal: 12 }} />

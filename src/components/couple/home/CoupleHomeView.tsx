@@ -72,17 +72,20 @@ export interface CoupleHomeViewProps {
   location?: ReactNode | undefined;
   /** 그림 그리기 — 없으면 연필을 숨긴다(상대가 없음 · 둘러보기) */
   onDraw?: (() => void) | undefined;
+  /** 화면 맨 아래 고정(광고 배너) — 연필·내용과 겹치지 않는다 */
+  footer?: ReactNode | undefined;
 }
 
 export function CoupleHomeView(props: CoupleHomeViewProps) {
   const {
     myName, partnerName, startedOn, milestone, questionView, questionState, nudging, nudgeNotice,
     todayItems, todayLoading, photos, savingDate, notice, badge, afterHero, location, refreshing, onRefresh,
-    onPickDate, onCall, onSwitch, onOpenMilestone, onNudge, onOpenQuestion, onOpenToday, onCompleteTodo, onOpenPhotos, onDraw,
+    onPickDate, onCall, onSwitch, onOpenMilestone, onNudge, onOpenQuestion, onOpenToday, onCompleteTodo, onOpenPhotos, onDraw, footer,
   } = props;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <View style={styles.body}>
       <ScrollView
         contentContainerStyle={styles.column}
         showsVerticalScrollIndicator={false}
@@ -120,12 +123,15 @@ export function CoupleHomeView(props: CoupleHomeViewProps) {
         <View style={styles.bottom} />
       </ScrollView>
       {onDraw && <DrawFab onPress={onDraw} />}
+      </View>
+      {footer}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: CRAYON.paper },
+  body: { flex: 1 },
   column: { width: '100%', maxWidth: COLUMN_MAX, alignSelf: 'center', paddingHorizontal: SIDE, gap: 16 },
   notice: { fontSize: 13, color: CRAYON.danger, textAlign: 'center' },
   // 마지막 사진이 연필에 가리지 않을 만큼

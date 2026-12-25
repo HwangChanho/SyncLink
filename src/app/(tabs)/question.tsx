@@ -18,6 +18,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { FreeBannerAd } from '@/components/ads/FreeBannerAd';
 import { Text, TextInput } from '@/components/common/AppText';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
@@ -326,12 +327,15 @@ function QuestionScreen() {
           </>
         )}
       </ScrollView>
+      {/* 자판이 떠 있으면(Android) 자판 높이만큼 비운 자리와 겹치므로 숨긴다 */}
+      {keyboard === 0 && <FreeBannerAd style={styles.ad} />}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: CRAYON.paper },
+  ad: { alignItems: 'center' },
   // 폭 480 기둥 — 넓은 화면에서도 휴대폰처럼 한 줄(연결 화면과 같다)
   column: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingTop: 12 },

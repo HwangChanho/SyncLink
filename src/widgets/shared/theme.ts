@@ -19,6 +19,9 @@ export const PAPER_STYLE = {
   borderRadius: 20,
 } as const;
 
+/** 기념일 당일의 바탕 — 버터색 */
+export const PARTY_STYLE = { ...PAPER_STYLE, backgroundColor: CRAYON.highlight } as const;
+
 /**
  * 남는 자리를 똑같이 나눠 갖는 칸(가로 줄 안 / 세로 줄 안).
  * 이 라이브러리의 flex 는 Android LinearLayout 의 weight 라서, 폭(높이)을 0 으로 두지 않으면

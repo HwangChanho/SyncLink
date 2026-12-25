@@ -19,6 +19,7 @@ import { useCoupleCalendar } from '@/hooks/useCoupleCalendar';
 import { milestoneLabel, monthWeeks, shiftMonth } from '@/lib/coupleCalendar';
 import { formatLocalDate, parseLocalDate } from '@/lib/coupleDays';
 import { milestonesInMonth } from '@/lib/coupleMilestones';
+import { useAutoMilestones } from '@/stores/milestonePrefsStore';
 import type { CoupleSummary } from '@/services/coupleService';
 import { useAuthStore } from '@/stores/authStore';
 import { useEventStore } from '@/stores/eventStore';
@@ -37,6 +38,7 @@ export function CoupleCalendar({ couple }: { couple: CoupleSummary }) {
   const [selectedKey, setSelectedKey] = useState(todayKey);
 
   const { anniversaries, covers, reload } = useCoupleCalendar(couple.spaceId, ym.year, ym.month0);
+  const auto = useAutoMilestones(couple.spaceId);
   const eventsByDate = useEventStore((s) => s.eventsByDate);
   const todos = useTodoStore((s) => s.todos);
   const toggleTodo = useTodoStore((s) => s.toggleTodo);
@@ -46,9 +48,9 @@ export function CoupleCalendar({ couple }: { couple: CoupleSummary }) {
 
   // 기념일 — 날짜 → 짧은 이름
   const marks = useMemo(() => {
-    const raw = milestonesInMonth(couple.startedOn, anniversaries, ym.year, ym.month0);
+    const raw = milestonesInMonth(couple.startedOn, anniversaries, ym.year, ym.month0, auto);
     return Object.fromEntries(Object.entries(raw).map(([k, m]) => [k, milestoneLabel(m, t)]));
-  }, [couple.startedOn, anniversaries, ym, t]);
+  }, [couple.startedOn, anniversaries, ym, auto, t]);
 
   /** 할 일의 날짜 키(시간 있는 마감이면 그 시각의 날) */
   const todoKey = (td: { dueDate: Date | null; dueAt: Date | null }) => {

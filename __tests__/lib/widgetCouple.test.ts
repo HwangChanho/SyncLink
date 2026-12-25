@@ -39,6 +39,8 @@ describe('widgetCouple', () => {
     expect(data.milestones.map((m) => m.date)).toEqual(['2027-02-11', '2027-03-17', '2027-06-25']);
     expect(readWidgetCouple(data, NOW).milestone).toBe('1주년까지 D-52');
     expect(readWidgetCouple(data, at(2, 11, 2027)).milestone).toBe('오늘은 1주년!');
+    // 축하 모습은 당일에만
+    expect([at(2, 10, 2027), at(2, 11, 2027), at(2, 12, 2027)].map((d) => readWidgetCouple(data, d).party)).toEqual([false, true, false]);
     expect(readWidgetCouple(data, at(2, 12, 2027)).milestone).toBe('400일까지 D-33');
   });
 
@@ -52,7 +54,7 @@ describe('widgetCouple', () => {
     const data = build({ ...COUPLE, partner: null, startedOn: null }, question({ meAnswered: true }));
     expect(data.names).toBe('지우 ♥ ?');
     expect(readWidgetCouple(data, NOW)).toEqual({
-      days: null, milestone: null, question: { title: '오늘의 질문 #12', line: '둘이 되면 열려요' },
+      days: null, milestone: null, party: false, question: { title: '오늘의 질문 #12', line: '둘이 되면 열려요' },
     });
   });
 

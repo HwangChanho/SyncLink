@@ -18,6 +18,15 @@ export interface MilestoneAnniversary {
   repeatYearly: boolean;
 }
 
+/** 저절로 세는 기념일을 켜고 끈 값 — days = 100일마다 · years = 매년(stores/milestonePrefsStore) */
+export interface AutoMilestones {
+  days: boolean;
+  years: boolean;
+}
+
+/** 기본 = 둘 다 켬 */
+export const ALL_AUTO: AutoMilestones = { days: true, years: true };
+
 /** 다음 기념일 */
 export interface Milestone {
   kind: MilestoneKind;
@@ -119,6 +128,7 @@ export function upcomingMilestones(
   startedOn: string | null,
   anniversaries: readonly MilestoneAnniversary[],
   now: Date = new Date(),
+  auto: AutoMilestones = ALL_AUTO,
 ): Milestone[] {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const candidates: Milestone[] = [];
@@ -126,7 +136,8 @@ export function upcomingMilestones(
   const start = startedOn ? parseLocalDate(startedOn) : null;
   // 사귄 날이 미래(잘못 넣음)면 100일·주년을 세지 않는다
   if (start && start <= today) {
-    candidates.push(nextHundred(start, today), nextYear(start, today));
+    if (auto.days) candidates.push(nextHundred(start, today));
+    if (auto.years) candidates.push(nextYear(start, today));
   }
   for (const item of anniversaries) {
     const m = nextCustom(item, today);
@@ -142,14 +153,16 @@ export function upcomingMilestones(
  * @param startedOn     - 사귄 날 'YYYY-MM-DD'(null = 아직 안 정함 → 100일·주년 후보 없음)
  * @param anniversaries - 직접 넣은 기념일들
  * @param now           - 지금(시험용 주입). 기본 = 지금
+ * @param auto          - 저절로 세는 것 중 켠 것(기본 = 전부)
  * @returns 가장 가까운 기념일. 후보가 하나도 없으면 null(카드를 숨긴다)
  */
 export function nextMilestone(
   startedOn: string | null,
   anniversaries: readonly MilestoneAnniversary[],
   now: Date = new Date(),
+  auto: AutoMilestones = ALL_AUTO,
 ): Milestone | null {
-  return upcomingMilestones(startedOn, anniversaries, now)[0] ?? null;
+  return upcomingMilestones(startedOn, anniversaries, now, auto)[0] ?? null;
 }
 
 // ─── 캘린더용: 한 달 안의 기념일 칸 ─────────────────────────────────────────────
@@ -173,6 +186,7 @@ export interface DayMilestone {
  * @param anniversaries - 직접 넣은 기념일들
  * @param year          - 연도(예: 2026)
  * @param month0        - 달(0 = 1월)
+ * @param auto          - 저절로 세는 것 중 켠 것(기본 = 전부)
  * @returns 'YYYY-MM-DD' → 그날 표시. 기념일 없는 날은 키가 없다
  */
 export function milestonesInMonth(
@@ -180,6 +194,7 @@ export function milestonesInMonth(
   anniversaries: readonly MilestoneAnniversary[],
   year: number,
   month0: number,
+  auto: AutoMilestones = ALL_AUTO,
 ): Record<string, DayMilestone> {
   const out: Record<string, DayMilestone> = {};
   /** 같은 날 이미 있는 것보다 앞서는 종류만 덮어쓴다 */
@@ -194,14 +209,14 @@ export function milestonesInMonth(
   if (start) {
     // ① 주년 — 이 달에 사귄 날과 같은 월·일이 있고, 사귄 해보다 뒤면
     const k = year - start.getFullYear();
-    if (k >= 1) put(sameDayInYear(start, year), { kind: 'years', n: k, title: null });
+    if (auto.years && k >= 1) put(sameDayInYear(start, year), { kind: 'years', n: k, title: null });
 
     // ② 100일 단위 — 이 달 첫날·마지막 날의 «몇 번째 날» 사이에 있는 100의 배수
     const first = new Date(year, month0, 1);
     const last = new Date(year, month0 + 1, 0);
     const fromCount = Math.max(1, diffDays(start, first) + 1);
     const toCount = diffDays(start, last) + 1;
-    for (let n = Math.ceil(fromCount / 100) * 100; n <= toCount; n += 100) {
+    for (let n = Math.ceil(fromCount / 100) * 100; auto.days && n <= toCount; n += 100) {
       put(addDays(start, n - 1), { kind: 'days', n, title: null });
     }
   }

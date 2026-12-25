@@ -75,10 +75,23 @@ export function DaysNumber({ n, template, size }: { n: number; template: string;
   );
 }
 
-/** 이름 · 큰 날수 · 다음 기념일. 사귄 날이 없으면 숫자 자리에 «사귄 날 정하기» */
-export function DaysBlock({ names, days, milestone, template, pickDate }: {
-  names: string; days: number | null; milestone: string | null; template: string; pickDate: string;
+/** 이름 · 큰 날수 · 다음 기념일. 사귄 날이 없으면 숫자 자리에 «사귄 날 정하기». 기념일 당일(party)이면 하트와 «오늘은 ○○!»이 앞에 크게 */
+export function DaysBlock({ names, days, milestone, party, template, pickDate }: {
+  names: string; days: number | null; milestone: string | null; party: boolean; template: string; pickDate: string;
 }) {
+  if (party && milestone != null) {
+    return (
+      <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', justifyContent: 'center' }}>
+        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+          <Heart size={16} />
+          <Heart size={24} marginHorizontal={4} />
+          <Heart size={16} />
+        </FlexWidget>
+        <TextWidget text={milestone} maxLines={2} truncate="END" style={{ fontSize: 18, fontWeight: '700', color: CRAYON.ink }} />
+        {days != null && <DaysNumber n={days} template={template} size={28} />}
+      </FlexWidget>
+    );
+  }
   return (
     <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', justifyContent: 'center' }}>
       <Names names={names} />

@@ -9,7 +9,7 @@ import type { TFunction } from 'i18next';
 import type { CoupleSummary } from '@/services/coupleService';
 import { daysTogether, formatLocalDate, parseLocalDate } from './coupleDays';
 import { milestoneLabel } from './coupleCalendar';
-import { nextMilestone, type MilestoneAnniversary } from './coupleMilestones';
+import { ALL_AUTO, nextMilestone, type AutoMilestones, type MilestoneAnniversary } from './coupleMilestones';
 import { pickQuestionView, type CoupleQuestionState } from './coupleQuestionDay';
 import { questionCardText } from './coupleQuestionText';
 import { dDayFromToday } from './relativeDate';
@@ -87,6 +87,7 @@ export function buildWidgetText(t: TFunction, locale: string): WidgetText {
  * @param question      - 질문 상태(아직 못 읽었으면 null)
  * @param t             - 번역 함수
  * @param now           - 지금(시험용 주입)
+ * @param auto          - 저절로 세는 기념일 중 켠 것(기본 = 전부)
  */
 export function buildWidgetCouple(
   couple: CoupleSummary,
@@ -95,13 +96,14 @@ export function buildWidgetCouple(
   question: CoupleQuestionState | null,
   t: TFunction,
   now: Date = new Date(),
+  auto: AutoMilestones = ALL_AUTO,
 ): WidgetCouple {
   const partnerName = couple.partner ? (couple.partner.nickname || t('couple.q_partner_default')) : null;
 
   const milestones: WidgetCouple['milestones'] = [];
   let cursor = now;
   while (milestones.length < MILESTONES_AHEAD) {
-    const m = nextMilestone(couple.startedOn, anniversaries, cursor);
+    const m = nextMilestone(couple.startedOn, anniversaries, cursor, auto);
     const date = m && parseLocalDate(m.date);
     if (!m || !date) break;
     const label = milestoneLabel(m, t);
@@ -127,12 +129,12 @@ export function buildWidgetCouple(
  *
  * @param couple - 저장된 자료
  * @param now    - 그리는 시각
- * @returns 날수(사귄 날이 없으면 null) · 기념일 한 줄 · 질문 두 줄
+ * @returns 날수(사귄 날이 없으면 null) · 기념일 한 줄 · 오늘이 기념일인가(위젯이 축하 모습으로 바뀐다) · 질문 두 줄
  */
 export function readWidgetCouple(
   couple: WidgetCouple,
   now: Date,
-): { days: number | null; milestone: string | null; question: WidgetQuestion | null } {
+): { days: number | null; milestone: string | null; party: boolean; question: WidgetQuestion | null } {
   const todayKey = formatLocalDate(now);
   const next = couple.milestones.find((m) => m.date >= todayKey);
   const nextDate = next && parseLocalDate(next.date);
@@ -140,6 +142,7 @@ export function readWidgetCouple(
   return {
     days: couple.startedOn ? daysTogether(couple.startedOn, now) : null,
     milestone: next ? (left === 0 ? next.today : `${next.until} D-${left}`) : null,
+    party: next != null && left === 0,
     question: couple.question && (todayKey > couple.question.dateKey ? couple.question.later : couple.question.today),
   };
 }

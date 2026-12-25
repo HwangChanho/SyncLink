@@ -11,6 +11,7 @@ import type { TFunction } from 'i18next';
 import { Platform } from 'react-native';
 import { MILESTONE_REMINDER_PREFIX, planMilestoneReminders } from '@/lib/milestoneReminders';
 import { milestoneLabel } from '@/lib/milestoneText';
+import { autoMilestonesOf, loadAutoMilestones } from '@/stores/milestonePrefsStore';
 import type { CoupleSummary } from './coupleService';
 import { listAnniversariesOf } from './coupleAnniversaryService';
 
@@ -60,10 +61,11 @@ export async function syncMilestoneReminders(couples: readonly CoupleSummary[], 
   }
   if (!(await ExpoNotifications.getPermissionsAsync()).granted) return;
 
-  const custom = await listAnniversariesOf(couples.map((c) => c.spaceId));
+  const [custom] = await Promise.all([listAnniversariesOf(couples.map((c) => c.spaceId)), loadAutoMilestones()]);
   if (mine !== run) return;
   const plan = planMilestoneReminders(couples.map((c) => ({
     spaceId: c.spaceId, startedOn: c.startedOn, anniversaries: custom.filter((a) => a.spaceId === c.spaceId),
+    auto: autoMilestonesOf(c.spaceId),
   })));
   await cancelExcept(new Set(plan.map((r) => r.id)));
   for (const r of plan) {
@@ -75,7 +77,7 @@ export async function syncMilestoneReminders(couples: readonly CoupleSummary[], 
       content: {
         title: r.when === 'day' ? t('couple.h_today_is', { label }) : t('couple.r_week', { label }),
         body: t('couple.r_with', { name: partner }),
-        data: { type: 'milestone', space_id: r.spaceId },
+        data: { type: 'milestone', space_id: r.spaceId, when: r.when },
         sound: true,
       },
       trigger: { type: ExpoNotifications.SchedulableTriggerInputTypes.DATE, date: r.at },

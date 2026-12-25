@@ -37,7 +37,7 @@ export function CoupleHomeDemo() {
     const startedOn = demoStartedOn(now);
     const photos: CouplePhoto[] = demoPhotoDates(now, 2).map((takenOn, i) => ({
       id: `demo-${i}`, spaceId: 'demo', uploadedBy: 'demo', takenOn,
-      storagePath: `demo/${i}`, createdAt: takenOn, url: DEMO_PHOTO_URLS[i] ?? null,
+      storagePath: `demo/${i}`, createdAt: takenOn, url: DEMO_PHOTO_URLS[i] ?? null, caption: null,
     }));
     return { startedOn, milestone: nextMilestone(startedOn, [], now), photos, view: pickQuestionView(DEMO_QUESTION_STATE, now) };
   }, []);

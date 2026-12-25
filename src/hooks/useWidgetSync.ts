@@ -24,6 +24,7 @@ import { useEventStore } from '@/stores/eventStore';
 import { useTodoStore } from '@/stores/todoStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { autoMilestonesOf, loadAutoMilestones, useMilestonePrefsStore } from '@/stores/milestonePrefsStore';
 import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
 import i18n from '@/lib/i18n';
 import { buildWidgetCouple, buildWidgetText, type WidgetCouple } from '@/lib/widgetCouple';
@@ -88,6 +89,7 @@ async function currentWidgetCouple(): Promise<WidgetCouple | null> {
   const previous = (await readWidgetSnapshot())?.couple ?? null;
   if (state !== 'ready' || !couple) return previous;
 
+  await loadAutoMilestones();
   const { anniversaries, question } = useWidgetCoupleStore.getState();
   const built = buildWidgetCouple(
     couple,
@@ -95,6 +97,8 @@ async function currentWidgetCouple(): Promise<WidgetCouple | null> {
     anniversaries?.spaceId === couple.spaceId ? anniversaries.list : [],
     question?.spaceId === couple.spaceId ? question.state : null,
     i18n.t.bind(i18n),
+    new Date(),
+    autoMilestonesOf(couple.spaceId),
   );
   // 질문을 아직 못 읽었으면 앞서 저장한 것을 둔다 — 같은 상대의 것일 때만
   return built.question || previous?.spaceId !== built.spaceId ? built : { ...built, question: previous.question };
@@ -192,6 +196,7 @@ export function useWidgetSync(): void {
     });
     const unsubCouple = useCoupleStore.subscribe(scheduleFlush);
     const unsubCoupleData = useWidgetCoupleStore.subscribe(scheduleFlush);
+    const unsubPrefs = useMilestonePrefsStore.subscribe(scheduleFlush);
     const unsubAuth = useAuthStore.subscribe(scheduleFlush);
 
     // 그림 — 커플·로그인이 바뀌거나 앱이 앞으로 올 때만 서버에 묻는다
@@ -235,6 +240,7 @@ export function useWidgetSync(): void {
       unsubTodos();
       unsubCouple();
       unsubCoupleData();
+      unsubPrefs();
       unsubAuth();
       unsubDrawing();
       unsubDrawingAuth();

@@ -436,8 +436,8 @@ function openNotification(data: Record<string, unknown>, router: ReturnType<type
       router.push('/(tabs)/question');
       break;
     case 'milestone':
-      // 기념일 기기 알림(milestoneReminderService)
-      router.push('/couple/anniversaries');
+      // 기념일 기기 알림(milestoneReminderService) — 당일이면 축하 장면이 있는 홈으로
+      router.push(data['when'] === 'day' ? '/(tabs)' : '/couple/anniversaries');
       break;
     case 'couple_drawing':
       // 상대가 그림을 보냄(092) — 낙서장으로

@@ -1,6 +1,6 @@
 /**
  * Polaroid — 크레용 다이어리의 사진 한 장(흰 테두리 + 아래 손글씨 + 살짝 기울임 + 테이프)(2.0).
- * 홈 «최근 사진» 카드와 사진 탭 빈 화면에서 쓴다.
+ * 홈 «최근 사진» 카드와 사진 탭(줄에 걸린 사진 PhotoLine · 빈 화면)에서 쓴다.
  *
  * 사진이 없으면 버터→하늘 두 색 면으로 «빈 사진»을 그린다(시안의 그라데이션 자리 — 그라데이션 의존성은 쓰지 않는다).
  */
@@ -16,6 +16,10 @@ export interface PolaroidProps {
   cacheKey?: string | undefined;
   /** 아래 손글씨(«12/14» 등) */
   caption?: string;
+  /** 손글씨를 흐리게(아직 메모가 없을 때의 안내) */
+  faint?: boolean;
+  /** 사진 왼쪽 아래에 찍는 글(«12/14») */
+  stamp?: string | undefined;
   /** 사진 면 한 변(px) */
   size?: number;
   /** 기울기(도) */
@@ -27,7 +31,7 @@ export interface PolaroidProps {
 }
 
 export function Polaroid({
-  uri, cacheKey, caption, size = 120, tilt = 0, tape = false, emptyColors = [CRAYON.coral, CRAYON.butter],
+  uri, cacheKey, caption, faint = false, stamp, size = 120, tilt = 0, tape = false, emptyColors = [CRAYON.coral, CRAYON.butter],
 }: PolaroidProps) {
   return (
     <View style={[styles.frame, { transform: [{ rotate: `${tilt}deg` }] }]}>
@@ -45,7 +49,8 @@ export function Polaroid({
           <View style={[styles.half, { backgroundColor: emptyColors[1] }]} />
         </View>
       )}
-      <Text style={styles.caption} numberOfLines={1}>{caption ?? ' '}</Text>
+      {stamp && <Text style={[styles.stamp, { top: size - 18 }]}>{stamp}</Text>}
+      <Text style={[styles.caption, { width: size }, faint && styles.faint]} numberOfLines={1}>{caption ?? ' '}</Text>
       {tape && <View style={styles.tape} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />}
     </View>
   );
@@ -66,6 +71,11 @@ const styles = StyleSheet.create({
   },
   half: { flex: 1, opacity: 0.55 },
   caption: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 15, color: CRAYON.ink, textAlign: 'center', marginTop: 4 },
+  faint: { color: CRAYON.inkSub },
+  stamp: {
+    position: 'absolute', left: 14, fontFamily: CRAYON_DISPLAY_FONT, fontSize: 16, lineHeight: 20, color: '#FFFFFF',
+    textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 },
+  },
   tape: {
     position: 'absolute', top: -8, left: '30%', width: '40%', height: 16,
     backgroundColor: CRAYON.butter, opacity: 0.7, transform: [{ rotate: '-6deg' }],
