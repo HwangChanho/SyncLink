@@ -212,8 +212,12 @@ function LetterForm({ couple, busy, onSend }: { couple: CoupleSummary; busy: boo
   const { spaceId, startedOn } = couple;
   const auto = useAutoMilestones(spaceId);
   const [body, setBody] = useState(() => recall<string>('letterDraft', spaceId) ?? '');
-  /** 웹 글 칸은 글이 길어져도 안 늘어난다 — 글 높이에 맞춰 직접 늘린다(폰은 저절로 늘어난다) */
-  const [webHeight, setWebHeight] = useState(0);
+  /**
+   * 실제 글 높이 — 웹·iPhone 은 이 값으로 칸을 직접 늘린다(Android 는 저절로 맞는다).
+   * 웹은 아예 안 늘어난다. iPhone 은 손글씨 글꼴의 줄 사이 여백을 빼고 칸 높이를 재서, 저절로 늘어난 칸으로는 마지막 줄이 안 보인다.
+   * iPhone 은 글이 바뀔 때만 높이를 알려 주므로, 쓰던 글을 다시 열 때 쓰게 글과 함께 기억한다.
+   */
+  const [textHeight, setTextHeight] = useState(() => (body && recall<number>('letterDraftHeight', spaceId)) || 0);
   const today = formatLocalDate(new Date());
 
   /** 다가오는 기념일 — 오늘인 것은 «지금 바로»와 같아서 뺀다 */
@@ -227,6 +231,7 @@ function LetterForm({ couple, busy, onSend }: { couple: CoupleSummary; busy: boo
   // 고르지 않았거나 쓰는 사이 지난 날이 되면 «지금 바로»
   const openOn = picked && picked > today ? picked : today;
   const write = (value: string) => { setBody(value); remember('letterDraft', spaceId, value); };
+  const fit = (height: number) => { setTextHeight(Math.ceil(height)); remember('letterDraftHeight', spaceId, Math.ceil(height)); };
 
   return (
     <>
@@ -237,11 +242,12 @@ function LetterForm({ couple, busy, onSend }: { couple: CoupleSummary; busy: boo
           placeholder={t('couple.let_ph')}
           placeholderTextColor={CRAYON.inkSub}
           multiline
-          scrollEnabled={false}
+          // iPhone 은 켜 둬야 실제 글 높이를 알려 준다(칸이 글만큼 커져 칸 안에서 밀리지는 않는다)
+          scrollEnabled={Platform.OS === 'ios'}
           maxLength={LETTER_MAX}
-          onContentSizeChange={Platform.OS === 'web' ? (e) => setWebHeight(e.nativeEvent.contentSize.height) : undefined}
+          onContentSizeChange={Platform.OS === 'android' ? undefined : (e) => fit(e.nativeEvent.contentSize.height)}
           // 종이 테두리가 이미 칸을 보여 준다
-          style={[styles.input, NO_WEB_OUTLINE, webHeight > INPUT_MIN && { minHeight: webHeight }]}
+          style={[styles.input, NO_WEB_OUTLINE, textHeight > INPUT_MIN && { minHeight: textHeight }]}
           testID="couple-letter-input"
         />
       </CrayonBox>
