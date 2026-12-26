@@ -217,9 +217,11 @@ function DrawView({ spaceId, me, firstPhotoId, partnerName }: { spaceId: string;
           {size > 0 && (
             <CrayonBox seed={91} stroke={paper ? null : CRAYON.ink} style={{ width: size, height: size }}>
               {paper ? (
-                <View style={styles.photo}><DrawingPhoto photo={paper} size={size} /></View>
+                // key: 띠와 사진 틀이 네이티브 뷰 하나를 돌려쓰면 Android 에서 사진이 안 보인다(12-26 확인)
+                <View key="photo" style={styles.photo}><DrawingPhoto photo={paper} size={size} /></View>
               ) : (
                 <View
+                  key="band"
                   pointerEvents="none"
                   style={[styles.band, { top: (size * LOCK_BAND.y) / 1000, height: (size * LOCK_BAND.h) / 1000 }]}
                 >

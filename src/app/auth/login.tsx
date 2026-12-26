@@ -48,7 +48,8 @@ const IS_DEV_BUILD = __DEV__
 // It is read from the environment rather than hardcoded: this repository is public.
 // Set EXPO_PUBLIC_E2E_PASSWORD in `.env` to use it; when unset the shortcut simply
 // does nothing and the typed password is used as normal.
-const E2E_PASSWORD = process.env.EXPO_PUBLIC_E2E_PASSWORD;
+// `__DEV__` 로 감싸야 회원이 받는 묶음에서 값이 빠진다 — 안 감싸면 앱 업데이트 파일에 비밀번호가 글자 그대로 남는다(12-26 확인).
+const E2E_PASSWORD = __DEV__ ? process.env.EXPO_PUBLIC_E2E_PASSWORD : undefined;
 
 // 심사용 이메일 로그인 — Google Play 검토자는 새 계정·개인 계정을 쓸 수 없어 아이디·비밀번호가 필요하다.
 // 편지 그림을 이 횟수만큼 누르면 이메일 칸이 나온다(누르는 법은 Play Console «로그인 세부정보»에 적는다).
