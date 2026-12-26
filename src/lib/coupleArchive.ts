@@ -27,6 +27,8 @@ export interface CoupleArchive {
     partner: string | null;
   }[];
   drawings: { strokes: Stroke[]; at: string; mine: boolean }[];
+  /** 편지(104) — 아직 안 열린 상대 편지는 서버가 뺀다 */
+  letters: { body: string; open_on: string; mine: boolean }[];
   events: {
     title: string;
     start_at: string;
@@ -81,6 +83,9 @@ export function buildArchiveHtml(archive: CoupleArchive, myName: string, locale:
   const drawings = archive.drawings.map((d) => `
     <figure class="card">${drawingSvg(d.strokes)}<figcaption><b class="${d.mine ? 'me' : 'you'}">${d.mine ? me : partner}</b>${formatDay(formatLocalDate(new Date(d.at)), locale)}</figcaption></figure>`).join('');
 
+  const letters = archive.letters.map((l) => `
+    <section class="card"><p><b class="${l.mine ? 'me' : 'you'}">${l.mine ? me : partner}</b>${formatDay(l.open_on, locale)}</p><p>${esc(l.body)}</p></section>`).join('');
+
   const events = archive.events.map((e) => {
     const start = new Date(e.start_at);
     const when = `${formatDay(formatLocalDate(start), locale)}${e.all_day ? '' : ` ${time.format(start)}`}`;
@@ -107,6 +112,7 @@ li span{display:block;font-size:13px;color:${CRAYON.inkSub}}small{display:block;
 <h1>${me} <i>♥</i> ${partner}</h1>
 ${archive.started_on ? `<p class="since">${esc(t('couple.h_since', { date: formatDay(archive.started_on, locale) }))}</p>` : ''}
 ${answers ? `<h2>${esc(t('couple.x_answers'))}</h2>${answers}` : ''}
+${letters ? `<h2>${esc(t('couple.let_title'))}</h2>${letters}` : ''}
 ${drawings ? `<h2>${esc(t('couple.d_album'))}</h2><div class="grid">${drawings}</div>` : ''}
 ${events ? `<h2>${esc(t('couple.x_events'))}</h2><ul>${events}</ul>` : ''}
 </main></body></html>

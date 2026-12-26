@@ -27,6 +27,7 @@ import { LocationCard } from '@/components/couple/location/LocationCard';
 import { TermsNotice } from '@/components/couple/location/TermsNotice';
 import { SwitchPartnerSheet } from '@/components/couple/SwitchPartnerSheet';
 import { CoupleHomeView } from './CoupleHomeView';
+import { LetterCard } from './LetterCard';
 import { MoodRow } from './MoodRow';
 import { MilestoneParty } from './MilestoneParty';
 import type { TodayItem } from './TodayCard';
@@ -178,6 +179,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
           onPick={(m) => { void handlePickMood(m); }}
         />
       ) : undefined}
+      letter={home.letters ? <LetterCard letters={home.letters} partnerName={partnerName} onOpen={() => router.push('/couple/letters')} /> : undefined}
       location={!partnerName ? (
         // 혼자일 때도 이런 기능이 있다는 것은 보인다 — 누르면 소개와 «부르기»
         <LocationCard mine={null} partner={null} now={0} myName={myName} partnerName="" onOpen={() => router.push('/couple/location')} />

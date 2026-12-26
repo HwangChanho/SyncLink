@@ -12,11 +12,13 @@ import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { recall, remember } from '@/lib/spaceCache';
 import { formatLocalDate } from '@/lib/coupleDays';
+import type { CoupleLetter } from '@/lib/coupleLetter';
 import type { CoupleMood, Mood } from '@/lib/coupleMood';
 import { nextMilestone, type Milestone } from '@/lib/coupleMilestones';
 import { pickQuestionView, type CoupleQuestionState, type QuestionView } from '@/lib/coupleQuestionDay';
 import { useAutoMilestones } from '@/stores/milestonePrefsStore';
 import { listCoupleAnniversaries, type CoupleAnniversary } from '@/services/coupleAnniversaryService';
+import { listLetters } from '@/services/coupleLetterService';
 import { getMoods, setMood } from '@/services/coupleMoodService';
 import { CoupleNudgeError, getQuestionState, nudgePartner } from '@/services/coupleQuestionService';
 import { listPhotos, type CouplePhoto } from '@/services/couplePhotoService';
@@ -39,6 +41,8 @@ export interface CoupleHomeData {
   moods: CoupleMood[] | null;
   /** 내 마음 바꾸기(null = 지우기) — 실패하면 던진다 */
   pickMood: (mood: Mood | null) => Promise<void>;
+  /** 편지(104) — null = 아직 못 읽음(카드를 숨긴다) */
+  letters: CoupleLetter[] | null;
   /** 콕 찌르기 중 */
   nudging: boolean;
   /** 콕 결과 한 줄(성공·한도·잠시 뒤·오류) */
@@ -67,6 +71,8 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
   const [questionState, setQuestionState] = useState<CoupleQuestionState | null>(seen?.question ?? null);
   const [photos, setPhotos] = useState<CouplePhoto[] | null>(seen?.photos ?? null);
   const [moods, setMoods] = useState<CoupleMood[] | null>(seen?.moods ?? null);
+  // 편지 화면과 같은 값을 쓴다(열쇠 «letters»)
+  const [letters, setLetters] = useState<CoupleLetter[] | null>(() => recall('letters', spaceId) ?? null);
   /** 마음을 고른 횟수 — 고르기 전에 시작한 읽기가 늦게 와서 새 마음을 덮지 않게 한다 */
   const picks = useRef(0);
   const [nudging, setNudging] = useState(false);
@@ -102,6 +108,9 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
           keep(spaceId, { moods: list });
         })
         // 못 읽었으면 보이던 것을 그대로 둔다(처음이면 자리를 숨긴 채로)
+        .catch(() => undefined),
+      listLetters(spaceId)
+        .then((list) => { setLetters(list); remember('letters', spaceId, list); })
         .catch(() => undefined),
     ]);
   }, [spaceId]);
@@ -158,6 +167,7 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
     questionView: questionState ? pickQuestionView(questionState, new Date()) : { kind: 'none' },
     photos,
     moods,
+    letters,
     pickMood,
     nudging,
     nudgeNotice,

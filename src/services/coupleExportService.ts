@@ -58,7 +58,7 @@ export async function exportCouple(input: {
   }
 
   // 2) 답·그림·일정 → 파일 하나
-  if (data.answers.length > 0 || data.drawings.length > 0 || data.events.length > 0) {
+  if (data.answers.length > 0 || data.drawings.length > 0 || data.letters.length > 0 || data.events.length > 0) {
     await shareHtmlFile(
       `uriharu-${formatLocalDate(new Date())}.html`,
       buildArchiveHtml(data, input.myName, input.locale, input.t),

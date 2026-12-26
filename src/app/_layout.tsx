@@ -453,6 +453,10 @@ function openNotification(data: Record<string, unknown>, router: ReturnType<type
       // 상대가 같이 그리자고 부름(103) — 이미 그리는 중이면 화면을 겹쳐 열지 않는다
       router.navigate('/couple/draw');
       break;
+    case 'couple_letter':
+      // 상대의 편지가 왔거나 열리는 날이 됨(104)
+      router.navigate('/couple/letters');
+      break;
     case 'couple_location_digest':
       // 30일 동안 위치를 준 내역(095)
       router.push('/couple/location-history');

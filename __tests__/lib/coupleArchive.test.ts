@@ -11,6 +11,7 @@ const ARCHIVE: CoupleArchive = {
     { question: { ko: '가고 싶은 곳?', en: null, ja: null, zh: null }, mine: '바다', partner: null },
   ],
   drawings: [{ strokes: [{ c: 1, w: 1, p: [0, 0, 10, 10] }], at: '2026-12-21T10:00:00Z', mine: false }],
+  letters: [{ body: '<i>오래</i>\n보자', open_on: '2026-12-24', mine: false }],
   events: [
     { title: '저녁 & 영화', start_at: '2026-12-20T10:00:00Z', all_day: false, location: '성수', memo: null, mine: false },
     { title: '여행', start_at: '2026-12-25T00:00:00+09:00', all_day: true, location: null, memo: null, mine: true },
@@ -27,6 +28,7 @@ describe('coupleArchive', () => {
     expect(html).toContain('&lt;b&gt;좋았어&lt;/b&gt;<br>정말');
     expect(html).toContain('저녁 &amp; 영화');
     expect(html).not.toContain('<b>좋았어');
+    expect(html).toContain('&lt;i&gt;오래&lt;/i&gt;<br>보자');
   });
 
   it('질문은 화면 언어로, 번역이 없으면 한국어로', () => {
@@ -36,7 +38,7 @@ describe('coupleArchive', () => {
   });
 
   it('상대가 답하지 않은 질문에는 상대 줄이 없고, 하루 종일 일정에는 시각이 없다', () => {
-    const html = buildArchiveHtml({ ...ARCHIVE, answers: [ARCHIVE.answers[1]!], drawings: [], events: [ARCHIVE.events[1]!] }, '지우', 'ko', t);
+    const html = buildArchiveHtml({ ...ARCHIVE, answers: [ARCHIVE.answers[1]!], drawings: [], letters: [], events: [ARCHIVE.events[1]!] }, '지우', 'ko', t);
     expect(html).not.toContain('class="you"');
     expect(html).toMatch(/<span>2026\. 12\. 2[45]\.<\/span>/);
   });
@@ -48,7 +50,7 @@ describe('coupleArchive', () => {
   });
 
   it('답도 그림도 일정도 없으면 그 제목이 없다', () => {
-    const html = buildArchiveHtml({ ...ARCHIVE, answers: [], drawings: [], events: [] }, '지우', 'ko', t);
+    const html = buildArchiveHtml({ ...ARCHIVE, answers: [], drawings: [], letters: [], events: [] }, '지우', 'ko', t);
     expect(html).not.toContain('<h2>');
   });
 });

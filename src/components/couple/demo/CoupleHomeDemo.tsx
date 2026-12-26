@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CoupleHomeView } from '@/components/couple/home/CoupleHomeView';
+import { LetterCard } from '@/components/couple/home/LetterCard';
 import { MoodRow } from '@/components/couple/home/MoodRow';
 import type { TodayItem } from '@/components/couple/home/TodayCard';
 import { LocationCard } from '@/components/couple/location/LocationCard';
@@ -63,6 +64,7 @@ export function CoupleHomeDemo() {
       savingDate={false}
       notice={null}
       mood={<MoodRow mine="sun" partner="miss" myName={me} partnerName={partner} onPick={prompt} onPrompt={prompt} />}
+      letter={<LetterCard letters={[]} partnerName={partner} onOpen={prompt} />}
       location={<LocationCard {...DEMO_LOCATION} myName={me} partnerName={partner} onOpen={prompt} />}
       badge={(
         <View style={styles.badgeRow}>

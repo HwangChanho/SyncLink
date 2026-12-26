@@ -8,6 +8,7 @@
  *  ├ MilestoneCard 다음 기념일 D-N + 막대
  *  ├ (location)    둘의 위치(상대가 있을 때만)
  *  ├ QuestionCard  오늘의 질문 상태 + 콕 찌르기
+ *  ├ (letter)      편지 — 열 수 있는 것·봉해진 것, 없으면 쓰기
  *  ├ TodayCard     오늘 일정·할 일(누가)
  *  ├ PhotoPair     최근 사진 두 장
  *  └ DrawFab       오른쪽 아래 연필 — 그림 그려 보내기(상대가 있을 때만)
@@ -71,6 +72,8 @@ export interface CoupleHomeViewProps {
   onOpenPhotos: () => void;
   /** 마음 날씨(MoodRow) — 없으면 비운다(상대가 없음·아직 못 읽음) */
   mood?: ReactNode | undefined;
+  /** 편지 카드(LetterCard) — 없으면 비운다(아직 못 읽음) */
+  letter?: ReactNode | undefined;
   /** 위치 카드(LocationCard) — 없으면 비운다(상대가 없음) */
   location?: ReactNode | undefined;
   /** 그림 그리기 — 없으면 연필을 숨긴다(상대가 없음 · 둘러보기) */
@@ -82,7 +85,7 @@ export interface CoupleHomeViewProps {
 export function CoupleHomeView(props: CoupleHomeViewProps) {
   const {
     myName, partnerName, startedOn, milestone, questionView, questionState, nudging, nudgeNotice,
-    todayItems, todayLoading, photos, savingDate, notice, badge, afterHero, mood, location, refreshing, onRefresh,
+    todayItems, todayLoading, photos, savingDate, notice, badge, afterHero, mood, letter, location, refreshing, onRefresh,
     onPickDate, onCall, onSwitch, onOpenMilestone, onNudge, onOpenQuestion, onOpenToday, onCompleteTodo, onOpenPhotos, onDraw, footer,
   } = props;
 
@@ -122,6 +125,7 @@ export function CoupleHomeView(props: CoupleHomeViewProps) {
           onNudge={onNudge}
           onOpen={onOpenQuestion}
         />
+        {letter}
         <TodayCard items={todayItems} loading={todayLoading} onCompleteTodo={onCompleteTodo} onOpen={onOpenToday} />
         <PhotoPair photos={photos} onOpen={onOpenPhotos} />
         <View style={styles.bottom} />

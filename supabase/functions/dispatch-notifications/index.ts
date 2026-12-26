@@ -44,7 +44,7 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved' | 'couple_mood' | 'couple_draw_call';
+type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved' | 'couple_mood' | 'couple_draw_call' | 'couple_letter';
 
 /** 받는 사람 앱 언어(users.locale, 085) — null 이면 한국어 */
 type PushLocale = 'ko' | 'en' | 'ja' | 'zh';
@@ -64,6 +64,8 @@ interface QueueRow {
     times?: number;
     /** couple_mood — 마음 이름(couple_moods.mood) */
     mood?: string;
+    /** couple_letter — 아직 봉해진 편지가 열리는 날 'YYYY-MM-DD'. 없으면 지금 열 수 있다 */
+    open_on?: string;
   };
   retry_count: number;
 }
@@ -262,6 +264,26 @@ const EVENT_PUSH: Record<PushLocale, {
 };
 
 /**
+ * 편지 알림 문구(104 send_couple_letter·notify_opened_letters 가 큐에 넣는다).
+ * @param name   - 보낸 사람 별명(비면 언어별 기본 호칭)
+ * @param openOn - 열리는 날 'YYYY-MM-DD'(아직 봉해진 편지만). 달력 날짜라 시간대로 바꾸지 않는다
+ * @param locale - 받는 사람 앱 언어
+ */
+function buildCoupleLetter(name: string | undefined, openOn: string | undefined, locale: PushLocale): { title: string; body: string } {
+  const day = openOn && new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${openOn}T00:00:00Z`));
+  switch (locale) {
+    case 'en':
+      return { title: `💌 A letter from ${name || 'your partner'}`, body: day ? `It opens on ${day}` : 'You can open it now' };
+    case 'ja':
+      return { title: `💌 ${name ? `${name}さん` : '相手'}からの手紙`, body: day ? `${day}に開きます` : '今すぐ開けます' };
+    case 'zh':
+      return { title: `💌 ${name || '对方'}的信`, body: day ? `${day}可以打开` : '现在就能打开' };
+    default:
+      return { title: `💌 ${name ? `${name}님` : '상대'}의 편지`, body: day ? `${day}에 열려요` : '지금 열 수 있어요' };
+  }
+}
+
+/**
  * 큐 한 줄의 알림 제목·본문을 받는 사람 언어로 만든다.
  * @param row    - 보낼 줄
  * @param locale - 받는 사람 앱 언어
@@ -300,6 +322,8 @@ function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body:
       return buildCoupleJoinApproved(name, locale);
     case 'couple_mood':
       return buildCoupleMood(name, row.payload.mood ?? '', locale);
+    case 'couple_letter':
+      return buildCoupleLetter(name, row.payload.open_on, locale);
   }
 }
 
