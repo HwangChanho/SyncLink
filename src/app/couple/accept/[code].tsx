@@ -25,7 +25,7 @@ import { Text } from '@/components/common/AppText';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { Envelope, SeatPair } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
-import { buildAppInstallUrl, buildAppOpenUrl, normalizeInviteCode, phoneBrowser, type PhoneBrowser } from '@/lib/coupleInvite';
+import { buildAppInstallUrl, buildAppOpenUrl, copyInviteForInstall, normalizeInviteCode, phoneBrowser, type PhoneBrowser } from '@/lib/coupleInvite';
 import { logError } from '@/lib/errorLogger';
 import * as coupleService from '@/services/coupleService';
 import type { CoupleInvitePreview, CoupleInviteErrorCode } from '@/services/coupleService';
@@ -63,6 +63,9 @@ type View_ =
   | { kind: 'retry' }
   | { kind: 'message'; key: string };
 
+/** 앱을 받으러 다녀온 초대 코드(이 탭에서만) — 스토어 페이지로 넘어갔다 «뒤로» 와도 «앱 열고 수락»이 보이게 */
+const WENT_TO_STORE_KEY = 'invite_went_to_store';
+
 /** 기다리는 동안 확인됐는지 다시 묻는 간격 */
 const WAIT_POLL_MS = 5000;
 
@@ -78,6 +81,8 @@ export default function CoupleAcceptScreen() {
 
   const [view, setView] = useState<View_>({ kind: 'loading' });
   const [accepting, setAccepting] = useState(false);
+  /** 앱을 받으러 다녀왔나(iPhone 웹) — 큰 단추가 «앱 열고 수락»으로 바뀐다 */
+  const [wentToStore, setWentToStore] = useState(() => globalThis.sessionStorage?.getItem(WENT_TO_STORE_KEY) === code);
   /** «다시 시도»를 누른 횟수 — 바뀌면 미리보기를 다시 읽는다 */
   const [attempt, setAttempt] = useState(0);
   /** 수락하기 전부터 있던 연결들 — 기다리는 동안 여기 없는 것이 생기면 연결된 것이다 */
@@ -194,11 +199,17 @@ export default function CoupleAcceptScreen() {
     router.dismissTo('/(tabs)');
   }, [dropPendingInvite, waiting]);
 
-  /** 앱 받으러 가기 — iPhone 은 설치 뒤 코드가 이어지지 않아 코드를 복사해 둔다(복사가 막혀도 화면에 보인다) */
+  /** 앱 받으러 가기 — iPhone 스토어는 코드를 넘겨주지 않아 초대를 복사해 두고, 앱이 첫 실행에 읽는다 */
   const handleInstall = (phone: Exclude<PhoneBrowser, null>, inviteCode: string) => {
-    if (phone === 'ios') void globalThis.navigator?.clipboard?.writeText(inviteCode).catch(() => undefined);
-    void Linking.openURL(buildAppInstallUrl(phone, inviteCode));
+    const url = buildAppInstallUrl(phone, inviteCode);
+    if (phone === 'android') { void Linking.openURL(url); return; }
+    copyInviteForInstall(inviteCode);
+    setWentToStore(true);
+    window.sessionStorage.setItem(WENT_TO_STORE_KEY, inviteCode);
+    window.location.assign(url);
   };
+  /** 깔린 앱 열기(iPhone 웹). 새 탭으로 열면 돌아왔을 때 빈 탭이 남으므로 스토어도 앱도 같은 탭에서 연다 */
+  const handleOpenApp = (inviteCode: string) => { window.location.assign(buildAppOpenUrl(inviteCode)); };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
@@ -230,13 +241,21 @@ export default function CoupleAcceptScreen() {
               <Text style={styles.title} accessibilityRole="header" lineBreakStrategyIOS="hangul-word">{t('couple.invite_arrived')}</Text>
               <Text style={styles.code} selectable>{view.code}</Text>
             </View>
-            <CrayonButton label={t('couple.app_get')} onPress={() => handleInstall(view.phone, view.code)} testID="couple-accept-install" />
-            {view.phone === 'ios' && (
+            {wentToStore ? (
               <>
-                <Text style={styles.hint}>{t('couple.app_after')}</Text>
-                <Pressable onPress={() => { void Linking.openURL(buildAppOpenUrl(view.code)); }} hitSlop={10} accessibilityRole="link" testID="couple-accept-open-app">
-                  <Text style={[styles.hint, styles.link]}>{t('couple.app_have')}</Text>
+                <CrayonButton label={t('couple.app_open')} onPress={() => handleOpenApp(view.code)} testID="couple-accept-open-app" />
+                <Pressable onPress={() => handleInstall(view.phone, view.code)} hitSlop={10} accessibilityRole="link" testID="couple-accept-install-again">
+                  <Text style={[styles.hint, styles.link]}>{t('couple.app_get_again')}</Text>
                 </Pressable>
+              </>
+            ) : (
+              <>
+                <CrayonButton label={t('couple.app_get')} onPress={() => handleInstall(view.phone, view.code)} testID="couple-accept-install" />
+                {view.phone === 'ios' && (
+                  <Pressable onPress={() => handleOpenApp(view.code)} hitSlop={10} accessibilityRole="link" testID="couple-accept-open-app">
+                    <Text style={[styles.hint, styles.link]}>{t('couple.app_have')}</Text>
+                  </Pressable>
+                )}
               </>
             )}
           </>

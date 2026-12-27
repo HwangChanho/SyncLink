@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import UIKit
 
 /**
  * InstallSourceModule — 이 앱이 **어디서 설치됐는지**를 상수로 노출한다.
@@ -24,6 +25,21 @@ public class InstallSourceModule: Module {
     // 실행 중 바뀌지 않는 값이라 상수로 한 번만 계산한다.
     Constant("installSource") {
       InstallSourceModule.detect()
+    }
+
+    // ── 초대로 설치한 사람 이어주기(2.2.1) ──
+    // App Store 는 초대 코드를 앱에 넘겨주지 않는다 → 웹이 스토어로 보내기 전에 초대 링크를 복사해 두고 여기서 읽는다.
+    // 쓰는 곳: src/lib/coupleInvite.ts readClipboardInvite
+
+    /// 복사된 것 중에 링크가 있나. 내용을 읽지 않으므로 «붙여넣기 허용» 창이 뜨지 않는다.
+    Function("hasClipboardLink") { () -> Bool in
+      UIPasteboard.general.hasURLs
+    }
+
+    /// 복사된 링크를 읽는다. iOS 16 부터 «붙여넣기 허용» 창이 뜨고, 거절하면 nil.
+    /// 사용자가 고를 때까지 멈춰 있으므로 화면(main)이 아닌 Expo 기본 큐에서 돈다.
+    AsyncFunction("readClipboardLink") { () -> String? in
+      UIPasteboard.general.url?.absoluteString
     }
   }
 

@@ -8,6 +8,7 @@
 import { create } from 'zustand';
 import * as coupleService from '@/services/coupleService';
 import { listEndedCouples, type EndedCouple } from '@/services/coupleEndService';
+import { useAuthStore } from '@/stores/authStore';
 import { useEventStore } from '@/stores/eventStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useTodoStore } from '@/stores/todoStore';
@@ -158,7 +159,7 @@ export const useCoupleStore = create<CoupleState>((set, get) => ({
   },
   loadPendingInvite: async () => {
     try {
-      set({ pendingInvite: (await readPendingInvite()) ?? (await takeInstallInvite()) });
+      set({ pendingInvite: (await readPendingInvite()) ?? (await takeInstallInvite(useAuthStore.getState().isAuthenticated)) });
     } catch {
       set({ pendingInvite: null });
     }

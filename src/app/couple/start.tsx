@@ -8,7 +8,7 @@
  *   2. «부르기» → 커플 공간을 만들고(이미 있으면 그대로) → 폰 공유 창(카톡 포함, LEAD 12-20 «공유 창 + 부르기»)
  *      → 공유 창을 닫으면 홈으로.
  *   3. «나중에» → 부르지 않고 공간만 만들어 홈으로(홈에서 다시 부를 수 있다 — 단계 D).
- *   4. «초대 코드가 있어요» → 코드 입력 → 수락 화면.
+ *   4. «초대 코드가 있어요» → 코드 입력(iPhone 에서 초대 링크를 복사해 두었으면 채워져 있다) → 수락 화면.
  * 화면 원칙: 제목 한 줄 · 큰 그림(두 자리) · 주 버튼 하나.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -26,7 +26,7 @@ import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { daysTogether, formatDay, formatLocalDate, parseLocalDate } from '@/lib/coupleDays';
 import { useSheetFocus } from '@/hooks/useSheetFocus';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
-import { normalizeInviteCode } from '@/lib/coupleInvite';
+import { normalizeInviteCode, readClipboardInvite } from '@/lib/coupleInvite';
 import * as coupleService from '@/services/coupleService';
 import { trackFunnel } from '@/services/funnelService';
 import { useCoupleStore } from '@/stores/coupleStore';
@@ -44,6 +44,7 @@ export default function CoupleStartScreen() {
   const [busy, setBusy] = useState<'call' | 'later' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [codeOpen, setCodeOpen] = useState(false);
+  const [codeValue, setCodeValue] = useState('');
 
   const today = new Date();
   const count = startedOn ? daysTogether(startedOn, today) : null;
@@ -82,6 +83,13 @@ export default function CoupleStartScreen() {
     setBusy(null);
     if (couple) router.dismissTo('/(tabs)');
   }, [ensureCouple]);
+
+  /** 초대 코드가 있어요 — 복사해 둔 초대 링크가 있으면 코드를 채워 연다(지난 초대일 수 있어 바로 넘어가지 않는다) */
+  const handleHaveCode = useCallback(async () => {
+    const copied = await readClipboardInvite().catch(() => null);
+    if (copied) setCodeValue(copied);
+    setCodeOpen(true);
+  }, []);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom', 'left', 'right']}>
@@ -132,7 +140,7 @@ export default function CoupleStartScreen() {
 
         {error && <Text style={styles.error}>{error}</Text>}
         <CrayonButton label={t('couple.call')} onPress={handleCall} loading={busy === 'call'} disabled={busy !== null} testID="couple-start-call" />
-        <Pressable onPress={() => setCodeOpen(true)} hitSlop={10} style={styles.centerLink} accessibilityRole="button" testID="couple-start-have-code">
+        <Pressable onPress={() => { void handleHaveCode(); }} hitSlop={10} style={styles.centerLink} accessibilityRole="button" testID="couple-start-have-code">
           <Text style={styles.subLink}>{t('couple.have_code')}</Text>
         </Pressable>
 
@@ -149,25 +157,24 @@ export default function CoupleStartScreen() {
             }}
           />
         )}
-        <CodeEntrySheet visible={codeOpen} onClose={() => setCodeOpen(false)} />
+        <CodeEntrySheet visible={codeOpen} value={codeValue} onChange={setCodeValue} onClose={() => setCodeOpen(false)} />
       </View>
     </SafeAreaView>
   );
 }
 
 /**
- * 초대 코드 입력 — 앱을 링크 없이 설치한 사람(iOS 는 설치 뒤 링크가 이어지지 않는다)이 받은 코드를 넣는 곳.
+ * 초대 코드 입력 — 초대가 저절로 이어지지 않은 사람(링크 없이 설치·붙여넣기 거절)이 받은 코드를 넣는 곳.
  * 형식이 맞으면 수락 화면으로 간다(검사는 수락 화면·서버가 한다).
  */
-function CodeEntrySheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+function CodeEntrySheet({ visible, value, onChange, onClose }: { visible: boolean; value: string; onChange: (value: string) => void; onClose: () => void }) {
   const { t } = useTranslation();
-  const [value, setValue] = useState('');
   const focus = useSheetFocus();
   const code = normalizeInviteCode(value);
   const open = () => {
     if (!code) return;
     onClose();
-    setValue('');
+    onChange('');
     router.push(`/couple/accept/${code}`);
   };
 
@@ -178,7 +185,7 @@ function CodeEntrySheet({ visible, onClose }: { visible: boolean; onClose: () =>
         ref={focus.input}
         autoFocus={focus.autoFocus}
         value={value}
-        onChangeText={setValue}
+        onChangeText={onChange}
         placeholder={t('couple.enter_code_placeholder')}
         placeholderTextColor={CRAYON.inkSub}
         autoCapitalize="characters"

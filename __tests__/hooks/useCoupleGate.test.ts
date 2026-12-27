@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import * as coupleService from '@/services/coupleService';
 import { listEndedCouples, type EndedCouple } from '@/services/coupleEndService';
+import { takeInstallInvite } from '@/lib/coupleInvite';
 import type { CoupleSummary } from '@/services/coupleService';
 import type { UserRow } from '@/types';
 
@@ -16,6 +17,7 @@ jest.mock('@/services/coupleService');
 jest.mock('@/services/coupleEndService');
 jest.mock('@/lib/coupleInvite', () => ({
   readPendingInvite: jest.fn().mockResolvedValue(null), savePendingInvite: jest.fn(), clearPendingInvite: jest.fn(),
+  takeInstallInvite: jest.fn().mockResolvedValue(null),
 }));
 
 const getMyCouples = jest.mocked(coupleService.getMyCouples);
@@ -23,6 +25,7 @@ const listEnded = jest.mocked(listEndedCouples);
 const COUPLE = { spaceId: 's1', partner: null } as unknown as CoupleSummary;
 
 beforeEach(() => {
+  jest.mocked(takeInstallInvite).mockClear();
   useAuthStore.setState({ user: null, isAuthenticated: false, isLoading: true });
   useCoupleStore.setState({ couple: null, ended: [], state: 'idle', pendingInvite: undefined });
   listEnded.mockResolvedValue([]);
@@ -34,10 +37,21 @@ describe('useCoupleGate', () => {
     expect(result.current).toEqual({ redirect: null, waiting: true });
   });
 
-  it('로그인 안 한 사람은 확인이 끝나면 바로 탭', () => {
+  it('로그인 안 한 사람은 확인이 끝나면 바로 탭', async () => {
     useAuthStore.setState({ isLoading: false });
     const { result } = renderHook(() => useCoupleGate());
     expect(result.current).toEqual({ redirect: null, waiting: false });
+    await act(async () => undefined); // 초대를 찾아본 뒤에도 그대로
+    expect(result.current).toEqual({ redirect: null, waiting: false });
+  });
+
+  it('초대로 앱을 새로 깐 사람은 로그인 전에도 수락 화면으로 — 로그인 확인이 끝나기 전에는 찾지 않는다', async () => {
+    jest.mocked(takeInstallInvite).mockResolvedValueOnce('4K7P2Q');
+    const { result } = renderHook(() => useCoupleGate());
+    expect(takeInstallInvite).not.toHaveBeenCalled();
+    await act(async () => { useAuthStore.setState({ isLoading: false }); });
+    expect(result.current).toEqual({ redirect: '/couple/accept/4K7P2Q', waiting: false });
+    expect(takeInstallInvite).toHaveBeenCalledWith(false);
   });
 
   it('로그인한 사람은 커플을 읽은 뒤에 탭 — 그 사이 탭이 그려졌다 치워지지 않는다', async () => {
