@@ -79,10 +79,10 @@ export default function PhotosScreenEntry() {
 function Album() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<AlbumTab>('photos');
-  // 그림 알림·보내기 뒤에 들어오면 그림 칸으로. 읽은 뒤 지워야 다음에 같은 알림을 눌러도 다시 움직인다
+  // 그림·사진 알림이나 그림 보내기 뒤에 들어오면 그 칸으로. 읽은 뒤 지워야 다음에 같은 알림을 눌러도 다시 움직인다
   useEffect(() => {
-    if (params.tab !== 'drawings') return;
-    setTab('drawings');
+    if (params.tab !== 'drawings' && params.tab !== 'photos') return;
+    setTab(params.tab);
     router.setParams({ tab: undefined });
   }, [params.tab]);
 

@@ -44,7 +44,7 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved' | 'couple_mood' | 'couple_draw_call' | 'couple_letter';
+type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved' | 'couple_mood' | 'couple_draw_call' | 'couple_letter' | 'couple_answer' | 'couple_photo';
 
 /** 받는 사람 앱 언어(users.locale, 085) — null 이면 한국어 */
 type PushLocale = 'ko' | 'en' | 'ja' | 'zh';
@@ -66,6 +66,8 @@ interface QueueRow {
     mood?: string;
     /** couple_letter — 아직 봉해진 편지가 열리는 날 'YYYY-MM-DD'. 없으면 지금 열 수 있다 */
     open_on?: string;
+    /** couple_answer — 받는 사람도 이미 답해서 둘의 답이 열렸나 */
+    opened?: boolean;
   };
   retry_count: number;
 }
@@ -284,6 +286,39 @@ function buildCoupleLetter(name: string | undefined, openOn: string | undefined,
 }
 
 /**
+ * 상대가 오늘의 질문에 답했다(105). 답의 글은 싣지 않는다 — 내가 답해야 볼 수 있다.
+ * @param name   - 답한 사람 별명(비면 언어별 기본 호칭)
+ * @param opened - 받는 사람도 이미 답했나(= 지금 둘의 답을 볼 수 있다)
+ * @param locale - 받는 사람 앱 언어
+ */
+function buildCoupleAnswer(name: string | undefined, opened: boolean, locale: PushLocale): { title: string; body: string } {
+  switch (locale) {
+    case 'en':
+      return { title: `${name || 'Your partner'} answered today's question 💬`, body: opened ? 'Both answers are open now' : 'Answer too and you can see it' };
+    case 'ja':
+      return { title: `${name ? name + 'さん' : '相手'}が今日の質問に答えました 💬`, body: opened ? 'ふたりの答えが開きました' : 'あなたも答えると見られます' };
+    case 'zh':
+      return { title: `${name || '对方'} 回答了今天的问题 💬`, body: opened ? '两个人的回答都打开了' : '你也回答后就能看到' };
+    default:
+      return { title: `${name ? `${name}님이` : '상대가'} 오늘의 질문에 답했어요 💬`, body: opened ? '둘의 답이 열렸어요' : '나도 답하면 볼 수 있어요' };
+  }
+}
+
+/** 상대가 사진을 올렸다(105) — 여러 장이어도 한 번만 오므로 장수는 적지 않는다. */
+function buildCouplePhoto(name: string | undefined, locale: PushLocale): { title: string; body: string } {
+  switch (locale) {
+    case 'en':
+      return { title: `${name || 'Your partner'} added a new photo 📷`, body: 'Tap to see it' };
+    case 'ja':
+      return { title: `${name ? name + 'さん' : '相手'}が新しい写真を載せました 📷`, body: 'タップして見る' };
+    case 'zh':
+      return { title: `${name || '对方'} 上传了新照片 📷`, body: '点击查看' };
+    default:
+      return { title: `${name ? `${name}님이` : '상대가'} 새 사진을 올렸어요 📷`, body: '눌러서 보기' };
+  }
+}
+
+/**
  * 큐 한 줄의 알림 제목·본문을 받는 사람 언어로 만든다.
  * @param row    - 보낼 줄
  * @param locale - 받는 사람 앱 언어
@@ -324,6 +359,10 @@ function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body:
       return buildCoupleMood(name, row.payload.mood ?? '', locale);
     case 'couple_letter':
       return buildCoupleLetter(name, row.payload.open_on, locale);
+    case 'couple_answer':
+      return buildCoupleAnswer(name, row.payload.opened === true, locale);
+    case 'couple_photo':
+      return buildCouplePhoto(name, locale);
   }
 }
 

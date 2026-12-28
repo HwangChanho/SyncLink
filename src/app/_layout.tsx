@@ -434,7 +434,8 @@ function openNotification(data: Record<string, unknown>, router: ReturnType<type
       router.push('/(tabs)/calendar');
       break;
     case 'couple_nudge':
-      // 2.0 콕 찌르기(085 → dispatch-notifications) — 오늘의 질문으로
+    case 'couple_answer':
+      // 콕 찌르기(085)·상대가 답함(105) — 오늘의 질문으로
       router.push('/(tabs)/question');
       break;
     case 'couple_mood':
@@ -448,6 +449,10 @@ function openNotification(data: Record<string, unknown>, router: ReturnType<type
     case 'couple_drawing':
       // 상대가 그림을 보냄(092) — 낙서장으로
       router.push('/(tabs)/photos?tab=drawings');
+      break;
+    case 'couple_photo':
+      // 상대가 사진을 올림(105) — 사진 탭으로
+      router.push('/(tabs)/photos?tab=photos');
       break;
     case 'couple_draw_call':
       // 상대가 같이 그리자고 부름(103) — 이미 그리는 중이면 화면을 겹쳐 열지 않는다
