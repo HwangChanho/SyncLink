@@ -16,7 +16,7 @@ const p = (
 ): BalancePair => ({ ko, en, ja, zh });
 
 /**
- * 문제들. 순서 = 번호(1부터)다.
+ * 문제들. 순서 = 번호(1부터)다. 개수를 바꾸면 서버의 60(106 couple_balance_now)도 함께 바꾼다.
  * 🔴 뒤에만 더한다 — 가운데를 빼거나 순서를 바꾸면 이미 고른 문제의 글이 바뀐다.
  * 네 언어의 같은 칸은 같은 뜻이어야 한다 — 서로 다른 언어로 쓰는 커플도 «통했어요»가 맞아야 한다.
  * 뺀 주제는 오늘의 질문(094)과 같다: 지난 연인 · 결혼·아이 · 돈 사정 · 술 · 외모 · 정치·종교.
@@ -84,7 +84,51 @@ export const BALANCE_PAIRS: readonly BalancePair[] = [
   p(['한 달 휴가', '세계 여행 일주일'], ['A month off', 'A week abroad'], ['一か月の休み', '一週間の海外旅行'], ['休假一个月', '出国玩一周']),
 ];
 
-/** 서버 상태(102 couple_balance_state 한 행) */
+/** 매운맛 번호의 시작 — 1001 이 매운맛 1번이다(106 과 같은 값) */
+const SPICY_BASE = 1000;
+
+/**
+ * 매운맛(성인) 문제들. 두 사람이 모두 켰을 때만 서버가 1001~1030 번을 준다(106).
+ * 수위(LEAD 12-28): 야릇한 정도까지 — 성행위를 직접 묻거나 노골적인 말은 넣지 않는다(스토어 등급·광고 정책).
+ * 🔴 뒤에만 더한다. 개수를 늘리면 106 의 1030 도 함께 늘려야 나온다.
+ */
+export const SPICY_PAIRS: readonly BalancePair[] = [
+  p(['불 끄고', '불 켜고'], ['Lights off', 'Lights on'], ['明かりを消して', '明かりをつけて'], ['关灯', '开灯']),
+  p(['목에 키스', '귓가에 속삭임'], ['Kiss on the neck', 'Whisper in the ear'], ['首すじにキス', '耳もとでささやく'], ['吻脖子', '耳边低语']),
+  p(['같이 샤워', '같이 늦잠'], ['Shower together', 'Sleep in together'], ['一緒にシャワー', '一緒に朝寝坊'], ['一起洗澡', '一起睡懒觉']),
+  p(['천천히 오래', '갑자기 뜨겁게'], ['Slow and long', 'Sudden and hot'], ['ゆっくり長く', '急に熱く'], ['慢慢来', '突然热烈']),
+  p(['먼저 유혹하기', '유혹당하기'], ['Seduce', 'Be seduced'], ['誘惑する', '誘惑される'], ['主动诱惑', '被诱惑']),
+  p(['뜨거운 밤', '뜨거운 아침'], ['Steamy night', 'Steamy morning'], ['熱い夜', '熱い朝'], ['火热的夜晚', '火热的早晨']),
+  p(['눈 뜨고 키스', '눈 감고 키스'], ['Eyes-open kiss', 'Eyes-closed kiss'], ['目を開けてキス', '目を閉じてキス'], ['睁眼接吻', '闭眼接吻']),
+  p(['커플 잠옷', '셔츠 한 장만'], ['Matching pajamas', 'Just a shirt'], ['おそろいのパジャマ', 'シャツ一枚だけ'], ['情侣睡衣', '只穿一件衬衫']),
+  p(['마사지 해 주기', '마사지 받기'], ['Give a massage', 'Get a massage'], ['マッサージする', 'マッサージされる'], ['给对方按摩', '让对方按摩']),
+  p(['야한 농담', '진한 눈빛'], ['Naughty joke', 'Intense gaze'], ['きわどい冗談', '熱い視線'], ['撩人的玩笑', '炽热的眼神']),
+  p(['호텔에서 하룻밤', '집에서 하룻밤'], ['A night at a hotel', 'A night at home'], ['ホテルで一夜', 'おうちで一夜'], ['在酒店过夜', '在家过夜']),
+  p(['부드러운 키스', '진한 키스'], ['Soft kiss', 'Deep kiss'], ['やさしいキス', '濃いキス'], ['温柔的吻', '深深的吻']),
+  p(['뒤에서 안기', '마주 보고 안기'], ['Hug from behind', 'Hug face to face'], ['後ろからハグ', '向き合ってハグ'], ['从背后抱', '面对面抱']),
+  p(['영화 보다 키스', '영화 끝나고 키스'], ['Kiss mid-movie', 'Kiss after the movie'], ['映画の途中でキス', '映画のあとでキス'], ['看电影时接吻', '看完电影接吻']),
+  p(['향초 켜기', '잔잔한 음악'], ['Light candles', 'Play soft music'], ['キャンドルを灯す', '静かな音楽を流す'], ['点香薰蜡烛', '放轻柔音乐']),
+  p(['허리 감싸기', '허벅지에 손 올리기'], ['Arm around the waist', 'Hand on the thigh'], ['腰に手を回す', '太ももに手を置く'], ['搂住腰', '手放在大腿上']),
+  p(['살짝 깨물기', '간지럽히기'], ['Gentle bite', 'Tickle'], ['軽くかむ', 'くすぐる'], ['轻轻咬', '挠痒痒']),
+  p(['야한 문자 받기', '달콤한 전화 받기'], ['Get a naughty text', 'Get a sweet call'], ['きわどいメッセージをもらう', '甘い電話をもらう'], ['收到撩人短信', '接到甜蜜电话']),
+  p(['눈 가리고 키스', '손깍지 끼고 키스'], ['Blindfolded kiss', 'Kiss holding hands'], ['目隠しでキス', '手をつないでキス'], ['蒙着眼接吻', '十指相扣接吻']),
+  p(['소파 위', '침대 위'], ['On the sofa', 'In bed'], ['ソファの上', 'ベッドの上'], ['沙发上', '床上']),
+  p(['애태우는 쪽', '애타는 쪽'], ['Tease', 'Be teased'], ['じらす', 'じらされる'], ['撩拨对方', '被撩拨']),
+  p(['옷 벗겨 주기', '옷 벗는 모습 보기'], ['Undress you', 'Watch you undress'], ['服を脱がせる', '服を脱ぐのを見る'], ['帮对方脱衣', '看对方脱衣']),
+  p(['짧게 자주', '길게 가끔'], ['Short and often', 'Long but rare'], ['短くこまめに', '長くたまに'], ['短暂但常常', '长久但偶尔']),
+  p(['이불 속 수다', '이불 속 스킨십'], ['Pillow talk', 'Under-the-covers cuddles'], ['布団の中でおしゃべり', '布団の中でスキンシップ'], ['被窝里聊天', '被窝里亲热']),
+  p(['욕조에 함께', '수영장에 함께'], ['Bath together', 'Pool together'], ['一緒にお風呂', '一緒にプール'], ['一起泡澡', '一起游泳']),
+  p(['쇄골에 키스', '어깨에 키스'], ['Kiss on the collarbone', 'Kiss on the shoulder'], ['鎖骨にキス', '肩にキス'], ['吻锁骨', '吻肩膀']),
+  p(['내 판타지 말하기', '네 판타지 듣기'], ['Share my fantasy', 'Hear your fantasy'], ['自分の妄想を話す', '相手の妄想を聞く'], ['说我的幻想', '听你的幻想']),
+  p(['아무 말 없이', '계속 속삭이며'], ['Without a word', 'Whispering all along'], ['何も言わずに', 'ずっとささやきながら'], ['一言不发', '不停低语']),
+  p(['깜짝 키스', '물어보고 키스'], ['Surprise kiss', 'Ask-first kiss'], ['不意打ちのキス', '聞いてからキス'], ['突然的吻', '问过再吻']),
+  p(['새 속옷', '좋은 향수'], ['New lingerie', 'Nice perfume'], ['新しい下着', 'いい香水'], ['新内衣', '好闻的香水']),
+];
+
+/** 이 번호가 매운맛인가 */
+export const isSpicyRound = (round: number): boolean => round > SPICY_BASE;
+
+/** 서버 상태(106 couple_balance_now 한 행) */
 export interface BalanceState {
   /** 지금 문제 번호(1부터) */
   round: number;
@@ -93,6 +137,10 @@ export interface BalanceState {
   partnerPicked: boolean;
   /** 마지막으로 둘 다 고른 문제 */
   last: { round: number; mine: BalancePick; partner: BalancePick; doneAt: string } | null;
+  /** 내가 매운맛을 켰나 */
+  spicyMine: boolean;
+  /** 둘 다 켜서 매운맛이 나오는 중인가 */
+  spicyOn: boolean;
 }
 
 /** 오늘 보여 줄 문제 */
@@ -115,7 +163,7 @@ export function balanceToday(state: BalanceState, now: Date): BalanceToday | nul
   const { last } = state;
   const done = last && toDateKey(new Date(last.doneAt)) === toDateKey(now) ? last : null;
   const round = done?.round ?? state.round;
-  const pair = BALANCE_PAIRS[round - 1];
+  const pair = isSpicyRound(round) ? SPICY_PAIRS[round - SPICY_BASE - 1] : BALANCE_PAIRS[round - 1];
   if (!pair) return null;
   return {
     round, pair,

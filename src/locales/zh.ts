@@ -432,6 +432,12 @@ const zh = {
     bal_picked: '{{name}} 已选好',
     bal_same: '心有灵犀！',
     bal_diff: '选得不一样',
+    bal_all_done: '现有的题目都做完了',
+    bal_spicy: '成人题',
+    bal_spicy_ask: '要打开成人题吗？',
+    bal_spicy_body: '会混入一些恋人之间略带暧昧的题目。\n\n· 仅限年满19岁的人使用，打开即表示确认你已年满19岁。\n· 两个人都打开后才会出现。\n· 选择只有你们两人能看到，任何一方关闭后会立即删除。',
+    bal_spicy_ok: '已满19岁，打开',
+    bal_spicy_wait: '对方也打开后就会混入成人题',
     // 나중에 열리는 편지(104)
     let_title: '信',
     let_home: '以后再打开的信',

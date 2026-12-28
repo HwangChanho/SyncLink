@@ -4,16 +4,21 @@
 import { AppState } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { BalanceGame } from '@/components/couple/BalanceGame';
-import { getBalance, pickBalance } from '@/services/coupleBalanceService';
+import { showAlert } from '@/lib/webAlert';
+import { getBalance, pickBalance, setSpicy } from '@/services/coupleBalanceService';
 
 jest.mock('expo-router', () => ({ useFocusEffect: (cb: () => void) => jest.requireActual('react').useEffect(cb, [cb]) }));
-jest.mock('@/services/coupleBalanceService', () => ({ getBalance: jest.fn(), pickBalance: jest.fn() }));
+jest.mock('@/services/coupleBalanceService', () => ({ getBalance: jest.fn(), pickBalance: jest.fn(), setSpicy: jest.fn() }));
+jest.mock('@/lib/webAlert', () => ({ showAlert: jest.fn() }));
 const get = getBalance as jest.Mock;
 const save = pickBalance as jest.Mock;
 
-const fresh = { round: 1, mine: null, partnerPicked: false, last: null };
+const spicySave = setSpicy as jest.Mock;
+const ask = showAlert as jest.Mock;
+
+const fresh = { round: 1, mine: null, partnerPicked: false, last: null, spicyMine: false, spicyOn: false };
 const selected = (side: 0 | 1) => screen.getByTestId(`couple-balance-${side}`).props.accessibilityState.selected;
-beforeEach(() => { get.mockReset().mockResolvedValue(fresh); save.mockReset().mockResolvedValue(undefined); });
+beforeEach(() => { get.mockReset().mockResolvedValue(fresh); save.mockReset().mockResolvedValue(undefined); spicySave.mockReset().mockResolvedValue(undefined); ask.mockReset(); });
 const show = () => render(<BalanceGame spaceId="s1" partnerName="도윤" />);
 
 it('한 번 누르면 저장하고, 상대를 기다린다', async () => {
@@ -103,4 +108,40 @@ it('저장하는 중이거나 앱이 뒤에 있으면 주기 읽기를 쉰다', 
     AppState.currentState = before;
     jest.useRealTimers();
   }
+});
+
+it('매운맛은 성인 확인을 눌러야 켜지고, 상대를 기다린다고 알린다', async () => {
+  show();
+  await screen.findByTestId('couple-balance');
+  fireEvent(screen.getByTestId('couple-balance-spicy'), 'valueChange', true);
+  expect(spicySave).not.toHaveBeenCalled();
+  const buttons = ask.mock.calls[0][2] as { style?: string; onPress?: () => void }[];
+  expect(buttons.find((b) => b.style === 'cancel')?.onPress).toBeUndefined();
+  get.mockResolvedValue({ ...fresh, spicyMine: true });
+  await act(async () => { buttons.find((b) => b.style !== 'cancel')?.onPress?.(); });
+  expect(spicySave).toHaveBeenCalledWith('s1', true);
+  expect(screen.getByTestId('couple-balance-spicy-wait')).toBeTruthy();
+});
+
+it('매운맛 문제가 보이는 동안 화면에 알리고, 끄면 확인 없이 바로 사라진다', async () => {
+  get.mockResolvedValue({ ...fresh, round: 1001, spicyMine: true, spicyOn: true });
+  const shown = jest.fn();
+  render(<BalanceGame spaceId="s1" partnerName="도윤" onSpicyShown={shown} />);
+  await screen.findByTestId('couple-balance');
+  expect(shown).toHaveBeenLastCalledWith(true);
+  get.mockRejectedValue(new Error('offline')); // 끈 뒤 다시 읽지 못해도 매운맛이 남지 않는다
+  await act(async () => { fireEvent(screen.getByTestId('couple-balance-spicy'), 'valueChange', false); });
+  expect(ask).not.toHaveBeenCalled();
+  expect(spicySave).toHaveBeenCalledWith('s1', false);
+  expect(screen.queryByTestId('couple-balance')).toBeNull();
+  expect(shown).toHaveBeenLastCalledWith(false);
+});
+
+it('문제를 다 풀어도 매운맛 스위치는 남아 끌 수 있다', async () => {
+  get.mockResolvedValue({ ...fresh, round: 61, spicyMine: true });
+  show();
+  await screen.findByTestId('couple-balance');
+  expect(screen.queryByTestId('couple-balance-0')).toBeNull();
+  await act(async () => { fireEvent(screen.getByTestId('couple-balance-spicy'), 'valueChange', false); });
+  expect(spicySave).toHaveBeenCalledWith('s1', false);
 });

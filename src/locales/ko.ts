@@ -437,6 +437,12 @@ const ko = {
     bal_picked: '{{name}}님은 골랐어요',
     bal_same: '통했어요!',
     bal_diff: '서로 달라요',
+    bal_all_done: '지금 있는 문제를 다 풀었어요',
+    bal_spicy: '매운맛',
+    bal_spicy_ask: '매운맛을 켤까요?',
+    bal_spicy_body: '연인 사이의 조금 야릇한 문제가 섞여 나와요.\n\n· 만 19세 이상만 켤 수 있고, 켜면 19세 이상임을 확인하는 거예요.\n· 두 사람이 모두 켜야 나와요.\n· 고른 답은 둘만 볼 수 있고, 한 사람이라도 끄면 바로 지워져요.',
+    bal_spicy_ok: '19세 이상, 켜기',
+    bal_spicy_wait: '상대도 켜면 매운맛이 섞여 나와요',
     // 나중에 열리는 편지(104)
     let_title: '편지',
     let_home: '나중에 열리는 편지',

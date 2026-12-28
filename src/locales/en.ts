@@ -437,6 +437,12 @@ const en = {
     bal_picked: '{{name}} picked',
     bal_same: 'You matched!',
     bal_diff: 'You two differ',
+    bal_all_done: "You've finished every question for now",
+    bal_spicy: 'Spicy',
+    bal_spicy_ask: 'Turn on spicy questions?',
+    bal_spicy_body: 'Slightly steamy questions for couples get mixed in.\n\n· Only for ages 19 and over. Turning this on confirms you are 19 or older.\n· They appear only when you both turn it on.\n· Only the two of you see your picks, and they are deleted as soon as either of you turns this off.',
+    bal_spicy_ok: "I'm 19+, turn on",
+    bal_spicy_wait: 'Spicy questions start when your partner turns this on too',
     // 나중에 열리는 편지(104)
     let_title: 'Letters',
     let_home: 'A letter for later',

@@ -95,6 +95,7 @@ function QuestionScreen() {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<'send' | 'nudge' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [spicyShown, setSpicyShown] = useState(false);
   // 직전 모습 — «기다림 → 열림»으로 바뀌는 순간에만 햅틱을 낸다
   const prevKind = useRef<QuestionView['kind'] | null>(seen?.view.kind ?? null);
 
@@ -329,10 +330,10 @@ function QuestionScreen() {
         )}
 
         {/* 둘 중 하나 — 글을 쓰지 않아도 되는 한 번 누르기(상대가 있을 때만) */}
-        {phase === 'ready' && spaceId && hasPartner && <BalanceGame spaceId={spaceId} partnerName={partnerName} />}
+        {phase === 'ready' && spaceId && hasPartner && <BalanceGame spaceId={spaceId} partnerName={partnerName} onSpicyShown={setSpicyShown} />}
       </ScrollView>
-      {/* 자판이 떠 있으면(Android) 자판 높이만큼 비운 자리와 겹치므로 숨긴다 */}
-      {keyboard === 0 && <FreeBannerAd style={styles.ad} />}
+      {/* 자판이 떠 있으면(Android) 자판 높이만큼 비운 자리와 겹치므로 숨긴다. 매운맛 문제 옆에도 광고를 두지 않는다(광고 정책) */}
+      {keyboard === 0 && !spicyShown && <FreeBannerAd style={styles.ad} />}
     </SafeAreaView>
   );
 }
