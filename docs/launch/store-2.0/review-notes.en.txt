@@ -23,8 +23,12 @@ Pro is an auto-renewable subscription bought with in-app purchase (unchanged pro
 PRIVACY DETAILS
 The location terms shown in the app are public: https://synclink.pages.dev/location-terms.html
 
-WHAT CHANGED IN 2.2.1
-If someone opens an invitation link before installing the app, the invitation opens by itself on first launch, so the code does not have to be typed. For this, the web page copies the invitation link when the person taps the install button, and the app may show the system paste prompt once on first launch, only when the clipboard holds a link. Choosing "Don't Allow" simply continues to the normal first screen; the code can still be entered by hand as described above.
-Users can also write a letter that opens on a chosen date, and draw together on top of a photo.
+WHAT CHANGED IN 2.2.2
+1. Push notifications when the partner answers today's question or adds a photo.
+2. An optional "Spicy" switch (매운맛) in the "This or that" game at the bottom of the Question tab. It adds 30 mildly suggestive either/or choices for couples, for example "Lights off / Lights on". They are text only: no nudity, no images and no explicit descriptions. The age rating answers were updated for this.
+- It is off by default. Turning it on shows a dialog in which the user confirms being 19 or older.
+- The choices appear only when BOTH partners have turned it on. If either one turns it off, they disappear at once and the saved spicy answers are deleted.
+- The demo partner does not turn the switch on by itself, so after you turn it on you will see the message that the partner has to turn it on too.
+- No ads are shown while a spicy choice is on screen, and notifications never contain the choices.
 
 The location screen currently shows a simple drawn map. From January 8, 2027 (Korea time) the same screen switches to a real map (MapLibre with OpenStreetMap data) that can be zoomed. The date is fixed in the app because our location terms promise users 7 days' notice before a change; until then the app shows a notice about it. Nothing else changes on that date.
