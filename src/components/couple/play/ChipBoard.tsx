@@ -21,6 +21,8 @@ const BET = { w: 48, h: 50 } as const;
 /** 나는 칩 크기 · 칩끼리 벌어지는 시간(ms) */
 const FLY = 24;
 const GAP_MS = 35;
+/** 탁자가 이보다 낮으면(작은 휴대폰) 가운데 더미를 한 장으로 줄여 위아래 자리의 숫자를 가리지 않는다 */
+const LOW_TABLE = 300;
 
 interface Point { x: number; y: number }
 
@@ -32,13 +34,14 @@ function places(size: { w: number; h: number }, count: number) {
     const angle = Math.PI / 2 + (i * 2 * Math.PI) / count;
     return { x: center.x + rx * kx * Math.cos(angle), y: center.y + ry * ky * Math.sin(angle) };
   };
-  // 좁은 화면에서는 옆자리 상자와 낸 칩이 겹치지 않게 가로만 더 안으로 들인다
+  // 좁거나 낮은 화면에서는 자리 상자와 낸 칩이 겹치지 않게 그 방향만 더 안으로 들인다
   const betX = Math.min(0.6, 1 - (SEAT.w / 2 + BET.w / 2) / rx);
+  const betY = Math.min(0.6, 1 - (SEAT.h / 2 + BET.h / 2) / ry);
   return {
     center,
     seat: (i: number) => on(i, 1, 1),
     /** 자리 앞 — 자리와 가운데 사이 */
-    bet: (i: number) => on(i, betX, 0.6),
+    bet: (i: number) => on(i, betX, betY),
   };
 }
 
@@ -72,7 +75,7 @@ export function ChipBoard({ table, startStack, quiet, choose, onRefill }: ChipBo
         <>
           <View style={[styles.felt, { borderRadius: Math.min(size.w, size.h) / 2 }]} />
           <View style={[put(at.center, 130, 96), styles.pot]} pointerEvents="none">
-            <ChipStack amount={shown.pot} values={values} size={26} max={5} />
+            <ChipStack amount={shown.pot} values={values} size={26} max={size.h < LOW_TABLE ? 1 : 5} />
             {shown.pot > 0 && <Text style={styles.potText} testID="chip-pot">{shown.pot.toLocaleString()}</Text>}
           </View>
           {table.players.map((p, i) => {
