@@ -9,7 +9,7 @@ import type { TFunction } from 'i18next';
 import type { CoupleSummary } from '@/services/coupleService';
 import { daysTogether, formatLocalDate, parseLocalDate } from './coupleDays';
 import { milestoneLabel } from './coupleCalendar';
-import { ALL_AUTO, nextMilestone, type AutoMilestones, type MilestoneAnniversary } from './coupleMilestones';
+import { ALL_AUTO, homeMilestone, nextMilestone, type AutoMilestones, type MilestoneAnniversary } from './coupleMilestones';
 import { pickQuestionView, type CoupleQuestionState } from './coupleQuestionDay';
 import { questionCardText } from './coupleQuestionText';
 import { dDayFromToday } from './relativeDate';
@@ -88,6 +88,7 @@ export function buildWidgetText(t: TFunction, locale: string): WidgetText {
  * @param t             - 번역 함수
  * @param now           - 지금(시험용 주입)
  * @param auto          - 저절로 세는 기념일 중 켠 것(기본 = 전부)
+ * @param pin           - 고정한 디데이 열쇠. 지난 날(D+N)은 위젯이 못 세므로 가까운 기념일로 대신한다
  */
 export function buildWidgetCouple(
   couple: CoupleSummary,
@@ -97,13 +98,15 @@ export function buildWidgetCouple(
   t: TFunction,
   now: Date = new Date(),
   auto: AutoMilestones = ALL_AUTO,
+  pin: string | null = null,
 ): WidgetCouple {
   const partnerName = couple.partner ? (couple.partner.nickname || t('couple.q_partner_default')) : null;
 
   const milestones: WidgetCouple['milestones'] = [];
   let cursor = now;
   while (milestones.length < MILESTONES_AHEAD) {
-    const m = nextMilestone(couple.startedOn, anniversaries, cursor, auto);
+    const picked = homeMilestone(couple.startedOn, anniversaries, cursor, auto, pin);
+    const m = picked && picked.daysLeft < 0 ? nextMilestone(couple.startedOn, anniversaries, cursor, auto) : picked;
     const date = m && parseLocalDate(m.date);
     if (!m || !date) break;
     const label = milestoneLabel(m, t);

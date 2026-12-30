@@ -1,15 +1,15 @@
 /**
  * milestoneReminders — 기념일 기기 알림을 «언제 몇 개» 예약할지 고른다(계산만, 예약은 services/milestoneReminderService).
  *
- * 기념일마다 두 번: 7일 전 아침 9시(준비할 시간) · 그날 아침 9시. 이미 지난 시각은 뺀다.
+ * 아침 9시에 울린다. 저절로 세는 것은 7일 전(준비할 시간)과 그날, 직접 넣은 것은 고른 때(remindDays). 이미 지난 시각은 뺀다.
  */
 import { parseLocalDate } from './coupleDays';
 import { upcomingMilestones, type AutoMilestones, type Milestone, type MilestoneAnniversary } from './coupleMilestones';
 
 /** 알림 시각(기기 시간) — 자정에 울리지 않게 일정 알림과 같은 9시 */
 const HOUR = 9;
-/** 미리 알리는 날 수 */
-const DAYS_BEFORE = 7;
+/** 며칠 전에 알릴까 — 고르지 않았을 때 */
+export const DEFAULT_REMIND_DAYS: readonly number[] = [0, 7];
 /** 예약 상한 — iOS 는 앱 하나에 64개까지만 받고, 일정 알림과 나눠 쓴다. 가까운 것부터 */
 const MAX_REMINDERS = 30;
 /** 예약 이름 앞부분 — 기념일 알림만 골라 지울 때 쓴다 */
@@ -20,7 +20,8 @@ export interface MilestoneReminder {
   id: string;
   spaceId: string;
   milestone: Milestone;
-  when: 'week' | 'day';
+  /** 며칠 전 알림인가(0 = 당일) */
+  before: number;
   at: Date;
 }
 
@@ -38,11 +39,11 @@ export function planMilestoneReminders(
     for (const milestone of upcomingMilestones(c.startedOn, c.anniversaries, now, c.auto)) {
       const day = parseLocalDate(milestone.date);
       if (!day) continue;
-      for (const when of ['week', 'day'] as const) {
-        const at = new Date(day.getFullYear(), day.getMonth(), day.getDate() - (when === 'week' ? DAYS_BEFORE : 0), HOUR);
+      for (const before of milestone.item?.remindDays ?? DEFAULT_REMIND_DAYS) {
+        const at = new Date(day.getFullYear(), day.getMonth(), day.getDate() - before, HOUR);
         if (at <= now) continue;
-        const name = `${milestone.kind}${milestone.n}${milestone.title ?? ''}`;
-        out.push({ id: `${MILESTONE_REMINDER_PREFIX}${c.spaceId}:${milestone.date}:${when}:${name}`, spaceId: c.spaceId, milestone, when, at });
+        const name = `${milestone.kind}${milestone.n}${milestone.item?.id ?? milestone.title ?? ''}`;
+        out.push({ id: `${MILESTONE_REMINDER_PREFIX}${c.spaceId}:${milestone.date}:${before}:${name}`, spaceId: c.spaceId, milestone, before, at });
       }
     }
   }

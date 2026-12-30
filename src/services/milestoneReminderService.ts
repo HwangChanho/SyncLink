@@ -75,9 +75,10 @@ export async function syncMilestoneReminders(couples: readonly CoupleSummary[], 
     await ExpoNotifications.scheduleNotificationAsync({
       identifier: r.id,
       content: {
-        title: r.when === 'day' ? t('couple.h_today_is', { label }) : t('couple.r_week', { label }),
+        title: r.before === 0 ? t('couple.h_today_is', { label })
+          : r.before === 1 ? t('couple.r_tomorrow', { label }) : t('couple.r_before', { label, n: r.before }),
         body: t('couple.r_with', { name: partner }),
-        data: { type: 'milestone', space_id: r.spaceId, when: r.when },
+        data: { type: 'milestone', space_id: r.spaceId, before: r.before },
         sound: true,
       },
       trigger: { type: ExpoNotifications.SchedulableTriggerInputTypes.DATE, date: r.at },

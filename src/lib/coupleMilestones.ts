@@ -16,6 +16,14 @@ export interface MilestoneAnniversary {
   title: string;
   date: string;
   repeatYearly: boolean;
+  /** 매달(110) — repeatYearly 와 함께 참일 수 없다 */
+  repeatMonthly?: boolean;
+  /** 있으면 «고정» 열쇠로 쓴다(직접 넣은 것의 번호) */
+  id?: string;
+  /** 그림 이름(constants/ddayIcons) */
+  icon?: string;
+  /** 며칠 전에 알릴까(0 = 당일). 없으면 기본 */
+  remindDays?: readonly number[];
 }
 
 /** 저절로 세는 기념일을 켜고 끈 값 — days = 100일마다 · years = 매년(stores/milestonePrefsStore) */
@@ -36,10 +44,12 @@ export interface Milestone {
   title: string | null;
   /** 그날 'YYYY-MM-DD' */
   date: string;
-  /** 남은 날(오늘이면 0) */
+  /** 남은 날(오늘이면 0). 지난 날을 세는 것(countedUp)은 음수 — -120 = D+120 */
   daysLeft: number;
   /** 0~1 진행(지난 같은 종류 기준점 → 그날). 한 번뿐인 기념일은 기준점이 없어 null */
   progress: number | null;
+  /** 직접 넣은 것이면 그 기념일 */
+  item?: MilestoneAnniversary;
 }
 
 /** 같은 날 우선순위(작을수록 먼저) */
@@ -59,6 +69,12 @@ function addDays(date: Date, n: number): Date {
 function sameDayInYear(src: Date, year: number): Date {
   const d = new Date(year, src.getMonth(), src.getDate());
   return d.getMonth() === src.getMonth() ? d : new Date(year, src.getMonth() + 1, 0);
+}
+
+/** src 와 같은 날의 그달 날짜(month0 은 12 이상·음수도 된다). 그달에 없는 날(31일)이면 마지막 날 */
+function sameDayInMonth(src: Date, year: number, month0: number): Date {
+  const last = new Date(year, month0 + 1, 0);
+  return src.getDate() > last.getDate() ? last : new Date(year, month0, src.getDate());
 }
 
 /** 0~1 로 자른다 */
@@ -102,9 +118,22 @@ function nextCustom(item: MilestoneAnniversary, today: Date): Milestone | null {
   const origin = parseLocalDate(item.date);
   if (!origin) return null;
 
-  if (!item.repeatYearly) {
+  if (!item.repeatYearly && !item.repeatMonthly) {
     const left = diffDays(today, origin);
-    return left < 0 ? null : { kind: 'custom', n: 0, title: item.title, date: item.date, daysLeft: left, progress: null };
+    return left < 0 ? null : { kind: 'custom', n: 0, title: item.title, date: item.date, daysLeft: left, progress: null, item };
+  }
+
+  if (item.repeatMonthly) {
+    // 매달: 이번 달 그날 → 지났으면 다음 달. 첫 회 전이면 처음 날짜
+    let month = today.getMonth();
+    if (sameDayInMonth(origin, today.getFullYear(), month) < today) month += 1;
+    let date = sameDayInMonth(origin, today.getFullYear(), month);
+    if (origin > date) date = origin;
+    const prev = sameDayInMonth(origin, date.getFullYear(), date.getMonth() - 1);
+    return {
+      kind: 'custom', n: 0, title: item.title, date: formatLocalDate(date), daysLeft: diffDays(today, date),
+      progress: clamp01(diffDays(prev, today) / diffDays(prev, date)), item,
+    };
   }
 
   // 매년: 올해 그날 → 지났으면 내년. 처음 날짜가 더 뒤면(첫 회 전) 처음 날짜
@@ -117,6 +146,7 @@ function nextCustom(item: MilestoneAnniversary, today: Date): Milestone | null {
     date: formatLocalDate(date),
     daysLeft: diffDays(today, date),
     progress: clamp01(diffDays(prev, today) / diffDays(prev, date)),
+    item,
   };
 }
 
@@ -163,6 +193,38 @@ export function nextMilestone(
   auto: AutoMilestones = ALL_AUTO,
 ): Milestone | null {
   return upcomingMilestones(startedOn, anniversaries, now, auto)[0] ?? null;
+}
+
+/** 이미 지난 한 번뿐인 날 → 지난 날 수(음수). 앞으로 올 날이거나 반복이면 null */
+export function countedUp(item: MilestoneAnniversary, now: Date = new Date()): Milestone | null {
+  const origin = parseLocalDate(item.date);
+  if (!origin || item.repeatYearly || item.repeatMonthly) return null;
+  const left = diffDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), origin);
+  return left < 0 ? { kind: 'custom', n: 0, title: item.title, date: item.date, daysLeft: left, progress: null, item } : null;
+}
+
+/** «고정» 열쇠 — 직접 넣은 것은 번호, 저절로 세는 것은 종류('days'·'years') */
+export const milestoneKey = (m: Milestone): string => m.item?.id ?? m.kind;
+
+/** «D-12» · «D-DAY» · «D+120» */
+export const ddayText = (daysLeft: number): string =>
+  (daysLeft === 0 ? 'D-DAY' : daysLeft > 0 ? `D-${daysLeft}` : `D+${-daysLeft}`);
+
+/**
+ * 홈에 보일 디데이 하나 — 오늘이 그날인 것 → 고정한 것 → 가장 가까운 것.
+ * @param pin - 고정한 열쇠(milestoneKey). 지워졌거나 꺼 둔 것이면 없는 셈 친다
+ */
+export function homeMilestone(
+  startedOn: string | null,
+  anniversaries: readonly MilestoneAnniversary[],
+  now: Date,
+  auto: AutoMilestones,
+  pin: string | null,
+): Milestone | null {
+  const coming = upcomingMilestones(startedOn, anniversaries, now, auto);
+  if (coming[0]?.daysLeft === 0 || !pin) return coming[0] ?? null;
+  const past = anniversaries.find((a) => a.id === pin);
+  return coming.find((m) => milestoneKey(m) === pin) ?? (past && countedUp(past, now)) ?? coming[0] ?? null;
 }
 
 // ─── 캘린더용: 한 달 안의 기념일 칸 ─────────────────────────────────────────────
@@ -221,11 +283,11 @@ export function milestonesInMonth(
     }
   }
 
-  // ③ 직접 넣은 기념일 — 매년이면 이 해의 그날(처음 날짜 전이면 아직 아님), 한 번뿐이면 그날만
+  // ③ 직접 넣은 기념일 — 매년·매달이면 이 달의 그날(처음 날짜 전이면 아직 아님), 한 번뿐이면 그날만
   for (const item of anniversaries) {
     const origin = parseLocalDate(item.date);
     if (!origin) continue;
-    const date = item.repeatYearly ? sameDayInYear(origin, year) : origin;
+    const date = item.repeatMonthly ? sameDayInMonth(origin, year, month0) : item.repeatYearly ? sameDayInYear(origin, year) : origin;
     if (date < origin) continue;
     put(date, { kind: 'custom', n: 0, title: item.title });
   }

@@ -1,5 +1,5 @@
 /**
- * MilestoneCard — 둘의 홈 «다음 기념일» 카드(시안 mock-crayon «1주년까지 D-53»).
+ * MilestoneCard — 둘의 홈 디데이 카드(시안 mock-crayon «1주년까지 D-53»). 고정한 것이 지난 날이면 «첫 여행 D+120».
  *
  * 한 줄 제목(형광펜) + 오른쪽 D-N → 진행 막대(처음 보일 때 차오른다) → 그날 날짜.
  * 누르면 기념일 화면(직접 넣기)이 열린다. 오늘이 그날이면 버터색 바탕에 하트와 «오늘은 ○○!»(D-0·막대 대신).
@@ -13,7 +13,7 @@ import { HeartMark } from '@/components/couple/CoupleArt';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { formatDay } from '@/lib/coupleDays';
-import type { Milestone } from '@/lib/coupleMilestones';
+import { ddayText, type Milestone } from '@/lib/coupleMilestones';
 import { milestoneLabel } from '@/lib/milestoneText';
 
 /** 막대가 차오르는 시간(ms) */
@@ -42,12 +42,12 @@ export function MilestoneCard({ milestone, onOpen }: { milestone: Milestone; onO
         <View style={styles.titleWrap}>
           {!isToday && <View style={styles.highlight} />}
           <Text style={styles.title} numberOfLines={isToday ? 2 : 1}>
-            {isToday ? t('couple.h_today_is', { label }) : t('couple.h_until', { label })}
+            {isToday ? t('couple.h_today_is', { label }) : milestone.daysLeft < 0 ? label : t('couple.h_until', { label })}
           </Text>
         </View>
         {isToday
           ? <View style={styles.hearts}><HeartMark size={18} /><HeartMark size={28} /></View>
-          : <Text style={styles.dday}>{`D-${milestone.daysLeft}`}</Text>}
+          : <Text style={styles.dday}>{ddayText(milestone.daysLeft)}</Text>}
       </View>
       {!isToday && milestone.progress != null && (
         <View

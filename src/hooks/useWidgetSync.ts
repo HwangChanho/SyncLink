@@ -24,7 +24,7 @@ import { useEventStore } from '@/stores/eventStore';
 import { useTodoStore } from '@/stores/todoStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
-import { autoMilestonesOf, loadAutoMilestones, useMilestonePrefsStore } from '@/stores/milestonePrefsStore';
+import { autoMilestonesOf, loadAutoMilestones, pinnedOf, useMilestonePrefsStore } from '@/stores/milestonePrefsStore';
 import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
 import i18n from '@/lib/i18n';
 import { buildWidgetCouple, buildWidgetText, type WidgetCouple } from '@/lib/widgetCouple';
@@ -99,9 +99,15 @@ async function currentWidgetCouple(): Promise<WidgetCouple | null> {
     i18n.t.bind(i18n),
     new Date(),
     autoMilestonesOf(couple.spaceId),
+    pinnedOf(couple.spaceId),
   );
-  // 질문을 아직 못 읽었으면 앞서 저장한 것을 둔다 — 같은 상대의 것일 때만
-  return built.question || previous?.spaceId !== built.spaceId ? built : { ...built, question: previous.question };
+  // 질문·직접 넣은 디데이를 아직 못 읽었으면 앞서 저장한 것을 둔다 — 같은 상대의 것일 때만
+  if (previous?.spaceId !== built.spaceId) return built;
+  return {
+    ...built,
+    question: built.question ?? previous.question,
+    milestones: anniversaries?.spaceId === couple.spaceId ? built.milestones : previous.milestones,
+  };
 }
 
 /**

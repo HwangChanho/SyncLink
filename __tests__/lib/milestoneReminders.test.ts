@@ -8,9 +8,9 @@ const one = (startedOn: string | null, anniversaries: { title: string; date: str
 describe('planMilestoneReminders', () => {
   it('기념일마다 7일 전과 그날 아침 9시, 가까운 순', () => {
     const plan = planMilestoneReminders([one(null, [{ title: '여행', date: '2027-01-10', repeatYearly: false }])], NOW);
-    expect(plan.map((r) => [r.when, r.at])).toEqual([
-      ['week', new Date(2027, 0, 3, 9)],
-      ['day', new Date(2027, 0, 10, 9)],
+    expect(plan.map((r) => [r.before, r.at])).toEqual([
+      [7, new Date(2027, 0, 3, 9)],
+      [0, new Date(2027, 0, 10, 9)],
     ]);
   });
 
@@ -20,7 +20,7 @@ describe('planMilestoneReminders', () => {
       { title: '사흘 뒤', date: '2026-12-27', repeatYearly: false },
       { title: '지난 것', date: '2026-01-01', repeatYearly: false },
     ])], NOW);
-    expect(plan.map((r) => [r.milestone.title, r.when])).toEqual([['사흘 뒤', 'day']]);
+    expect(plan.map((r) => [r.milestone.title, r.before])).toEqual([['사흘 뒤', 0]]);
   });
 
   it('사귄 날이 있으면 다음 100일 단위와 다음 주년이 모두 들어간다', () => {
@@ -39,4 +39,11 @@ describe('planMilestoneReminders', () => {
     const many = Array.from({ length: 50 }, (_, i) => one('2026-02-11', [], `s${i}`));
     expect(planMilestoneReminders(many, NOW)).toHaveLength(30);
   });
+});
+
+it('직접 넣은 것은 고른 때에만 알리고, 다 끄면 알리지 않는다', () => {
+  const plan = (remindDays: number[]) => planMilestoneReminders([{ spaceId: 'a', startedOn: null, anniversaries: [{ id: 'x', title: '시험', date: '2027-01-10', repeatYearly: false, remindDays }] }], NOW)
+    .map((r) => [r.before, r.at.getDate()]);
+  expect(plan([0, 1, 3])).toEqual([[3, 7], [1, 9], [0, 10]]);
+  expect(plan([])).toEqual([]);
 });

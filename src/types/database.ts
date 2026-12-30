@@ -297,10 +297,16 @@ export type AnniversaryRow = {
   created_by: string;
   /** 넣은 사람의 상대 생일인가(107) */
   partner_birthday: boolean;
+  /** 매달 반복(110) */
+  repeat_monthly: boolean;
+  /** 그림 이름(110) */
+  icon: string;
+  /** 며칠 전에 알릴까(110) */
+  remind_days: number[];
   created_at: string;
 };
 
-export type AnniversaryInsert = Omit<AnniversaryRow, 'id' | 'created_at'>;
+export type AnniversaryInsert = Omit<AnniversaryRow, 'id' | 'created_at' | 'remind_days'> & Partial<Pick<AnniversaryRow, 'remind_days'>>;
 
 // ─── NOTIFICATION_LOGS ────────────────────────────────────────────────────────
 

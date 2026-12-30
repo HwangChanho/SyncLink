@@ -16,6 +16,10 @@ jest.mock('@/services/space/_internals', () => ({
       mockRows = [...mockRows, { ...r, id }];
       return { data: { id }, error: null };
     } }) }),
+    update: (change: Partial<Row>) => ({ eq: (_: string, id: string) => ({ select: async () => {
+      mockRows = mockRows.map((r) => (r.id === id ? { ...r, ...change } : r));
+      return { data: [{ id }], error: null };
+    } }) }),
     delete: () => ({ eq: (_: string, id: string) => ({ select: async () => {
       mockRows = mockRows.filter((r) => r.id !== id);
       return { data: [{ id }], error: null };

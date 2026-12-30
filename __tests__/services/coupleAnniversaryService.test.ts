@@ -1,7 +1,6 @@
-/** 기념일 고치기 — 새로 넣고 옛것을 지우는 방식이라, 중간에 실패해도 둘 다 남거나 둘 다 사라지지 않아야 한다 */
-const mockRows = new Set<string>();
-/** 지우기를 막을 id(남이 넣은 것처럼) */
-let mockLocked: string | null = null;
+/** 기념일 고치기 — 제자리에서 고쳐 번호가 그대로여야 하고(홈 고정), 0줄이면 실패로 알려야 한다 */
+const mockUpdate = jest.fn();
+let mockRows: { id: string }[] = [];
 
 jest.mock('@/lib/supabase', () => ({ getCurrentUserId: jest.fn(async () => 'user-1') }));
 jest.mock('@/stores/authStore', () => ({ useAuthStore: { getState: () => ({ user: null }) } }));
@@ -9,27 +8,24 @@ jest.mock('@/stores/coupleStore', () => ({ useCoupleStore: { getState: () => ({ 
 jest.mock('@/services/space/_internals', () => ({
   supa: {
     from: () => ({
-      insert: () => ({ select: () => ({ single: async () => { mockRows.add('new'); return { data: { id: 'new' }, error: null }; } }) }),
-      delete: () => ({ eq: (_: string, id: string) => ({ select: async () => ({
-        data: id !== mockLocked && mockRows.delete(id) ? [{ id }] : [], error: null,
-      }) }) }),
+      update: (row: unknown) => ({ eq: (_: string, id: string) => ({ select: async () => { mockUpdate(id, row); return { data: mockRows, error: null }; } }) }),
     }),
   },
 }));
 
 import { updateAnniversary } from '@/services/coupleAnniversaryService';
 
-const item = { id: 'old', spaceId: 's1', createdBy: 'user-1', title: '여행', date: '2026-05-01', repeatYearly: true, partnerBirthday: false };
+const item = { id: 'old', spaceId: 's1', createdBy: 'user-1', title: '여행', date: '2026-05-01', repeatYearly: true, icon: 'heart', partnerBirthday: false };
 
-beforeEach(() => { mockRows.clear(); mockRows.add('old'); mockLocked = null; });
-
-it('고치면 새것만 남는다', async () => {
-  await updateAnniversary(item, { ...item, title: '첫 여행' });
-  expect([...mockRows]).toEqual(['new']);
+it('같은 번호를 고친다 — 알림 때를 안 주면 그 칸은 건드리지 않는다', async () => {
+  mockRows = [{ id: 'old' }];
+  await updateAnniversary(item, { title: '첫 여행', date: '2026-05-02', repeatYearly: false, repeatMonthly: true, icon: 'airplane' });
+  expect(mockUpdate).toHaveBeenCalledWith('old', {
+    title: '첫 여행', date: '2026-05-02', repeat_yearly: false, repeat_monthly: true, icon: 'airplane', partner_birthday: false,
+  });
 });
 
-it('옛것을 못 지우면 새것을 거두고 실패로 알린다', async () => {
-  mockLocked = 'old';
-  await expect(updateAnniversary(item, { ...item, title: '첫 여행' })).rejects.toThrow();
-  expect([...mockRows]).toEqual(['old']);
+it('남이 넣은 것(0줄)이면 실패로 알린다', async () => {
+  mockRows = [];
+  await expect(updateAnniversary(item, { ...item, icon: 'heart' })).rejects.toThrow();
 });

@@ -14,9 +14,9 @@ import { recall, remember } from '@/lib/spaceCache';
 import { formatLocalDate } from '@/lib/coupleDays';
 import type { CoupleLetter } from '@/lib/coupleLetter';
 import type { CoupleMood, Mood } from '@/lib/coupleMood';
-import { nextMilestone, type Milestone } from '@/lib/coupleMilestones';
+import { homeMilestone, type Milestone } from '@/lib/coupleMilestones';
 import { pickQuestionView, type CoupleQuestionState, type QuestionView } from '@/lib/coupleQuestionDay';
-import { useAutoMilestones } from '@/stores/milestonePrefsStore';
+import { useAutoMilestones, usePinned } from '@/stores/milestonePrefsStore';
 import { listCoupleAnniversaries, type CoupleAnniversary } from '@/services/coupleAnniversaryService';
 import { listLetters } from '@/services/coupleLetterService';
 import { getMoods, setMood } from '@/services/coupleMoodService';
@@ -29,7 +29,7 @@ import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
 const HOME_PHOTOS = 2;
 
 export interface CoupleHomeData {
-  /** 다음 기념일 — null 이면 카드를 숨긴다 */
+  /** 홈에 보일 디데이(오늘인 것 → 고정한 것 → 가까운 것) — null 이면 카드를 숨긴다 */
   milestone: Milestone | null;
   /** 질문 상태(콕 가능 여부 포함) — 아직 못 읽었으면 null */
   questionState: CoupleQuestionState | null;
@@ -155,10 +155,11 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
 
   // 날짜가 바뀌면(자정 뒤 다시 읽을 때) 새로 센다
   const auto = useAutoMilestones(spaceId);
+  const pin = usePinned(spaceId);
   const today = formatLocalDate(new Date());
   const milestone = useMemo(
-    () => (anniversaries && today ? nextMilestone(startedOn, anniversaries, new Date(), auto) : null),
-    [anniversaries, startedOn, auto, today],
+    () => (anniversaries && today ? homeMilestone(startedOn, anniversaries, new Date(), auto, pin) : null),
+    [anniversaries, startedOn, auto, pin, today],
   );
 
   return {
