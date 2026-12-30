@@ -1,5 +1,6 @@
 /**
  * chipText — 칩 테이블의 네 언어 글. 부르면 couple.pl_c_* 로 쓸 수 있게 번역에 더한다.
+ * 칩 테이블은 아직 웹에만 있어서(components/couple/play/chipEntry) 글도 앱 묶음에 들어가지 않게 locales/ 밖에 둔다.
  */
 import i18n from './i18n';
 

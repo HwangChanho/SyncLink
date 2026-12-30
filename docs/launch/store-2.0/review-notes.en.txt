@@ -23,15 +23,12 @@ Pro is an auto-renewable subscription bought with in-app purchase (unchanged pro
 PRIVACY DETAILS
 The location terms shown in the app are public: https://synclink.pages.dev/location-terms.html
 
-WHAT CHANGED IN 2.2.3
-1. "Play together" (같이 놀기) at the bottom of the Question tab: a telepathy quiz, a "who does it" spinner, date mission cards and a chip table.
-2. The chip table (칩 테이블) replaces physical poker chips when 2 to 8 people in the same room play with their own real cards. One phone lies on the table and only counts the chips.
-- It does not deal cards, has no computer opponent, no random outcome and no online play.
-- The points cannot be bought, sold, transferred or exchanged for money, prizes or any item, and they are not connected to the subscription or to ads. They stay on that phone only.
-- The Simulated Gambling answer in the age rating was updated from None to Infrequent for this.
-3. The calendar loads faster, shows multi-day events as bars and lets users pick event colors. A partner's birthday can be entered in advance.
-
-UNCHANGED SINCE 2.2.2
-The optional "Spicy" switch (매운맛) in the "This or that" game adds 30 mildly suggestive, text-only either/or choices. It is off by default, asks the user to confirm being 19 or older, and works only when BOTH partners have turned it on. The demo partner does not turn it on by itself.
+WHAT CHANGED IN 2.2.2
+1. Push notifications when the partner answers today's question or adds a photo.
+2. An optional "Spicy" switch (매운맛) in the "This or that" game at the bottom of the Question tab. It adds 30 mildly suggestive either/or choices for couples, for example "Lights off / Lights on". They are text only: no nudity, no images and no explicit descriptions. The age rating answers were updated for this.
+- It is off by default. Turning it on shows a dialog in which the user confirms being 19 or older.
+- The choices appear only when BOTH partners have turned it on. If either one turns it off, they disappear at once and the saved spicy answers are deleted.
+- The demo partner does not turn the switch on by itself, so after you turn it on you will see the message that the partner has to turn it on too.
+- No ads are shown while a spicy choice is on screen, and notifications never contain the choices.
 
 The location screen currently shows a simple drawn map. From January 8, 2027 (Korea time) the same screen switches to a real map (MapLibre with OpenStreetMap data) that can be zoomed. The date is fixed in the app because our location terms promise users 7 days' notice before a change; until then the app shows a notice about it. Nothing else changes on that date.
