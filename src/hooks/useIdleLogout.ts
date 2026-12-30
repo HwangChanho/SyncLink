@@ -36,6 +36,17 @@ const THROTTLE_MS = 60 * 1000;
 /** Cross-tab synchronisation key. */
 const STORAGE_KEY = 'synclink:last_activity';
 
+/** 웹에서 자리를 비운 지 오래됐나 — 곧 로그아웃될 사람의 지난번 화면을 먼저 그리지 않게(useBootSnapshot) */
+export function idledOut(idleMs: number = DEFAULT_IDLE_MS): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  try {
+    const last = Number(window.localStorage.getItem(STORAGE_KEY));
+    return last > 0 && Date.now() - last >= idleMs;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Mounts a window-level activity listener that signs the user out after
  * the configured idle window. Safe to call on every platform — does

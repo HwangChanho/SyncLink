@@ -64,6 +64,7 @@ jest.mock('@/lib/supabase', () => ({
   SUPABASE_URL: 'https://test.supabase.co',
   SUPABASE_ANON_KEY: 'test-anon-key',
   hasStoredSession: jest.fn(async () => false),
+  sessionStorage: { getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined), removeItem: jest.fn(async () => undefined) },
   supabase: {
     auth: {
       signInWithIdToken: jest.fn(),

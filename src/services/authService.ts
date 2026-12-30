@@ -29,6 +29,7 @@ import Constants from 'expo-constants';
 // 'expo-file-system/legacy' 서브패스로 이동. 동작 동일 유지 위해 legacy 진입점 사용.
 import * as FileSystem from 'expo-file-system/legacy';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import { clearBootSnapshot } from '@/lib/bootSnapshot';
 import { hasStoredSession, supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase';
 import { logError } from '@/lib/errorLogger';
 import { t } from '@/lib/i18n';
@@ -1547,6 +1548,9 @@ export async function deleteAccount(): Promise<void> {
 
   // 서버 것은 계정과 함께 지워졌다 — 이 휴대폰이 위치를 계속 재지 않게 멈춘다
   await leaveLocation();
+
+  // 로그아웃 요청이 망 때문에 실패해도 지운 계정의 이름·상대가 다음에 켤 때 보이지 않게
+  await clearBootSnapshot();
 
   // Clear local session after successful server-side deletion.
   // We downgrade the previous "silent catch" to a console.warn so Metro still

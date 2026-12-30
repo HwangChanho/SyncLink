@@ -51,7 +51,6 @@ import { useWidgetSync } from '@/hooks/useWidgetSync';
 // 2.0: 서버 알림(콕 찌르기) 언어 = 앱 언어
 import { usePushLocaleSync } from '@/hooks/usePushLocaleSync';
 import { useMilestoneReminders } from '@/hooks/useMilestoneReminders';
-import { forgetSpaces } from '@/lib/spaceCache';
 import { clearMilestoneReminders } from '@/services/milestoneReminderService';
 import { useReminderSync } from '@/hooks/useReminderSync';
 import { useBootSnapshot } from '@/hooks/useBootSnapshot';
@@ -715,6 +714,8 @@ export default function RootLayout() {
         const lookup = await getUserProfile(session.userId);
         if (lookup.kind === 'found') {
           setUser(lookup.row); // also sets isLoading = false
+          // 망이 끊긴 채 켰다가 돌아온 때 — 로그인 상태는 그대로라 useCoupleGate 가 연결을 다시 읽지 않는다
+          if (useCoupleStore.getState().state === 'error') void useCoupleStore.getState().refresh();
         } else if (lookup.kind === 'unreachable') {
           // 2026-11-27: 서버에 닿지 않음(연결 실패·시간 초과·5xx) — 로딩을 끝내지 않는다.
           // 끝내면 로그인한 사람이 게스트로 떨어진다(11-25 장애 때 실제로 그랬다).
@@ -729,8 +730,8 @@ export default function RootLayout() {
         // 로그아웃/회원탈퇴(세션 null) 시 로컬 데이터 캐시도 비운다. 안 비우면 탈퇴 후
         // 재로그인해도 이전 계정의 일정·할일·스페이스·Pro 배지가 화면에 그대로 남았다
         // (2026-06-07 실측 "탈퇴하고 재로그인해도 그대로 남음" — 재설치 없이 깨끗해지게).
-        // 탭이 떠 있지 않으면 coupleStore.reset 이 불리지 않는다 → 상대별로 들고 있던 값은 여기서도 지운다
-        forgetSpaces();
+        // 탭이 떠 있지 않으면 useCoupleGate 가 비우지 않는다 → 연결과 상대별로 들고 있던 값은 여기서도 지운다
+        useCoupleStore.getState().reset();
         void clearBootSnapshot();
         clearMilestoneReminders().catch((err) => { void logError({ context: 'rootLayout.clearMilestoneReminders', error: err }); });
         useEventStore.setState({ eventsByDate: {}, fetchedDateKeys: new Set() });
