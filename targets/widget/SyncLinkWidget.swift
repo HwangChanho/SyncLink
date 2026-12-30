@@ -236,7 +236,8 @@ private struct CoupleToday {
     let today = Day.key(date)
     names = couple.names
     days = couple.startedOn.flatMap(Day.parse).map { Day.between($0, date) + 1 }.flatMap { $0 >= 1 ? $0 : nil }
-    if let next = couple.milestones.first(where: { $0.date >= today }), let day = Day.parse(next.date) {
+    // 오늘인 것이 고정한 것(맨 앞)보다 먼저다 — widgetCouple.ts 의 readWidgetCouple 과 같은 규칙
+    if let next = couple.milestones.first(where: { $0.date == today }) ?? couple.milestones.first(where: { $0.date >= today }), let day = Day.parse(next.date) {
       let left = Day.between(date, day)
       milestone = left == 0 ? next.today : "\(next.until) D-\(left)"
       party = left == 0

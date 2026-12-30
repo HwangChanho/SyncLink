@@ -284,14 +284,14 @@ function AnniversaryForm({ item, ideas, birthday, busy, onSave, onDelete }: {
           testID="couple-anniversary-title"
         />
         <View style={styles.icons} accessibilityRole="radiogroup">
-          {ICON_NAMES.map((name, i) => (
+          {ICON_NAMES.map((name) => (
             <Pressable
               key={name}
               onPress={() => setIcon(name)}
               style={({ pressed }) => [styles.icon, name === icon && styles.iconOn, pressed && styles.pressed]}
               accessibilityRole="radio"
               aria-checked={name === icon}
-              accessibilityLabel={t('couple.a_icon', { n: i + 1 })}
+              accessibilityLabel={t(`couple.a_icon_${name}`)}
               testID={`couple-dday-icon-${name}`}
             >
               <DdayMark icon={name} />

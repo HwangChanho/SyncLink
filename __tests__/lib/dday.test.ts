@@ -1,7 +1,7 @@
 /** 디데이(110) — 매달 반복 · 지난 날 세기 · 홈에 고정 · 위젯 */
 import { ALL_AUTO, countedUp, ddayText, homeMilestone, milestonesInMonth, nextMilestone } from '@/lib/coupleMilestones';
 import type { CoupleSummary } from '@/services/coupleService';
-import { buildWidgetCouple } from '@/lib/widgetCouple';
+import { buildWidgetCouple, readWidgetCouple } from '@/lib/widgetCouple';
 
 const today = new Date(2026, 11, 30, 21);
 const day = (id: string, date: string, more = {}) => ({ id, title: id, date, repeatYearly: false, ...more });
@@ -51,7 +51,16 @@ describe('홈에 고정', () => {
     const t = ((_: string, v?: { label?: string }) => v?.label ?? '') as never;
     const dates = (pin: string | null) => buildWidgetCouple(couple, '나', list, null, t, today, ALL_AUTO, pin).milestones.map((m) => m.date);
     expect(dates(null)).toEqual(['2027-01-02', '2027-03-01']);
-    expect(dates('여행')).toEqual(['2027-03-01']);
+    // 고정한 것이 맨 앞, 그 전의 기념일도 빠지지 않는다
+    expect(dates('여행')).toEqual(['2027-03-01', '2027-01-02']);
     expect(dates('첫만남')).toEqual(['2027-01-02', '2027-03-01']);
+  });
+  it('위젯: 고정한 것보다 오늘인 것이 먼저, 그날이 지나면 다시 고정한 것', () => {
+    const couple = { spaceId: 's', startedOn: null, partner: null } as unknown as CoupleSummary;
+    const t = ((k: string, v?: { label?: string }) => `${k}:${v?.label ?? ''}`) as never;
+    const on = (made: Date, seen: Date) => readWidgetCouple(buildWidgetCouple(couple, '나', list, null, t, made, ALL_AUTO, '여행'), seen);
+    expect(on(today, today).milestone).toMatch(/여행 D-/);
+    expect(on(today, new Date(2027, 0, 2))).toMatchObject({ milestone: 'couple.h_today_is:시험', party: true });
+    expect(on(new Date(2027, 0, 2), new Date(2027, 0, 3)).milestone).toMatch(/여행 D-/);
   });
 });

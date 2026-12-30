@@ -450,7 +450,8 @@ function openNotification(data: Record<string, unknown>, router: ReturnType<type
       break;
     case 'milestone':
       // 기념일 기기 알림(milestoneReminderService) — 당일이면 축하 장면이 있는 홈으로
-      router.push(data['when'] === 'day' ? '/(tabs)' : '/couple/anniversaries');
+      // before = 며칠 전 알림인가. when 은 디데이(110) 전에 예약해 둔 알림의 것
+      router.push(data['before'] === 0 || data['when'] === 'day' ? '/(tabs)' : '/couple/anniversaries');
       break;
     case 'couple_drawing':
       // 상대가 그림을 보냄(092) — 낙서장으로

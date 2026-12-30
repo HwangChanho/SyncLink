@@ -6,7 +6,7 @@
  */
 import i18n from '@/lib/i18n';
 import { getCurrentUserId } from '@/lib/supabase';
-import type { DdayIcon } from '@/constants/ddayIcons';
+import { toDdayIcon, type DdayIcon } from '@/constants/ddayIcons';
 import type { MilestoneAnniversary } from '@/lib/coupleMilestones';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
@@ -134,7 +134,7 @@ export function myPartnerBirthday(list: readonly CoupleAnniversary[] | null): Co
 export async function setPartnerBirthday(spaceId: string, date: string): Promise<void> {
   const old = myPartnerBirthday(await listCoupleAnniversaries(spaceId));
   if (old?.date === date) return;
-  const input = { title: birthdayTitle(spaceId).slice(0, ANNIVERSARY_TITLE_MAX), date, repeatYearly: true, icon: 'gift' as const, partnerBirthday: true };
+  const input = { title: birthdayTitle(spaceId).slice(0, ANNIVERSARY_TITLE_MAX), date, repeatYearly: true, icon: old ? toDdayIcon(old.icon) : ('gift' as const), partnerBirthday: true };
   await (old ? updateAnniversary(old, input) : addAnniversary(spaceId, input));
 }
 

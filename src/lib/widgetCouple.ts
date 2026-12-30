@@ -9,7 +9,7 @@ import type { TFunction } from 'i18next';
 import type { CoupleSummary } from '@/services/coupleService';
 import { daysTogether, formatLocalDate, parseLocalDate } from './coupleDays';
 import { milestoneLabel } from './coupleCalendar';
-import { ALL_AUTO, homeMilestone, nextMilestone, type AutoMilestones, type MilestoneAnniversary } from './coupleMilestones';
+import { ALL_AUTO, homeMilestone, nextMilestone, type AutoMilestones, type Milestone, type MilestoneAnniversary } from './coupleMilestones';
 import { pickQuestionView, type CoupleQuestionState } from './coupleQuestionDay';
 import { questionCardText } from './coupleQuestionText';
 import { dDayFromToday } from './relativeDate';
@@ -31,7 +31,7 @@ export interface WidgetCouple {
   names: string;
   /** 사귄 날 'YYYY-MM-DD' — 아직 안 정했으면 null */
   startedOn: string | null;
-  /** 다가오는 기념일(가까운 순). until = «1주년까지» · today = «오늘은 1주년!» */
+  /** 다가오는 기념일(가까운 순, 고정한 것은 맨 앞). until = «1주년까지» · today = «오늘은 1주년!» */
   milestones: { date: string; until: string; today: string }[];
   /** 질문 상태. dateKey 날에는 today, 그 뒤에는 later(자정이 지나면 새 질문이 열린다) */
   question: { dateKey: string; today: WidgetQuestion; later: WidgetQuestion } | null;
@@ -103,14 +103,21 @@ export function buildWidgetCouple(
   const partnerName = couple.partner ? (couple.partner.nickname || t('couple.q_partner_default')) : null;
 
   const milestones: WidgetCouple['milestones'] = [];
-  let cursor = now;
-  while (milestones.length < MILESTONES_AHEAD) {
-    const picked = homeMilestone(couple.startedOn, anniversaries, cursor, auto, pin);
-    const m = picked && picked.daysLeft < 0 ? nextMilestone(couple.startedOn, anniversaries, cursor, auto) : picked;
-    const date = m && parseLocalDate(m.date);
-    if (!m || !date) break;
+  const add = (m: Milestone | null) => {
+    if (!m || m.daysLeft < 0 || milestones.some((x) => x.date === m.date)) return;
     const label = milestoneLabel(m, t);
     milestones.push({ date: m.date, until: t('couple.h_until', { label }), today: t('couple.h_today_is', { label }) });
+  };
+  // 1. 맨 앞 = 홈에 보일 것(고정한 것). 오늘이 다른 기념일이면 그것 다음에, 내일부터 보일 고정한 것
+  add(homeMilestone(couple.startedOn, anniversaries, now, auto, pin));
+  add(homeMilestone(couple.startedOn, anniversaries, nextDay(now), auto, pin));
+  // 2. 가까운 순 — 고정한 날보다 앞의 기념일도 달력 위젯과 그날의 축하에 쓰인다
+  let cursor = now;
+  for (let i = 0; i < MILESTONES_AHEAD; i++) {
+    const m = nextMilestone(couple.startedOn, anniversaries, cursor, auto);
+    const date = m && parseLocalDate(m.date);
+    if (!date) break;
+    add(m);
     cursor = nextDay(date);
   }
 
@@ -139,7 +146,8 @@ export function readWidgetCouple(
   now: Date,
 ): { days: number | null; milestone: string | null; party: boolean; question: WidgetQuestion | null } {
   const todayKey = formatLocalDate(now);
-  const next = couple.milestones.find((m) => m.date >= todayKey);
+  // 오늘인 것이 고정한 것보다 먼저다
+  const next = couple.milestones.find((m) => m.date === todayKey) ?? couple.milestones.find((m) => m.date >= todayKey);
   const nextDate = next && parseLocalDate(next.date);
   const left = nextDate ? dDayFromToday(nextDate, now) : 0;
   return {
