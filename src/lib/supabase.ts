@@ -33,7 +33,7 @@ import type { Database } from '@/types';
  * AsyncStorage 의 web 폴리필도 localStorage 를 쓰지만, 명시적 분기로
  * 웹 사용자에게 직관적인 동작을 보장하고 SSR safety 도 강화한다.
  */
-const sessionStorage = Platform.OS === 'web' && typeof window !== 'undefined'
+export const sessionStorage = Platform.OS === 'web' && typeof window !== 'undefined'
   ? {
       getItem: (k: string) => Promise.resolve(window.localStorage.getItem(k)),
       setItem: (k: string, v: string) => {

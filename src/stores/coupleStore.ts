@@ -44,6 +44,8 @@ interface CoupleState {
   loadJoinRequests: () => Promise<void>;
   /** 서버에서 다시 읽는다. 실패하면 state = error(이동 규칙은 error 일 때 아무 데도 보내지 않는다) */
   refresh: () => Promise<void>;
+  /** 켤 때 지난번 연결로 먼저 채운다(lib/bootSnapshot) — 이어서 refresh 가 서버 값으로 덮는다 */
+  restore: (seen: Pick<CoupleState, 'couple' | 'couples' | 'waiting'>) => void;
   /** 화면이 방금 시작한 커플로 바로 바꾼다 */
   setCouple: (couple: CoupleSummary) => void;
   /** 기기에 보관된 초대 코드를 읽어 둔다 */
@@ -149,6 +151,11 @@ export const useCoupleStore = create<CoupleState>((set, get) => ({
     if (couple.spaceId === get().couple?.spaceId) return;
     applyCurrent(get(), couple, get().couples);
     set({ couple });
+  },
+  restore: ({ couple, couples, waiting }) => {
+    // 다른 상대와의 일정이 첫 화면에 섞이지 않게(applyCurrent 1 과 같다)
+    setHiddenSpaces(couples.filter((c) => c.spaceId !== couple?.spaceId).map((c) => c.spaceId));
+    set({ couple, couples, waiting, state: 'ready' });
   },
   setCouple: (couple) => {
     const linked = couple.partner !== null;
