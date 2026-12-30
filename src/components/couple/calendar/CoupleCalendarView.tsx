@@ -38,13 +38,15 @@ export interface CoupleCalendarViewProps {
   badge?: ReactNode | undefined;
   /** 머리 바로 아래에 붙일 것(누구와의 캘린더인지) */
   who?: ReactNode | undefined;
+  /** 달력 위에 붙일 것(볼 것이 남은 약속) */
+  plans?: ReactNode | undefined;
   /** 날짜 카드 아래(스크롤 안)에 붙일 것(예시의 «로그인하고…» 버튼) */
   afterDay?: ReactNode | undefined;
   /** 화면 아래 고정(스크롤 밖) — 자연어 입력창 */
   bottom?: ReactNode | undefined;
 }
 
-export function CoupleCalendarView({ monthTitle, grid, day, monthItems, loading, onPrev, onNext, onToday, badge, who, afterDay, bottom }: CoupleCalendarViewProps) {
+export function CoupleCalendarView({ monthTitle, grid, day, monthItems, loading, onPrev, onNext, onToday, badge, who, plans, afterDay, bottom }: CoupleCalendarViewProps) {
   const { t } = useTranslation();
   const draggedAt = useRef(0);
   const markDrag = useCallback(() => { draggedAt.current = Date.now(); }, []);
@@ -74,6 +76,7 @@ export function CoupleCalendarView({ monthTitle, grid, day, monthItems, loading,
           </Pressable>
         </View>
         {who}
+        {plans}
         <SwipeMonth onMove={(delta) => (delta < 0 ? onPrev() : onNext())} onDragEnd={markDrag}>
           <MonthGrid {...grid} onSelect={select} />
         </SwipeMonth>

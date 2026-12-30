@@ -38,6 +38,7 @@ import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useEventStore } from '@/stores/eventStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useTodoStore } from '@/stores/todoStore';
+import { usePlanSignalStore } from '@/stores/planSignalStore';
 import { useAppLockStore } from '@/stores/appLockStore';
 import { authenticate, isBiometricAvailable } from '@/services/appLockService';
 import { clearPin, verifyPin } from '@/services/pinLockService';
@@ -53,6 +54,8 @@ import { useMilestoneReminders } from '@/hooks/useMilestoneReminders';
 import { forgetSpaces } from '@/lib/spaceCache';
 import { clearMilestoneReminders } from '@/services/milestoneReminderService';
 import { useReminderSync } from '@/hooks/useReminderSync';
+import { useBootSnapshot } from '@/hooks/useBootSnapshot';
+import { clearBootSnapshot } from '@/lib/bootSnapshot';
 import { PinPad } from '@/components/common/PinPad';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { GroupGoodbye } from '@/components/couple/GroupGoodbye';
@@ -412,6 +415,9 @@ const lockStyles = StyleSheet.create({
 /** 커플 연결 요청·수락 알림인가(096) */
 const isJoinNotification = (type: unknown) => type === 'couple_join_request' || type === 'couple_join_approved';
 
+/** 약속 요청·답 알림인가(109) */
+const isPlanNotification = (type: unknown) => type === 'couple_date_request' || type === 'couple_date_answer';
+
 /**
  * 누른 알림에 맞는 화면을 연다.
  * @param data   - 알림에 실린 값. 기기 알림은 eventId, 서버 알림은 event_id 로 온다
@@ -462,6 +468,12 @@ function openNotification(data: Record<string, unknown>, router: ReturnType<type
     case 'couple_letter':
       // 상대의 편지가 왔거나 열리는 날이 됨(104)
       router.navigate('/couple/letters');
+      break;
+    case 'couple_date_request':
+    case 'couple_date_answer':
+      // 상대가 약속을 청했거나 답함(109) — 캘린더 맨 위 카드에 보인다. 이미 캘린더면 화면이 다시 읽지 않으니 신호를 준다
+      usePlanSignalStore.getState().ring();
+      router.push('/(tabs)/calendar');
       break;
     case 'couple_location_digest':
       // 30일 동안 위치를 준 내역(095)
@@ -518,9 +530,12 @@ export default function RootLayout() {
   // App lock state. `isEnabled` and `lock` are not referenced here because
   // the LockOverlay now owns biometric/PIN prompting; we only need the
   // `isLocked` boolean for the overlay gate and `unlock`/`hydrate` actions.
-  const { isLocked, unlock, hydrate } = useAppLockStore();
+  const { isLocked, isHydrated: lockKnown, unlock, hydrate } = useAppLockStore();
   /** Track previous AppState to detect background→foreground transitions. */
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+
+  // 지난번 값으로 먼저 그린다 — 서버를 기다리지 않는다
+  useBootSnapshot();
 
   // 강제 업데이트 — 켤 때 한 번 확인한다. 최소 버전보다 낮으면 업데이트 화면이 앱을 덮는다
   const [mustUpdate, setMustUpdate] = useState(false);
@@ -690,6 +705,13 @@ export default function RootLayout() {
       // 멈춤과 동일 메커니즘.
       useLoginPromptStore.getState().close();
       if (session) {
+        // 지난번 값과 다른 계정이면 그 값을 치우고 처음부터 읽는다
+        const seen = useAuthStore.getState().user;
+        if (seen && seen.id !== session.userId) {
+          useCoupleStore.getState().reset();
+          setUser(null);
+          setLoading(true);
+        }
         const lookup = await getUserProfile(session.userId);
         if (lookup.kind === 'found') {
           setUser(lookup.row); // also sets isLoading = false
@@ -709,6 +731,7 @@ export default function RootLayout() {
         // (2026-06-07 실측 "탈퇴하고 재로그인해도 그대로 남음" — 재설치 없이 깨끗해지게).
         // 탭이 떠 있지 않으면 coupleStore.reset 이 불리지 않는다 → 상대별로 들고 있던 값은 여기서도 지운다
         forgetSpaces();
+        void clearBootSnapshot();
         clearMilestoneReminders().catch((err) => { void logError({ context: 'rootLayout.clearMilestoneReminders', error: err }); });
         useEventStore.setState({ eventsByDate: {}, fetchedDateKeys: new Set() });
         useTodoStore.setState({ todos: [], notes: [] });
@@ -822,9 +845,10 @@ export default function RootLayout() {
       openNotification(notification.data ?? {}, router);
     };
     const cleanup = setupNotificationHandlers(
-      // 앱을 보고 있을 때: 띄우는 일은 시스템이 한다. 연결 요청·수락이면 커플 정보만 다시 읽는다
+      // 앱을 보고 있을 때: 띄우는 일은 시스템이 한다. 연결 요청·수락이면 커플 정보만, 약속이면 약속만 다시 읽는다
       (notification) => {
         if (isJoinNotification(notification.data?.['type'])) void useCoupleStore.getState().refresh();
+        if (isPlanNotification(notification.data?.['type'])) usePlanSignalStore.getState().ring();
       },
       open,
     );
@@ -961,7 +985,8 @@ export default function RootLayout() {
           top of the Stack so the user never sees the default-route Home
           screen flash before useAuthGuard's redirect lands.
         */}
-        {(!routingReady || !fontsLoaded) && (
+        {/* 잠금 설정을 읽기 전에는 걷지 않는다 — 지난번 값으로 바로 뜨는 홈이 잠금보다 먼저 보이지 않게 */}
+        {(!routingReady || !fontsLoaded || !lockKnown) && (
           <AppSplash>
             {/* 2026-11-27: 서버 연결 안내 — 부팅이 끝나면 로딩 화면과 함께 사라진다 */}
             {bootNoticeVisible && <BootConnectionNotice onRetry={() => { void reloadApp(); }} />}

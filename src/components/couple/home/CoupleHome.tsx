@@ -11,6 +11,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useCoupleHome } from '@/hooks/useCoupleHome';
+import { useDatePlans } from '@/hooks/useDatePlans';
 import { useCoupleLocation } from '@/hooks/useCoupleLocation';
 import { calendarWindow } from '@/lib/calendarRange';
 import { formatLocalDate } from '@/lib/coupleDays';
@@ -26,6 +27,7 @@ import { withWait } from '@/stores/waitStore';
 import { FreeBannerAd } from '@/components/ads/FreeBannerAd';
 import { LocationCard } from '@/components/couple/location/LocationCard';
 import { TermsNotice } from '@/components/couple/location/TermsNotice';
+import { PlanCards } from '@/components/couple/plan/PlanCards';
 import { SwitchPartnerSheet } from '@/components/couple/SwitchPartnerSheet';
 import { CoupleHomeView } from './CoupleHomeView';
 import { LetterCard } from './LetterCard';
@@ -56,6 +58,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
   const partnerName = couple.partner ? (couple.partner.nickname || t('couple.q_partner_default')) : null;
 
   const home = useCoupleHome(couple.spaceId, couple.startedOn);
+  const { plans, reload: reloadPlans } = useDatePlans(partnerName ? couple.spaceId : null);
   const { value: where, wasOn } = useCoupleLocation(couple.spaceId);
 
   // ── 오늘 일정·할 일(기존 store — 캘린더와 같은 값) ─────────────────────────
@@ -153,9 +156,9 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     loadToday();
-    await Promise.all([home.reload(), refreshCouple()]);
+    await Promise.all([home.reload(), reloadPlans(), refreshCouple()]);
     setRefreshing(false);
-  }, [loadToday, home, refreshCouple]);
+  }, [loadToday, home, reloadPlans, refreshCouple]);
 
   return (
     <>
@@ -172,6 +175,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       todayLoading={!todayRead}
       photos={home.photos}
       savingDate={savingDate}
+      plans={partnerName && <PlanCards spaceId={couple.spaceId} partnerName={partnerName} plans={plans} reload={reloadPlans} onBooked={loadToday} />}
       mood={partnerName && home.moods ? (
         <MoodRow
           {...currentMoods(home.moods, me?.id, new Date())}

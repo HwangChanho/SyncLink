@@ -44,7 +44,7 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved' | 'couple_mood' | 'couple_draw_call' | 'couple_letter' | 'couple_answer' | 'couple_photo';
+type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved' | 'couple_mood' | 'couple_draw_call' | 'couple_letter' | 'couple_answer' | 'couple_photo' | 'couple_date_request' | 'couple_date_answer';
 
 /** 받는 사람 앱 언어(users.locale, 085) — null 이면 한국어 */
 type PushLocale = 'ko' | 'en' | 'ja' | 'zh';
@@ -68,6 +68,12 @@ interface QueueRow {
     open_on?: string;
     /** couple_answer — 받는 사람도 이미 답해서 둘의 답이 열렸나 */
     opened?: boolean;
+    /** couple_date_request·couple_date_answer — 청한 날 'YYYY-MM-DD'(청한 사람 달력) */
+    day?: string;
+    /** couple_date_answer — 좋다고 했나 */
+    ok?: boolean;
+    /** couple_date_answer — 안 되는 이유를 적었나(글은 싣지 않는다) */
+    has_reason?: boolean;
   };
   retry_count: number;
 }
@@ -318,6 +324,47 @@ function buildCouplePhoto(name: string | undefined, locale: PushLocale): { title
   }
 }
 
+/** 약속 알림의 본문 «1월 9일 · 영화 보기». 달력 날짜라 시간대로 바꾸지 않는다 */
+function planLine(payload: QueueRow['payload'], locale: PushLocale): string {
+  const day = payload.day && new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${payload.day}T00:00:00Z`));
+  return [day, payload.title?.trim()].filter(Boolean).join(' · ');
+}
+
+/** 상대가 약속을 청했다(109 send_couple_date_request). */
+function buildDateRequest(name: string | undefined, payload: QueueRow['payload'], locale: PushLocale): { title: string; body: string } {
+  const body = planLine(payload, locale);
+  switch (locale) {
+    case 'en':
+      return { title: `${name || 'Your partner'} wants to make plans 📅`, body };
+    case 'ja':
+      return { title: `${name ? name + 'さん' : '相手'}から約束のお誘いです 📅`, body };
+    case 'zh':
+      return { title: `${name || '对方'} 想和你约个时间 📅`, body };
+    default:
+      return { title: `${name ? `${name}님이` : '상대가'} 약속을 잡고 싶어 해요 📅`, body };
+  }
+}
+
+/**
+ * 청한 약속에 답이 왔다(109 answer_couple_date_request).
+ * 안 되는 이유는 잠금화면에 보이지 않게 싣지 않고, 적었다는 것만 알린다.
+ */
+function buildDateAnswer(name: string | undefined, payload: QueueRow['payload'], locale: PushLocale): { title: string; body: string } {
+  const ok = payload.ok === true;
+  const line = planLine(payload, locale);
+  const why = payload.has_reason === true;
+  switch (locale) {
+    case 'en':
+      return { title: ok ? `${name || 'Your partner'} said yes 💛` : `${name || 'Your partner'} can't make it this time`, body: why ? `${line} · Tap to see why` : line };
+    case 'ja':
+      return { title: ok ? `${name ? name + 'さん' : '相手'}がOKしました 💛` : `${name ? name + 'さん' : '相手'}は今回は難しいそうです`, body: why ? `${line} · タップして理由を見る` : line };
+    case 'zh':
+      return { title: ok ? `${name || '对方'} 答应了 💛` : `${name || '对方'} 这次不方便`, body: why ? `${line} · 点击查看原因` : line };
+    default:
+      return { title: ok ? `${name ? `${name}님이` : '상대가'} 좋다고 했어요 💛` : `${name ? `${name}님이` : '상대가'} 이번엔 어렵대요`, body: why ? `${line} · 눌러서 이유 보기` : line };
+  }
+}
+
 /**
  * 큐 한 줄의 알림 제목·본문을 받는 사람 언어로 만든다.
  * @param row    - 보낼 줄
@@ -363,6 +410,10 @@ function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body:
       return buildCoupleAnswer(name, row.payload.opened === true, locale);
     case 'couple_photo':
       return buildCouplePhoto(name, locale);
+    case 'couple_date_request':
+      return buildDateRequest(name, row.payload, locale);
+    case 'couple_date_answer':
+      return buildDateAnswer(name, row.payload, locale);
   }
 }
 
