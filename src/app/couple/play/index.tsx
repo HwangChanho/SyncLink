@@ -15,7 +15,7 @@ const GAMES: readonly PlayGame[] = [
   { key: 'telepathy', path: '/couple/play/telepathy', icon: <TelepathyArt />, label: 'couple.pl_tele', sub: 'couple.pl_tele_sub' },
   { key: 'who', path: '/couple/play/who', icon: <SpinArt />, label: 'couple.pl_who', sub: 'couple.pl_who_sub' },
   { key: 'missions', path: '/couple/play/missions', icon: <CardsArt />, label: 'couple.pl_mission', sub: 'couple.pl_mission_sub' },
-  ...(CHIP_ENTRY ? [CHIP_ENTRY] : []),
+  CHIP_ENTRY,
 ];
 
 export default function PlayScreen() {
