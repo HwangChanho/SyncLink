@@ -29,7 +29,7 @@ import Constants from 'expo-constants';
 // 'expo-file-system/legacy' 서브패스로 이동. 동작 동일 유지 위해 legacy 진입점 사용.
 import * as FileSystem from 'expo-file-system/legacy';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
-import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase';
+import { hasStoredSession, supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase';
 import { logError } from '@/lib/errorLogger';
 import { t } from '@/lib/i18n';
 import { captureMessage } from '@/lib/sentry';
@@ -1226,7 +1226,13 @@ export async function refreshSession(): Promise<AuthSession> {
 export function onAuthStateChange(
   callback: (session: AuthSession | null) => void,
 ): () => void {
-  const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+  const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'INITIAL_SESSION' && !session) {
+      // 망이 끊긴 채 켜면 약 30초 뒤 «세션 없음»이 온다 — 로그인은 기기에 그대로 있다. 로그아웃으로 다루지 않고
+      // 기다린다: 망이 돌아오면 TOKEN_REFRESHED 가 온다(서버가 거절한 세션이면 supabase-js 가 먼저 지운다)
+      void hasStoredSession().then((kept) => { if (!kept) callback(null); });
+      return;
+    }
     callback(session ? toAuthSession(session) : null);
   });
 

@@ -63,6 +63,7 @@ jest.mock('@/lib/supabase', () => ({
   // so the tests don't depend on babel's inline-env-vars behavior.
   SUPABASE_URL: 'https://test.supabase.co',
   SUPABASE_ANON_KEY: 'test-anon-key',
+  hasStoredSession: jest.fn(async () => false),
   supabase: {
     auth: {
       signInWithIdToken: jest.fn(),
@@ -114,7 +115,7 @@ import * as WebBrowser from 'expo-web-browser';
 // 2026-08-15~ Kakao 는 네이티브 SDK 로 로그인한다(카카오톡 앱으로 전환).
 // 실제 mock 은 jest.setup.js 에 있고, 여기서는 반환값만 테스트별로 덮어쓴다.
 import { login as kakaoNativeLogin } from '@react-native-kakao/user';
-import { supabase } from '@/lib/supabase';
+import { hasStoredSession, supabase } from '@/lib/supabase';
 import { logError } from '@/lib/errorLogger';
 import {
   signInWithGoogle,
@@ -861,6 +862,24 @@ describe('authService', () => {
   // ══════════════════════════════════════════════════════════════════════════
 
   describe('onAuthStateChange', () => {
+    it('켤 때 세션이 없다고 와도, 기기에 남아 있으면(망 끊김) 로그아웃으로 알리지 않는다', async () => {
+      let emit: (event: string, session: null) => void = () => undefined;
+      (supabase.auth.onAuthStateChange as jest.Mock).mockImplementation((cb) => {
+        emit = cb;
+        return { data: { subscription: { unsubscribe: jest.fn() } } };
+      });
+      const callback = jest.fn();
+      onAuthStateChange(callback);
+      jest.mocked(hasStoredSession).mockResolvedValueOnce(true);
+      emit('INITIAL_SESSION', null);
+      await Promise.resolve();
+      expect(callback).not.toHaveBeenCalled();
+      emit('INITIAL_SESSION', null); // 남은 것이 없으면 로그인 안 한 사람
+      await Promise.resolve(); await Promise.resolve();
+      emit('SIGNED_OUT', null);
+      expect(callback.mock.calls).toEqual([[null], [null]]);
+    });
+
     it('supabase.auth.onAuthStateChange에 콜백 등록 확인', () => {
       (supabase.auth.onAuthStateChange as jest.Mock).mockReturnValue({
         data: { subscription: { unsubscribe: jest.fn() } },

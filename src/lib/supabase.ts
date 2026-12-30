@@ -81,6 +81,14 @@ if (!supabaseUrl || !supabaseAnonKey) {
 export const SUPABASE_URL = supabaseUrl ?? '';
 export const SUPABASE_ANON_KEY = supabaseAnonKey ?? '';
 
+/** 로그인 세션을 두는 열쇠 — supabase-js 의 기본 이름과 같다(바꾸면 모두 로그아웃된다) */
+const AUTH_KEY = `sb-${supabaseUrl ? new URL(supabaseUrl).hostname.split('.')[0] : ''}-auth-token`;
+
+/** 이 기기에 로그인 세션이 남아 있나(만료됐어도 true) */
+export async function hasStoredSession(): Promise<boolean> {
+  return (await sessionStorage.getItem(AUTH_KEY).catch(() => null)) !== null;
+}
+
 export const supabase = createClient<Database>(supabaseUrl ?? '', supabaseAnonKey ?? '', {
   auth: {
     // Native: SecureStore(secureSessionStorage) / Web: localStorage (위 sessionStorage 어댑터)
