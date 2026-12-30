@@ -34,6 +34,19 @@ export function monthWeeks(year: number, month0: number): MonthCell[][] {
 }
 
 /**
+ * 달력에 그릴 주들 — monthWeeks 의 빈칸을 앞뒤 달 날짜로 채운다(그 칸은 MonthGrid 가 흐리게 그린다).
+ *
+ * @param year   - 연도
+ * @param month0 - 달(0 = 1월)
+ * @returns 주(늘 7칸) 배열. 주의 수는 monthWeeks 와 같다
+ */
+export function gridWeeks(year: number, month0: number): string[][] {
+  const lead = new Date(year, month0, 1).getDay();
+  return monthWeeks(year, month0).map((_, wi) =>
+    Array.from({ length: 7 }, (_, ci) => formatLocalDate(new Date(year, month0, 1 - lead + wi * 7 + ci))));
+}
+
+/**
  * 달을 n 만큼 옮긴다.
  *
  * @param year   - 연도
@@ -59,7 +72,7 @@ export function milestoneLabel(m: DayMilestone, t: TFunction): string {
   return m.title ?? '';
 }
 
-// ─── 여러 날 일정의 줄 ────────────────────────────────────────────────────────
+// ─── 일정의 줄 ────────────────────────────────────────────────────────
 
 /** 한 주에 겹쳐 그리는 줄 수 — 넘치는 일정은 점으로 */
 export const MAX_LANES = 3;
@@ -96,14 +109,13 @@ function uniqueEvents(keys: readonly MonthCell[], eventsByDate: Record<string, E
 }
 
 /**
- * 한 주의 줄들. 먼저 시작한 일정이 위, 같은 날 시작이면 긴 것이 위.
- * @param week         - monthWeeks 의 한 주
+ * 한 주의 줄들 — 하루짜리도 제목이 보이게 한 칸 줄로. 먼저 시작한 일정이 위, 같은 날 시작이면 긴 것이 위.
+ * @param week         - gridWeeks 의 한 주
  * @param eventsByDate - 날짜 → 그날 일정
  */
 export function weekBars(week: readonly MonthCell[], eventsByDate: Record<string, EventSummary[]>): WeekBar[] {
   const spans = uniqueEvents(week, eventsByDate)
     .map((event) => ({ event, ...eventDays(event) }))
-    .filter((s) => s.first !== s.last)
     .sort((a, b) => a.first.localeCompare(b.first) || b.last.localeCompare(a.last));
   /** 줄마다 마지막으로 찬 칸 */
   const filled: number[] = [];

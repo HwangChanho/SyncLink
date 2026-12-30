@@ -1,6 +1,6 @@
 /** 여러 날 일정의 줄 · 점 · 이 달 목록 · 며칠 늘리기 · 고른 색 */
 import { CRAYON } from '@/constants/coupleTheme';
-import { dayDots, monthEvents, monthWeeks, weekBars } from '@/lib/coupleCalendar';
+import { dayDots, gridWeeks, monthEvents, monthWeeks, weekBars } from '@/lib/coupleCalendar';
 import { coveredDays, formatLocalDate } from '@/lib/coupleDays';
 import { letterCounts, type CoupleLetter } from '@/lib/coupleLetter';
 import { eventTint, pickedColor } from '@/lib/eventColor';
@@ -45,9 +45,19 @@ describe('weekBars', () => {
     expect(dayDots(map['2027-01-04']!, bars, [])).toEqual([CRAYON.coral]);
   });
 
-  it('하루짜리와 자정을 넘긴 밤 약속은 줄이 아니다', () => {
+  it('하루짜리와 자정을 넘긴 밤 약속은 한 칸 줄', () => {
     const map = byDate([ev('하루', day(0, 4), end(0, 4)), ev('밤', new Date(2027, 0, 5, 22), new Date(2027, 0, 6, 1), { allDay: false })]);
-    expect(weekBars(weeks[1]!, map)).toEqual([]);
+    expect(weekBars(weeks[1]!, map).map((b) => [b.id, b.from, b.to, b.lane])).toEqual([['하루', 1, 1, 0], ['밤', 2, 2, 0]]);
+  });
+
+  it('같은 날 시작이면 여러 날 일정이 하루짜리보다 위', () => {
+    const map = byDate([ev('하루', day(0, 4), end(0, 4)), ev('여행', day(0, 4), end(0, 6))]);
+    expect(weekBars(weeks[1]!, map).map((b) => [b.id, b.lane])).toEqual([['여행', 0], ['하루', 1]]);
+  });
+
+  it('달이 바뀌는 주에서도 앞 달부터 이어진다', () => {
+    const map = byDate([ev('작년부터', new Date(2026, 11, 30), end(0, 2))]);
+    expect(weekBars(gridWeeks(2027, 0)[0]!, map)).toEqual([expect.objectContaining({ from: 3, to: 6, starts: true, ends: true })]);
   });
 });
 

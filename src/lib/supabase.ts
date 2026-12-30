@@ -117,8 +117,11 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
 /**
  * Helper to get the currently authenticated user ID.
  * Returns null if not logged in.
+ *
+ * 기기에 있는 로그인 표에서 읽는다. getUser() 는 부를 때마다 서버에 다녀와(실측 약 0.45초) 모든 읽기가 그만큼 늦었다.
+ * 이 id 는 «누구 것을 물을지»에만 쓴다 — 볼 수 있는지·고칠 수 있는지는 서버가 토큰으로 다시 가린다(RLS).
  */
 export async function getCurrentUserId(): Promise<string | null> {
-  const { data: { user } } = await supabase.auth.getUser();
-  return user?.id ?? null;
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.user.id ?? null;
 }

@@ -13,7 +13,7 @@ import { CoupleCalendarView } from '@/components/couple/calendar/CoupleCalendarV
 import type { CalendarItem } from '@/components/couple/calendar/CalendarRow';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CRAYON } from '@/constants/coupleTheme';
-import { milestoneLabel, monthWeeks } from '@/lib/coupleCalendar';
+import { gridWeeks, milestoneLabel } from '@/lib/coupleCalendar';
 import { demoPhotoDates, demoStartedOn } from '@/lib/coupleDemo';
 import { formatLocalDate } from '@/lib/coupleDays';
 import { milestonesInMonth } from '@/lib/coupleMilestones';
@@ -80,7 +80,7 @@ export function CalendarDemo() {
         </View>
       )}
       grid={{
-        weeks: monthWeeks(demo.year, demo.month0), todayKey: demo.todayKey, selectedKey: demo.todayKey,
+        weeks: gridWeeks(demo.year, demo.month0), month: demo.todayKey.slice(0, 7), todayKey: demo.todayKey, selectedKey: demo.todayKey,
         dots: demo.dots, bars: [], covers: demo.covers, marks, onSelect: prompt,
       }}
       day={{

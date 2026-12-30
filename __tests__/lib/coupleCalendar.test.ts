@@ -2,7 +2,7 @@
  * 둘의 캘린더 계산 — 달력 칸(monthWeeks·shiftMonth)과 한 달 기념일(milestonesInMonth).
  * 세는 법은 둘의 홈 «다음 기념일»과 같아야 한다(사귄 날 = 1일).
  */
-import { monthWeeks, shiftMonth } from '@/lib/coupleCalendar';
+import { gridWeeks, monthWeeks, shiftMonth } from '@/lib/coupleCalendar';
 import { milestonesInMonth } from '@/lib/coupleMilestones';
 
 describe('monthWeeks', () => {
@@ -17,6 +17,19 @@ describe('monthWeeks', () => {
     const weeks = monthWeeks(2026, 1);
     expect(weeks).toHaveLength(4);
     expect(weeks.every((w) => w.length === 7 && w.every((c) => c != null))).toBe(true);
+  });
+});
+
+describe('gridWeeks', () => {
+  it('빈칸을 앞뒤 달 날짜로 채운다 — 해를 넘어도, 주의 수는 그대로', () => {
+    const weeks = gridWeeks(2026, 11);
+    expect(weeks).toHaveLength(5);
+    expect(weeks[0]).toEqual(['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
+    expect(weeks[4]?.slice(4)).toEqual(['2026-12-31', '2027-01-01', '2027-01-02']);
+  });
+
+  it('딱 떨어지는 달은 앞뒤 달이 안 보인다', () => {
+    expect(gridWeeks(2026, 1)).toEqual(monthWeeks(2026, 1));
   });
 });
 

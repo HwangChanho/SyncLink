@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useCoupleHome } from '@/hooks/useCoupleHome';
 import { useCoupleLocation } from '@/hooks/useCoupleLocation';
-import { getViewRange } from '@/lib/calendarRange';
+import { calendarWindow } from '@/lib/calendarRange';
 import { formatLocalDate } from '@/lib/coupleDays';
 import { currentMoods, type Mood } from '@/lib/coupleMood';
 import * as coupleService from '@/services/coupleService';
@@ -67,13 +67,12 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
   const fetchTodos = useTodoStore((s) => s.fetchTodos);
   const toggleTodo = useTodoStore((s) => s.toggleTodo);
 
-  /** 오늘 + 캘린더 첫 화면(주·월) 범위를 미리 읽는다 — 옛 홈과 같은 이유(캘린더 첫 진입이 늦던 문제) */
+  /** 오늘 + 캘린더 첫 화면 범위를 미리 읽는다 — 옛 홈과 같은 이유(캘린더 첫 진입이 늦던 문제) */
   const loadToday = useCallback(() => {
     // 할 일은 내 것 + 커플 공간에 공유된 상대 것(둘의 할 일 — LEAD 12-21)
     const now = new Date();
-    // 이번 주는 늘 다시 읽는다 — 상대가 바꾼 오늘 일정이 보이게(store 는 읽은 날을 건너뛴다)
-    void fetchEvents(getViewRange(now, 'week'), { force: true });
-    void fetchEvents(getViewRange(now, 'month'));
+    // 늘 다시 읽는다 — 상대가 바꾼 오늘 일정이 보이게(store 는 읽은 날을 건너뛴다)
+    void fetchEvents(calendarWindow(now.getFullYear(), now.getMonth()), { force: true });
     const { start, end } = todayRange();
     void fetchTodos({ contentType: 'todo', dueAfter: start, dueBefore: end, withSpaceId: couple.spaceId });
   }, [fetchEvents, fetchTodos, couple.spaceId]);

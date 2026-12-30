@@ -2,8 +2,9 @@
  * MonthGrid — 둘의 캘린더 달력 한 장(2.0 · 시안 docs/design/couple-2.0 «둘의 캘린더»).
  *
  * 칸 하나 = 날짜 숫자(오늘 = 코랄 손그림 동그라미 · 고른 날 = 형광펜 동그라미 · 기념일 = 코랄 숫자)
- *          → 여러 날 일정의 줄(제목이 적힌 띠) → 그날 사진 한 장(없으면 기념일 이름)
- *          → 하루짜리 일정·할 일의 색 점(색을 안 골랐으면 코랄 = 나 · 하늘 = 상대).
+ *          → 일정의 줄(제목이 적힌 띠 · 여러 날이면 이어진다) → 그날 사진 한 장(없으면 기념일 이름)
+ *          → 할 일과 줄이 모자란 일정의 색 점(색을 안 골랐으면 코랄 = 나 · 하늘 = 상대).
+ * 앞뒤 달의 날짜도 채우고 흐리게 그린다 — 달이 바뀌는 주의 일정이 끊기지 않게(12-30 LEAD).
  * 칸을 누르면 그날을 고른다(아래 날짜 카드가 바뀐다). 그리기만 하고 데이터는 받는다.
  */
 import { useMemo } from 'react';
@@ -12,12 +13,13 @@ import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
-import type { MonthCell, WeekBar } from '@/lib/coupleCalendar';
+import { parseLocalDate } from '@/lib/coupleDays';
+import type { WeekBar } from '@/lib/coupleCalendar';
 
-/** 칸 높이 — 사진·기념일 이름이 있는 주 / 숫자와 점뿐인 주(낮게 그려 아래 «이 달 일정»이 올라오게). 여러 날 일정의 줄은 여기에 더해진다 */
+/** 칸 높이 — 사진·기념일 이름이 있는 주 / 숫자와 점뿐인 주(낮게 그려 아래 «이 달 일정»이 올라오게). 일정의 줄은 여기에 더해진다 */
 const TALL = 64;
 const SHORT = 48;
-/** 줄(여러 날 일정) 하나의 자리 높이 · 줄이 시작하는 높이(숫자 바로 아래) */
+/** 줄(일정) 하나의 자리 높이 · 줄이 시작하는 높이(숫자 바로 아래) */
 const LANE = 18;
 const LANES_TOP = 30;
 /** 사진 칸 크기 */
@@ -26,15 +28,17 @@ const COVER = 26;
 const TILE_COLORS = [CRAYON.coral, CRAYON.sky, CRAYON.butter] as const;
 
 export interface MonthGridProps {
-  /** 주들(monthWeeks) */
-  weeks: MonthCell[][];
+  /** 주들(gridWeeks) — 앞뒤 달 날짜까지 7칸씩 */
+  weeks: string[][];
+  /** 보는 달 'YYYY-MM' — 이 달이 아닌 칸은 흐리게 */
+  month: string;
   /** 오늘 'YYYY-MM-DD' */
   todayKey: string;
   /** 고른 날 'YYYY-MM-DD' */
   selectedKey: string;
-  /** 날짜 → 하루짜리 일정·할 일의 점 색들(dayDots) */
+  /** 날짜 → 점 색들(dayDots) */
   dots: Record<string, string[]>;
-  /** 주마다 여러 날 일정의 줄(weekBars) — weeks 와 같은 순서 */
+  /** 주마다 일정의 줄(weekBars) — weeks 와 같은 순서 */
   bars: WeekBar[][];
   /** 날짜 → 그날 사진 주소. 값이 null 이면 «사진은 있는데 주소 없음»(예시) → 색 면 */
   covers: Record<string, string | null>;
@@ -44,7 +48,7 @@ export interface MonthGridProps {
   onSelect: (key: string) => void;
 }
 
-export function MonthGrid({ weeks, todayKey, selectedKey, dots, bars, covers, marks, onSelect }: MonthGridProps) {
+export function MonthGrid({ weeks, month, todayKey, selectedKey, dots, bars, covers, marks, onSelect }: MonthGridProps) {
   const { i18n } = useTranslation();
 
   // 요일 머리 — 일요일부터(1970-01-04 가 일요일). 언어에 맞는 가장 짧은 이름
@@ -52,6 +56,8 @@ export function MonthGrid({ weeks, todayKey, selectedKey, dots, bars, covers, ma
     const fmt = new Intl.DateTimeFormat(i18n.language, { weekday: 'narrow' });
     return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(1970, 0, 4 + i)));
   }, [i18n.language]);
+  /** 앞뒤 달 칸을 읽어 줄 이름(«11월 30일») — 숫자만으로는 이 달 날짜와 헷갈린다 */
+  const otherDay = useMemo(() => new Intl.DateTimeFormat(i18n.language, { month: 'long', day: 'numeric' }), [i18n.language]);
 
   return (
     <View testID="couple-cal-grid">
@@ -63,14 +69,15 @@ export function MonthGrid({ weeks, todayKey, selectedKey, dots, bars, covers, ma
       {weeks.map((week, wi) => {
         const lines = bars[wi] ?? [];
         const lanes = Math.max(0, ...lines.map((b) => b.lane + 1));
-        const tall = week.some((key) => key != null && (key in covers || marks[key] != null));
+        const tall = week.some((key) => key in covers || marks[key] != null);
+        // 앞뒤 달 칸은 첫 주의 앞쪽이거나 마지막 주의 뒤쪽 — 한 덩어리로 이어져 있다
+        const others = week.flatMap((key, i) => (key.startsWith(month) ? [] : [i]));
         const height = { height: (tall ? TALL : SHORT) + lanes * LANE };
         return (
         <View key={wi} style={styles.weekRow}>
-          {Array.from({ length: 7 }, (_, ci) => {
-            const key = week[ci] ?? null;
-            if (key == null) return <View key={ci} style={[styles.cell, height]} />;
+          {week.map((key) => {
             const day = Number(key.slice(8, 10));
+            const name = key.startsWith(month) ? String(day) : otherDay.format(parseLocalDate(key) ?? undefined);
             const mark = marks[key];
             const hasCover = key in covers;
             const cover = covers[key] ?? null;
@@ -79,12 +86,12 @@ export function MonthGrid({ weeks, todayKey, selectedKey, dots, bars, covers, ma
             const isSelected = key === selectedKey;
             return (
               <Pressable
-                key={ci}
+                key={key}
                 style={[styles.cell, height]}
                 onPress={() => onSelect(key)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
-                accessibilityLabel={mark ? `${day} · ${mark}` : String(day)}
+                accessibilityLabel={mark ? `${name} · ${mark}` : name}
                 testID={`couple-cal-day-${key}`}
               >
                 <View style={[styles.num, isSelected && styles.numSelected, isToday && styles.numToday]}>
@@ -120,10 +127,17 @@ export function MonthGrid({ weeks, todayKey, selectedKey, dots, bars, covers, ma
             >
               {/* 글씨가 읽히게 색을 옅게 깐다 */}
               <View style={[styles.barFill, { backgroundColor: `${b.tint}99` }, b.starts && styles.barStart, b.ends && styles.barEnd]}>
-                <Text style={styles.barText} numberOfLines={1}>{b.title}</Text>
+                <Text style={styles.barText} numberOfLines={1} ellipsizeMode="clip">{b.title}</Text>
               </View>
             </View>
           ))}
+          {/* 앞뒤 달 칸 위에 종이색을 얇게 덮어 숫자·줄·점·사진을 함께 흐리게 */}
+          {others[0] !== undefined && (
+            <View
+              style={[styles.veil, { left: `${(others[0] / 7) * 100}%`, width: `${(others.length / 7) * 100}%` }]}
+              testID="couple-cal-other-month"
+            />
+          )}
         </View>
         );
       })}
@@ -143,10 +157,11 @@ const styles = StyleSheet.create({
   cover: { width: COVER, height: COVER, borderRadius: 6, borderWidth: 2, borderColor: '#FFFFFF' },
   markText: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 11, lineHeight: 13, color: CRAYON.coral, maxWidth: '100%' },
   bar: { position: 'absolute', height: LANE - 2, pointerEvents: 'none' },
-  barFill: { flex: 1, justifyContent: 'center', paddingHorizontal: 5, overflow: 'hidden' },
+  barFill: { flex: 1, justifyContent: 'center', paddingHorizontal: 3, overflow: 'hidden' },
   barStart: { marginLeft: 2, borderTopLeftRadius: 5, borderBottomLeftRadius: 5 },
   barEnd: { marginRight: 2, borderTopRightRadius: 5, borderBottomRightRadius: 5 },
   barText: { fontSize: 11, lineHeight: 14, color: CRAYON.ink },
+  veil: { position: 'absolute', top: 0, bottom: 0, backgroundColor: CRAYON.paper, opacity: 0.6, pointerEvents: 'none' },
   dots: { flexDirection: 'row', gap: 3, height: 6 },
   dot: { width: 6, height: 6, borderRadius: 3 },
 });

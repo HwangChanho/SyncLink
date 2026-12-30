@@ -100,20 +100,17 @@ function toEvent(
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /**
- * Fetch all events visible to the current user within a date range.
+ * 기간 안에서 내가 볼 수 있는 일정(내 것 + 상대가 공유한 것).
  *
- * Strategy:
- *  1. Fetch the user's own events in range.
- *  2. Get the user's space memberships (to know which shared events to include).
- *  3. Fetch event_shares for those spaces, then fetch the actual events.
- *  4. Merge own + shared, sort by startAt.
+ * 어떤 일정을 볼 수 있는지는 서버가 가린다(RLS events_select_own · events_select_shared).
+ * 그래서 «내 일정 → 소속 → 공유 목록 → 상대 일정 → 색 → 이름»을 차례로 묻지 않고 세 가지를 동시에 묻는다.
+ * (차례로 물을 때는 달을 넘길 때마다 다섯 번을 오가 약 1초가 걸렸다 — 12-30 실측)
  *
- * Color assignment (ADR-014 / IDEA-012):
- *  - Own events: event.color or getMemberColor(0) (golden-angle hue 0)
- *  - Shared events: event owner's space_members.color, fallback getMemberColor(1)
+ * 색(ADR-014): 일정에 고른 색 → 없으면 내 것은 getMemberColor(0), 상대 것은 그 사람의 space_members.color.
  *
- * @param range - Inclusive start and end dates
- * @returns EventSummary[] sorted by startAt
+ * @param range - 시작·끝(양 끝 포함)
+ * @returns 시작 순 EventSummary[]. 지금 보고 있지 않은 상대와의 일정은 뺀다(097)
+ * @throws 로그인 전이거나 일정을 못 읽으면
  */
 export async function getEventsInRange(range: DateRange): Promise<EventSummary[]> {
   const userId = await getCurrentUserId();
@@ -124,122 +121,36 @@ export async function getEventsInRange(range: DateRange): Promise<EventSummary[]
 
   // v1.2.9 — 반복 일정은 start_at 이 range 이전이라도 occurrence 가 range
   // 안에 떨어질 수 있어 별도 OR 절로 포함. 단 repeat_until 가 range.start
-  // 이전이면 제외 (이미 끝난 반복). 내 일정·공유 일정이 같은 조건을 쓴다 —
-  // 공유 쪽에 빠져 있어 상대의 반복 일정은 첫 회만 보였다(12-21).
+  // 이전이면 제외 (이미 끝난 반복).
   const inRange =
     `and(start_at.lte.${endIso},end_at.gte.${startIso}),` +
     `and(repeat_type.neq.none,start_at.lte.${endIso},or(repeat_until.is.null,repeat_until.gte.${startIso}))`;
 
-  // ─── 1. Own events in range ─────────────────────────────────────────────
-  const { data: ownRows, error: ownError } = await supa
-    .from('events')
-    .select('*')
-    .eq('user_id', userId)
-    .or(inRange)
-    .order('start_at') as { data: EventRow[] | null; error: Error | null };
-
-  if (ownError) throw ownError;
-
-  const ownSummaries: EventSummary[] = (ownRows ?? []).map(row =>
-    toEventSummary(row, true, getMemberColor(0)),
-  );
-  const ownEventIds = new Set(ownSummaries.map(e => e.id));
-
-  // ─── 2. Space memberships ──────────────────────────────────────────────
-  const { data: myMemberships, error: memberError } = await supa
-    .from('space_members')
-    .select('space_id, color')
-    .eq('user_id', userId) as {
-      data: { space_id: string; color: string }[] | null;
-      error: Error | null;
-    };
-
-  if (memberError) throw memberError;
-
-  const mySpaceIds = (myMemberships ?? []).map(m => m.space_id);
-  if (mySpaceIds.length === 0) return ownSummaries;
-
-  // ─── 3. Event IDs shared to my spaces ─────────────────────────────────
-  const { data: sharedRefs, error: shareError } = await supa
-    .from('event_shares')
-    .select('event_id, space_id')
-    .in('space_id', mySpaceIds) as {
-      data: { event_id: string; space_id: string }[] | null;
-      error: Error | null;
-    };
-
-  if (shareError) throw shareError;
+  const [events, members, profiles] = await Promise.all([
+    supa.from('events').select('*, event_shares(space_id)').or(inRange).order('start_at') as Promise<{
+      data: (EventRow & { event_shares: { space_id: string }[] })[] | null; error: Error | null;
+    }>,
+    // 색·이름은 못 읽어도 일정은 보인다(기본 색 · 이름 없음)
+    supa.from('space_members').select('user_id, color') as Promise<{ data: { user_id: string; color: string }[] | null }>,
+    // 2026-10-13: users 대신 공개 프로필 뷰(migration 077)
+    supa.from('member_profiles').select('id, nickname') as Promise<{ data: { id: string; nickname: string | null }[] | null }>,
+  ]);
+  if (events.error) throw events.error;
 
   // 상대가 여럿이면 지금 보고 있지 않은 상대와의 일정은 뺀다(097) — 상대가 넣은 것도, 내가 그 상대와 보려고 넣은 것도.
   // 아무와도 공유하지 않은 내 일정은 누구를 보고 있든 남는다.
   const hidden = hiddenSpaces();
-  const shownIds = new Set((sharedRefs ?? []).filter(r => !hidden.has(r.space_id)).map(r => r.event_id));
-  const elsewhere = new Set((sharedRefs ?? []).map(r => r.event_id).filter(id => !shownIds.has(id)));
-  const own = ownSummaries.filter(e => !elsewhere.has(e.id));
+  const shown = (events.data ?? []).filter((row) =>
+    row.event_shares.length === 0 || row.event_shares.some((s) => !hidden.has(s.space_id)));
 
-  // Exclude own events
-  const sharedEventIds = [...shownIds].filter(id => !ownEventIds.has(id));
+  // 한 사람이 여러 공간에 있으면 첫 색을 쓴다
+  const colors = new Map<string, string>();
+  for (const m of members.data ?? []) if (!colors.has(m.user_id)) colors.set(m.user_id, m.color);
+  const names = new Map((profiles.data ?? []).map((p) => [p.id, p.nickname ?? undefined]));
 
-  if (sharedEventIds.length === 0) return own;
-
-  // ─── 4. Fetch shared events within range ──────────────────────────────
-  const { data: sharedRows, error: sharedError } = await supa
-    .from('events')
-    .select('*')
-    .in('id', sharedEventIds)
-    .or(inRange)
-    .order('start_at') as { data: EventRow[] | null; error: Error | null };
-
-  if (sharedError) throw sharedError;
-
-  if (!sharedRows || sharedRows.length === 0) return own;
-
-  // ─── 5. Resolve member colors for event owners ─────────────────────────
-  const ownerIds = [...new Set(sharedRows.map(r => r.user_id))];
-  const { data: ownerMemberships } = await supa
-    .from('space_members')
-    .select('user_id, color')
-    .in('user_id', ownerIds)
-    .in('space_id', mySpaceIds) as {
-      data: { user_id: string; color: string }[] | null;
-      error: Error | null;
-    };
-
-  // user_id → color map (first found membership wins)
-  const ownerColorMap = new Map<string, string>();
-  for (const m of ownerMemberships ?? []) {
-    if (!ownerColorMap.has(m.user_id)) {
-      ownerColorMap.set(m.user_id, m.color);
-    }
-  }
-
-  // Build-94 — owner nickname 도 함께 — 캘린더 셀에 "누가 등록" 표시.
-  // 2026-10-13: users 대신 공개 프로필 뷰(migration 077)에서 읽는다.
-  const { data: ownerProfiles } = await supa
-    .from('member_profiles')
-    .select('id, nickname')
-    .in('id', ownerIds) as {
-      data: { id: string; nickname: string | null }[] | null;
-      error: Error | null;
-    };
-  const ownerNicknameMap = new Map<string, string>();
-  for (const u of ownerProfiles ?? []) {
-    if (u.nickname) ownerNicknameMap.set(u.id, u.nickname);
-  }
-
-  const sharedSummaries: EventSummary[] = sharedRows.map(row =>
-    toEventSummary(
-      row,
-      false,
-      ownerColorMap.get(row.user_id) ?? getMemberColor(1),
-      ownerNicknameMap.get(row.user_id),
-    ),
-  );
-
-  // ─── 6. Merge and sort ─────────────────────────────────────────────────
-  return [...own, ...sharedSummaries].sort(
-    (a, b) => a.startAt.getTime() - b.startAt.getTime(),
-  );
+  return shown.map((row) => (row.user_id === userId
+    ? toEventSummary(row, true, getMemberColor(0))
+    : toEventSummary(row, false, colors.get(row.user_id) ?? getMemberColor(1), names.get(row.user_id))));
 }
 
 /**

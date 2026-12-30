@@ -143,93 +143,34 @@ describe('eventService', () => {
       end:   new Date('2026-04-20T23:59:59Z'),
     };
 
-    /**
-     * getEventsInRange 정상 흐름 from() 호출 순서:
-     * 1. from('events')         → 내 일정 rows
-     * 2. from('space_members')  → 내 space 멤버십
-     * 3. from('event_shares')   → 공유된 event_id 목록
-     * 4. from('events')         → 공유 일정 rows
-     * 5. from('space_members')  → 소유자 색상 조회
-     * 6. from('member_profiles') → 소유자 닉네임
-     */
-    it('정상 흐름: 내 일정 + 공유 일정 병합하여 startAt 오름차순 반환', async () => {
-      (supabase.from as jest.Mock)
-        // 1. 내 일정
-        .mockReturnValueOnce(makeChain({ data: [mockEventRow], error: null }))
-        // 2. 내 space 멤버십
-        .mockReturnValueOnce(makeChain({ data: [{ space_id: 'space-abc', color: '#8B5CF6' }], error: null }))
-        // 3. 공유 event_id
-        .mockReturnValueOnce(makeChain({ data: [{ event_id: 'event-002' }], error: null }))
-        // 4. 공유 일정 rows
-        .mockReturnValueOnce(makeChain({ data: [mockEventRow2], error: null }))
-        // 5. 소유자 색상
-        .mockReturnValueOnce(makeChain({ data: [{ user_id: 'user-456', color: '#F43F5E' }], error: null }))
-        // 6. 소유자 닉네임
-        .mockReturnValueOnce(makeChain({ data: [{ id: 'user-456', nickname: '상대' }], error: null }));
+    /** from() 순서: events(공유 공간 id 를 함께) · space_members(색) · member_profiles(이름) — 세 가지를 동시에 묻는다 */
+    const answer = (rows: unknown[]) => (supabase.from as jest.Mock)
+      .mockReturnValueOnce(makeChain({ data: rows, error: null }))
+      .mockReturnValueOnce(makeChain({ data: [{ user_id: 'user-456', color: '#F43F5E' }], error: null }))
+      .mockReturnValueOnce(makeChain({ data: [{ id: 'user-456', nickname: '상대' }], error: null }));
+    /** 공유한 공간이 붙은 일정 행 */
+    const row = (base: EventRow, id: string, ...spaces: string[]) => ({ ...base, id, event_shares: spaces.map((space_id) => ({ space_id })) });
 
+    it('내 것과 상대 것을 한 번에 읽고, 상대 것에 이름과 색을 붙인다', async () => {
+      answer([row(mockEventRow, 'mine'), row(mockEventRow2, 'theirs', 'space-abc')]);
       const result = await getEventsInRange(range);
 
-      // 공유 일정도 내 일정과 같은 조건으로 찾는다 — 빠지면 상대의 반복 일정이 첫 회만 보인다(12-21)
-      const chains = (supabase.from as jest.Mock).mock.results.map((r) => r.value);
-      const own = chains[0].or.mock.calls[0][0];
-      expect(own).toContain('repeat_type.neq.none');
-      expect(chains[3].or).toHaveBeenCalledWith(own);
-
-      // 2개 반환, startAt 오름차순
-      expect(result).toHaveLength(2);
-      expect(result[0]?.id).toBe('event-001');
-      expect(result[1]?.id).toBe('event-002');
-      // 내 일정: isOwn = true
-      expect(result[0]?.isOwn).toBe(true);
-      // 공유 일정: isOwn = false
-      expect(result[1]?.isOwn).toBe(false);
-    });
-
-    it('내 일정만 있고 Space 없음: 내 일정만 반환', async () => {
-      (supabase.from as jest.Mock)
-        // 1. 내 일정
-        .mockReturnValueOnce(makeChain({ data: [mockEventRow], error: null }))
-        // 2. 내 space 멤버십 없음
-        .mockReturnValueOnce(makeChain({ data: [], error: null }));
-
-      const result = await getEventsInRange(range);
-
-      // space 없으면 step 3~5 skip → 내 일정만 반환
-      expect(supabase.from).toHaveBeenCalledTimes(2);
-      expect(result).toHaveLength(1);
-      expect(result[0]?.id).toBe('event-001');
+      // 차례로 묻는 옛 방식으로 돌아가면 요청이 늘어난다
+      expect(supabase.from).toHaveBeenCalledTimes(3);
+      // 반복 일정은 첫 회가 기간 앞이어도 찾는다(12-21)
+      expect((supabase.from as jest.Mock).mock.results[0]?.value.or.mock.calls[0][0]).toContain('repeat_type.neq.none');
+      expect(result.map((e) => [e.id, e.isOwn, e.ownerNickname])).toEqual([['mine', true, undefined], ['theirs', false, '상대']]);
+      expect(result[1]?.color).toBe('#F43F5E');
     });
 
     it('지금 보고 있지 않은 상대와의 일정은 내 것도 뺀다 — 나만 보는 것은 남는다(097)', async () => {
-      const mine = (id: string) => ({ ...mockEventRow, id });
-      const partners = makeChain({ data: [{ ...mockEventRow2, id: 'partner-now' }], error: null });
-      (supabase.from as jest.Mock)
-        .mockReturnValueOnce(makeChain({ data: [mine('private'), mine('with-now'), mine('with-other')], error: null }))
-        .mockReturnValueOnce(makeChain({ data: [{ space_id: 'now' }, { space_id: 'other' }], error: null }))
-        .mockReturnValueOnce(makeChain({ data: [
-          { event_id: 'with-now', space_id: 'now' }, { event_id: 'partner-now', space_id: 'now' },
-          { event_id: 'with-other', space_id: 'other' }, { event_id: 'partner-other', space_id: 'other' },
-        ], error: null }))
-        .mockReturnValueOnce(partners)
-        .mockReturnValue(makeChain({ data: [], error: null }));
+      answer([
+        row(mockEventRow, 'private'), row(mockEventRow, 'with-now', 'now'), row(mockEventRow, 'with-other', 'other'),
+        row(mockEventRow, 'with-both', 'other', 'now'), row(mockEventRow2, 'partner-now', 'now'), row(mockEventRow2, 'partner-other', 'other'),
+      ]);
       setHiddenSpaces(['other']);
       const result = await getEventsInRange(range).finally(() => setHiddenSpaces([]));
-      expect(result.map((e) => e.id)).toEqual(['private', 'with-now', 'partner-now']);
-      // 다른 상대가 넣은 일정은 아예 묻지 않는다
-      expect(partners.in).toHaveBeenCalledWith('id', ['partner-now']);
-    });
-
-    it('공유 일정 없음: event_shares 빈 배열 → 내 일정만 반환', async () => {
-      (supabase.from as jest.Mock)
-        .mockReturnValueOnce(makeChain({ data: [mockEventRow], error: null }))
-        .mockReturnValueOnce(makeChain({ data: [{ space_id: 'space-abc', color: '#8B5CF6' }], error: null }))
-        // event_shares 결과 없음
-        .mockReturnValueOnce(makeChain({ data: [], error: null }));
-
-      const result = await getEventsInRange(range);
-
-      expect(result).toHaveLength(1);
-      expect(result[0]?.id).toBe('event-001');
+      expect(result.map((e) => e.id)).toEqual(['private', 'with-now', 'with-both', 'partner-now']);
     });
 
     it('미인증: "로그인이 필요합니다." 에러 throw', async () => {
@@ -239,10 +180,10 @@ describe('eventService', () => {
       expect(supabase.from).not.toHaveBeenCalled();
     });
 
-    it('내 일정 DB 에러: 에러 throw', async () => {
-      (supabase.from as jest.Mock).mockReturnValueOnce(
-        makeChain({ data: null, error: new Error('events table error') }),
-      );
+    it('일정 DB 에러: 에러 throw', async () => {
+      (supabase.from as jest.Mock)
+        .mockReturnValueOnce(makeChain({ data: null, error: new Error('events table error') }))
+        .mockReturnValue(makeChain({ data: [], error: null }));
 
       await expect(getEventsInRange(range)).rejects.toThrow('events table error');
     });

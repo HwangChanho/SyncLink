@@ -710,7 +710,7 @@ export default function RootLayout() {
         // 탭이 떠 있지 않으면 coupleStore.reset 이 불리지 않는다 → 상대별로 들고 있던 값은 여기서도 지운다
         forgetSpaces();
         clearMilestoneReminders().catch((err) => { void logError({ context: 'rootLayout.clearMilestoneReminders', error: err }); });
-        useEventStore.setState({ eventsByDate: {} });
+        useEventStore.setState({ eventsByDate: {}, fetchedDateKeys: new Set() });
         useTodoStore.setState({ todos: [], notes: [] });
         useSubscriptionStore.getState().setPlan('free');
         useSubscriptionStore.getState().setPartnerPro(false);

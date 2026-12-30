@@ -32,6 +32,8 @@ export interface CoupleCalendarViewProps {
   loading?: boolean | undefined;
   onPrev: () => void;
   onNext: () => void;
+  /** 오늘로 돌아가기 — 다른 달을 볼 때만 준다 */
+  onToday?: (() => void) | undefined;
   /** 머리 위에 붙일 것(예시 표) */
   badge?: ReactNode | undefined;
   /** 머리 바로 아래에 붙일 것(누구와의 캘린더인지) */
@@ -42,7 +44,7 @@ export interface CoupleCalendarViewProps {
   bottom?: ReactNode | undefined;
 }
 
-export function CoupleCalendarView({ monthTitle, grid, day, monthItems, loading, onPrev, onNext, badge, who, afterDay, bottom }: CoupleCalendarViewProps) {
+export function CoupleCalendarView({ monthTitle, grid, day, monthItems, loading, onPrev, onNext, onToday, badge, who, afterDay, bottom }: CoupleCalendarViewProps) {
   const { t } = useTranslation();
   const draggedAt = useRef(0);
   const markDrag = useCallback(() => { draggedAt.current = Date.now(); }, []);
@@ -59,6 +61,11 @@ export function CoupleCalendarView({ monthTitle, grid, day, monthItems, loading,
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header" testID="couple-cal-title">{monthTitle}</Text>
           {loading && <ActivityIndicator color={CRAYON.coral} size="small" />}
+          {onToday && (
+            <Pressable onPress={onToday} hitSlop={8} style={({ pressed }) => [styles.today, pressed && styles.todayPressed]} accessibilityRole="button" testID="couple-cal-today">
+              <Text style={styles.todayText}>{t('couple.h_today')}</Text>
+            </Pressable>
+          )}
           <Pressable onPress={onPrev} hitSlop={10} style={styles.arrow} accessibilityRole="button" accessibilityLabel={t('couple.c_prev')} testID="couple-cal-prev">
             <Ionicons name="chevron-back" size={22} color={CRAYON.ink} />
           </Pressable>
@@ -85,4 +92,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 12 },
   title: { flex: 1, fontFamily: CRAYON_DISPLAY_FONT, fontSize: 28, color: CRAYON.ink },
   arrow: { padding: 4 },
+  today: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 16, backgroundColor: CRAYON.highlight },
+  todayPressed: { opacity: 0.6 },
+  todayText: { fontSize: 13, fontWeight: '700', color: CRAYON.ink },
 });

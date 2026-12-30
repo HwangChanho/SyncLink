@@ -1,7 +1,7 @@
 /**
  * CoupleCalendar — 둘의 캘린더 «데이터 연결»(2.0 · LEAD 12-21 «달 한 장 + 자연어 입력»). 그리기는 CoupleCalendarView.
  *
- * - 칸의 줄 = 여러 날 일정 · 칸의 점 = 하루 일정과 안 끝난 할 일. 색은 고른 색, 안 골랐으면 넣은 사람 색
+ * - 칸의 줄 = 일정(제목) · 칸의 점 = 안 끝난 할 일과 줄이 모자란 일정. 색은 고른 색, 안 골랐으면 넣은 사람 색
  *   (나 = 코랄 · 상대 = 하늘. 일정은 isOwn, 할 일은 userId 로 가른다).
  * - 칸의 사진: 그날 사진 한 장 · 칸의 기념일: 100일 단위·주년·직접 넣은 것(milestonesInMonth).
  * - 날짜 카드: «+ 일정» → 일정 만들기(그날로) · «+ 할 일» → 작은 시트(제목만, 커플 공간에 공유) ·
@@ -17,7 +17,7 @@ import { PartnerTag } from '@/components/couple/PartnerTag';
 import { NLInputBar } from '@/components/nl/NLInputBar';
 import { CRAYON_PALETTE } from '@/constants/coupleTheme';
 import { useCoupleCalendar } from '@/hooks/useCoupleCalendar';
-import { dayDots, milestoneLabel, monthEvents, monthWeeks, shiftMonth, weekBars } from '@/lib/coupleCalendar';
+import { dayDots, gridWeeks, milestoneLabel, monthEvents, monthWeeks, shiftMonth, weekBars } from '@/lib/coupleCalendar';
 import { formatLocalDate, parseLocalDate } from '@/lib/coupleDays';
 import { milestonesInMonth } from '@/lib/coupleMilestones';
 import { eventTint } from '@/lib/eventColor';
@@ -48,47 +48,48 @@ export function CoupleCalendar({ couple }: { couple: CoupleSummary }) {
   const [ym, setYm] = useState(() => ({ year: new Date().getFullYear(), month0: new Date().getMonth() }));
   const [selectedKey, setSelectedKey] = useState(todayKey);
 
-  const { anniversaries, covers, reload } = useCoupleCalendar(couple.spaceId, ym.year, ym.month0);
+  const { anniversaries, covers, loading, reload } = useCoupleCalendar(couple.spaceId, ym.year, ym.month0);
   const auto = useAutoMilestones(couple.spaceId);
   const eventsByDate = useEventStore((s) => s.eventsByDate);
-  const loading = useEventStore((s) => s.isFetching);
   const todos = useTodoStore((s) => s.todos);
   const toggleTodo = useTodoStore((s) => s.toggleTodo);
   const addTodo = useTodoStore((s) => s.addTodo);
   const editShared = useTodoStore((s) => s.editShared);
   const removeShared = useTodoStore((s) => s.removeShared);
 
-  const weeks = useMemo(() => monthWeeks(ym.year, ym.month0), [ym]);
+  /** 그릴 주(앞뒤 달 날짜까지) · 이 달 'YYYY-MM' */
+  const weeks = useMemo(() => gridWeeks(ym.year, ym.month0), [ym]);
+  const month = formatLocalDate(new Date(ym.year, ym.month0, 1)).slice(0, 7);
 
-  // 기념일 — 날짜 → 짧은 이름
+  // 기념일 — 날짜 → 짧은 이름(앞뒤 달 칸까지)
   const marks = useMemo(() => {
-    const raw = milestonesInMonth(couple.startedOn, anniversaries, ym.year, ym.month0, auto);
-    return Object.fromEntries(Object.entries(raw).map(([k, m]) => [k, milestoneLabel(m, t)]));
+    const raw = [-1, 0, 1].flatMap((delta) => {
+      const at = shiftMonth(ym.year, ym.month0, delta);
+      return Object.entries(milestonesInMonth(couple.startedOn, anniversaries, at.year, at.month0, auto));
+    });
+    return Object.fromEntries(raw.map(([k, m]) => [k, milestoneLabel(m, t)]));
   }, [couple.startedOn, anniversaries, ym, auto, t]);
 
-  // 여러 날 일정의 줄(주마다)
+  // 일정의 줄(주마다)
   const bars = useMemo(() => weeks.map((week) => weekBars(week, eventsByDate)), [weeks, eventsByDate]);
 
-  // 이 달 할 일 — 날짜 순
-  const monthTodos = useMemo(() => {
-    const prefix = `${ym.year}-${String(ym.month0 + 1).padStart(2, '0')}`;
-    return todos
-      .flatMap((td) => { const key = todoKey(td); return key?.startsWith(prefix) ? [{ key, td }] : []; })
-      .sort((x, y) => x.key.localeCompare(y.key));
-  }, [todos, ym]);
+  // 날짜가 있는 할 일 — 날짜 순. 점은 앞뒤 달 칸까지, 아래 목록은 이 달만
+  const datedTodos = useMemo(() => todos
+    .flatMap((td) => { const key = todoKey(td); return key ? [{ key, td }] : []; })
+    .sort((x, y) => x.key.localeCompare(y.key)), [todos]);
+  const monthTodos = useMemo(() => datedTodos.filter((m) => m.key.startsWith(month)), [datedTodos, month]);
 
   // 칸의 점 — 줄로 그린 일정은 빼고, 안 끝난 할 일은 넣은 사람 색
   const dots = useMemo(() => {
     const out: Record<string, string[]> = {};
     weeks.forEach((week, i) => {
       for (const key of week) {
-        if (key == null) continue;
-        const open = monthTodos.filter((m) => m.key === key && !m.td.isCompleted).map((m) => eventTint(null, m.td.userId === myId));
+        const open = datedTodos.filter((m) => m.key === key && !m.td.isCompleted).map((m) => eventTint(null, m.td.userId === myId));
         out[key] = dayDots(eventsByDate[key] ?? [], bars[i] ?? [], open);
       }
     });
     return out;
-  }, [weeks, bars, eventsByDate, monthTodos, myId]);
+  }, [weeks, bars, eventsByDate, datedTodos, myId]);
 
   const timeFmt = useMemo(
     () => new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit', hour12: false }),
@@ -115,11 +116,11 @@ export function CoupleCalendar({ couple }: { couple: CoupleSummary }) {
 
   // 이 달 일정 — 날짜 순(같은 날은 일정 → 할 일)
   const monthItems = useMemo<CalendarItem[]>(() => [
-    ...monthEvents(weeks, eventsByDate)
+    ...monthEvents(monthWeeks(ym.year, ym.month0), eventsByDate)
       .map((m) => ({ day: m.first, item: { ...eventRow(m.event, m.when), past: m.last < todayKey } })),
     ...monthTodos
       .map((m) => ({ day: m.key, item: { ...todoRow(m.td, String(Number(m.key.slice(8)))), past: m.key < todayKey } })),
-  ].sort((a, b) => a.day.localeCompare(b.day)).map((r) => r.item), [weeks, eventsByDate, monthTodos, eventRow, todoRow, todayKey]);
+  ].sort((a, b) => a.day.localeCompare(b.day)).map((r) => r.item), [ym, eventsByDate, monthTodos, eventRow, todoRow, todayKey]);
 
   const monthTitle = new Intl.DateTimeFormat(i18n.language, { year: 'numeric', month: 'long' })
     .format(new Date(ym.year, ym.month0, 1));
@@ -135,6 +136,12 @@ export function CoupleCalendar({ couple }: { couple: CoupleSummary }) {
     setYm(next);
     setSelectedKey(isThisMonth ? formatLocalDate(now) : formatLocalDate(new Date(next.year, next.month0, 1)));
   }, [ym]);
+
+  /** 날 고르기 — 흐린 앞뒤 달 칸이면 그 달로 넘어간다 */
+  const pick = useCallback((key: string) => {
+    if (!key.startsWith(month)) setYm({ year: Number(key.slice(0, 4)), month0: Number(key.slice(5, 7)) - 1 });
+    setSelectedKey(key);
+  }, [month]);
 
   // «+ 할 일» 시트
   const [todoSheet, setTodoSheet] = useState(false);
@@ -183,7 +190,8 @@ export function CoupleCalendar({ couple }: { couple: CoupleSummary }) {
         who={<PartnerTag />}
         onPrev={() => move(-1)}
         onNext={() => move(1)}
-        grid={{ weeks, todayKey, selectedKey, dots, bars, covers, marks, onSelect: setSelectedKey }}
+        onToday={month === todayKey.slice(0, 7) ? undefined : () => pick(todayKey)}
+        grid={{ weeks, month, todayKey, selectedKey, dots, bars, covers, marks, onSelect: pick }}
         day={{
           title: dayTitle,
           mark: marks[selectedKey] ?? null,

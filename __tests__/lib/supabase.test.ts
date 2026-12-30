@@ -122,13 +122,12 @@ describe('TASK-003: supabase.ts — valid env vars', () => {
   });
 
   it('getCurrentUserId returns null when no user is logged in (mocked)', async () => {
-    // jest.setup.js에서 getUser가 null user를 반환하도록 mock됨
+    // 로그인 표가 없으면 null
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { supabase, getCurrentUserId } = require('@/lib/supabase');
 
-    // auth.getUser mock 설정
-    supabase.auth.getUser = jest.fn().mockResolvedValue({
-      data: { user: null },
+    supabase.auth.getSession = jest.fn().mockResolvedValue({
+      data: { session: null },
       error: null,
     });
 
@@ -141,8 +140,8 @@ describe('TASK-003: supabase.ts — valid env vars', () => {
     const { supabase, getCurrentUserId } = require('@/lib/supabase');
 
     const mockUserId = 'usr-12345';
-    supabase.auth.getUser = jest.fn().mockResolvedValue({
-      data: { user: { id: mockUserId } },
+    supabase.auth.getSession = jest.fn().mockResolvedValue({
+      data: { session: { user: { id: mockUserId } } },
       error: null,
     });
 
