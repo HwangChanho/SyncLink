@@ -2,11 +2,23 @@
 import { router } from 'expo-router';
 import type { CoupleSummary } from '@/services/coupleService';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { useEventStore } from '@/stores/eventStore';
+import type { Event } from '@/types';
 
 /** 화면을 닫는다 — 주소로 바로 들어와 돌아갈 곳이 없으면 캘린더로 */
 export function leaveEventScreen(): void {
   if (router.canGoBack()) router.back();
   else router.replace('/(tabs)/calendar');
+}
+
+/**
+ * 저장한 일정을 달력에 바로 보인다(서버를 다시 읽기 전에도).
+ * 반복 일정은 회차로 펼쳐야 해서 넣지 않는다 — 달력이 화면에 들어올 때 다시 읽는다.
+ */
+export function showSaved(event: Event): void {
+  if (event.repeatType !== 'none') return;
+  const { id, title, startAt, endAt, allDay, isOwn } = event;
+  useEventStore.getState().upsertEvent({ id, title, startAt, endAt, allDay, isOwn, color: event.color ?? '' });
 }
 
 /**

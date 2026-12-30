@@ -4,6 +4,7 @@
  */
 const ko = {
   common: {
+    wait: '잠시만요',
     more_options: "더보기",
     ok: '확인',
     cancel: '취소',
@@ -122,6 +123,18 @@ const ko = {
       location: '장소',
       memo: '메모',
       only_me: '나만 보기',
+      days: '며칠 동안',
+      days_n: '{{n}}일',
+      days_less: '하루 줄이기',
+      days_more: '하루 늘리기',
+      color: '일정 색',
+      color_default: '기본 색',
+      color_yellow: '노랑',
+      color_orange: '주황',
+      color_pink: '분홍',
+      color_green: '초록',
+      color_purple: '보라',
+      color_navy: '남색',
     },
   },
 
@@ -451,6 +464,8 @@ const ko = {
     let_from: '{{name}}님의 편지',
     let_mine: '내가 쓴 편지',
     let_ready: '지금 열 수 있어요',
+    let_n_received: '안 연 편지 {{n}}통',
+    let_n_sent: '봉해 둔 내 편지 {{n}}통',
     let_opens: '{{date}}에 열려요',
     let_write: '편지 쓰기',
     let_ph: '하고 싶은 말을 적어요',
@@ -490,6 +505,10 @@ const ko = {
     // 홈 화면 위젯
     w_todo_empty: '다 했어요',
     c_todo_placeholder: '무엇을 할까요?',
+    c_month_list: '이 달 일정',
+    c_todo_edit: '할 일 고치기',
+    c_todo_date: '날짜',
+    c_todo_to_event: '일정으로 바꾸기',
     c_prev: '이전 달',
     c_next: '다음 달',
     demo_calendar_cta: '로그인하고 일정 넣기',

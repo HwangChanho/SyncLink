@@ -27,6 +27,9 @@ import {
   deleteTodo as deleteTodoService,
   toggleTodoComplete,
   setCoupleTodoCompleted,
+  editCoupleTodo,
+  deleteCoupleTodo,
+  type CoupleTodoEdit,
   getNotes,
   updateNote,
   deleteNote,
@@ -104,6 +107,15 @@ interface TodoState {
   removeNote: (id: string) => Promise<void>;
 
   /**
+   * 둘의 할 일 고치기(제목·날짜) — 상대가 넣은 것도 된다(108). 서버가 받은 뒤에 화면을 바꾼다.
+   * @returns 성공하면 true
+   */
+  editShared: (id: string, edit: CoupleTodoEdit) => Promise<boolean>;
+
+  /** 둘의 할 일 지우기 — 상대가 넣은 것도 된다(108). 성공하면 true */
+  removeShared: (id: string) => Promise<boolean>;
+
+  /**
    * Toggle a todo's completion state optimistically.
    * Updates isCompleted and completedAt in local state immediately.
    */
@@ -167,9 +179,9 @@ export const useTodoStore = create<TodoState>((set, get) => ({
       const serverTodos: Todo[] = summaries.map(s => ({
         id:          s.id,
         userId:      s.userId,  // 2.0 — 요약에 만든 사람을 실어 둘의 홈 «누가»에 쓴다
-        spaceId:     null,
+        spaceId:     s.spaceId ?? null,
         title:       s.title,
-        content:     null,
+        content:     s.content ?? null,
         contentType: s.contentType,
         dueDate:     s.dueDate,
         dueAt:       s.dueAt,
@@ -367,6 +379,26 @@ export const useTodoStore = create<TodoState>((set, get) => ({
         notes: prevNotes,
         error: err instanceof Error ? err.message : '노트 삭제에 실패했습니다.',
       });
+    }
+  },
+
+  // ── 둘의 할 일 고치기·지우기 ────────────────────────────────────────────────
+  editShared: async (id, edit) => {
+    try {
+      await editCoupleTodo(id, edit);
+      set({ todos: get().todos.map(t => t.id === id ? { ...t, ...edit } : t) });
+      return true;
+    } catch {
+      return false;   // 까닭은 서비스가 기록한다. 화면은 시트에 한 줄로 알린다
+    }
+  },
+  removeShared: async (id) => {
+    try {
+      await deleteCoupleTodo(id);
+      set({ todos: get().todos.filter(t => t.id !== id) });
+      return true;
+    } catch {
+      return false;
     }
   },
 

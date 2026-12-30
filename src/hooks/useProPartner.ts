@@ -7,6 +7,7 @@ import { logError } from '@/lib/errorLogger';
 import { getProSpace, setProSpace } from '@/services/couplePlanService';
 import type { CoupleSummary } from '@/services/coupleService';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { withWait } from '@/stores/waitStore';
 
 export interface ProPartner {
   /** 함께 쓰는 상대. null = 상대가 없거나 아직 모른다 */
@@ -30,7 +31,7 @@ export function useProPartner(): ProPartner {
     return () => { stale = true; };
   }, [many, couples]);
 
-  const choose = useCallback(async (id: string) => {
+  const choose = useCallback((id: string) => withWait(async () => {
     try {
       await setProSpace(id);
       setSpaceId(id);
@@ -39,7 +40,7 @@ export function useProPartner(): ProPartner {
       void logError({ context: 'couple.setProSpace', error });
       return false;
     }
-  }, []);
+  }), []);
 
   return { shared: many ? couples.find((c) => c.spaceId === spaceId) ?? null : couples[0] ?? null, choose };
 }

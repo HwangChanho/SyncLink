@@ -32,6 +32,7 @@ import { deleteLetter, LetterLimitError, listLetters, openLetter, sendLetter } f
 import type { CoupleSummary } from '@/services/coupleService';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useAutoMilestones } from '@/stores/milestonePrefsStore';
+import { withWait } from '@/stores/waitStore';
 
 /** 날짜 알약으로 권할 기념일 수 */
 const IDEAS = 2;
@@ -95,7 +96,7 @@ function Letters({ couple }: { couple: CoupleSummary }) {
   }, [inside, backToList]));
 
   /** 보내기·열기·지우기 공통 — 실패하면 한 줄로 알린다 */
-  const run = async (work: () => Promise<void>): Promise<void> => {
+  const run = (work: () => Promise<void>): Promise<void> => withWait(async () => {
     if (busy) return;
     setBusy(true);
     setNotice(null);
@@ -111,7 +112,7 @@ function Letters({ couple }: { couple: CoupleSummary }) {
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const open = (letter: CoupleLetter) => {
     if (letter.body !== null) { setNotice(null); setReading(letter); return; }

@@ -33,6 +33,7 @@ import { trackFunnel } from '@/services/funnelService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useMyNameStore } from '@/stores/myNameStore';
+import { withWait } from '@/stores/waitStore';
 
 /** 미리보기 상태·수락 오류 → 안내 문구 키 */
 const MESSAGE_KEY: Partial<Record<CoupleInvitePreview['status'] | CoupleInviteErrorCode, string>> = {
@@ -95,12 +96,12 @@ export default function CoupleAcceptScreen() {
   }, [dropPendingInvite]);
 
   /** 연결됨 — 보관한 코드를 지우고 그 상대의 홈으로(홈 위에 축하 장면) */
-  const goHomeConnected = useCallback(async (spaceId: string) => {
+  const goHomeConnected = useCallback((spaceId: string) => withWait(async () => {
     await dropPendingInvite();
     await refresh();
     await selectCouple(spaceId);
     router.dismissTo('/(tabs)');
-  }, [dropPendingInvite, refresh, selectCouple]);
+  }), [dropPendingInvite, refresh, selectCouple]);
 
   // 코드·로그인 상태가 정해지면 미리보기를 읽는다
   useEffect(() => {
@@ -193,11 +194,11 @@ export default function CoupleAcceptScreen() {
   }, [code, view, goHomeConnected, keepPendingInvite, showMessage]);
 
   /** 닫기 — 기다리던 요청은 거두고, 보관한 코드를 버리고 홈(또는 로그인 전이면 둘러보기)으로 */
-  const handleClose = useCallback(async () => {
+  const handleClose = useCallback(() => withWait(async () => {
     if (waiting) await coupleService.cancelCoupleJoin().catch((error: unknown) => { logError({ context: 'couple.accept.cancel', error }); });
     await dropPendingInvite();
     router.dismissTo('/(tabs)');
-  }, [dropPendingInvite, waiting]);
+  }), [dropPendingInvite, waiting]);
 
   /** 앱 받으러 가기 — iPhone 스토어는 코드를 넘겨주지 않아 초대를 복사해 두고, 앱이 첫 실행에 읽는다 */
   const handleInstall = (phone: Exclude<PhoneBrowser, null>, inviteCode: string) => {

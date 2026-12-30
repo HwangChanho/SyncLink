@@ -8,7 +8,7 @@
  *                         서버가 한도로 거절하면 로컬 파서로 대신, 오류는 번역된 문구로
  *
  * ── Mock 구조 ─────────────────────────────────────────────────────────────────
- *  @/lib/nlParser       — parseLocally 반환값으로 confidence 레벨 제어
+ *  @/lib/nlParser       — parseMultiple 반환값으로 confidence 레벨 제어
  *  @/lib/supabase       — supabase.functions.invoke 호출 여부 및 반환값 제어
  *
  * @task TASK-311
@@ -18,7 +18,7 @@
 // ─── Mock 선언 (hoisted — import 보다 앞에 위치해야 함) ───────────────────────
 
 jest.mock('@/lib/nlParser', () => ({
-  parseLocally: jest.fn(),
+  parseMultiple: jest.fn(),
 }));
 
 jest.mock('@/lib/supabase', () => ({
@@ -33,8 +33,8 @@ jest.mock('@/lib/supabase', () => ({
 // ─── Imports ──────────────────────────────────────────────────────────────────
 
 import { supabase } from '@/lib/supabase';
-import { parseLocally } from '@/lib/nlParser';
-import { localIsoWithOffset, parseNaturalLanguage, parseNaturalLanguageMulti } from '@/services/aiService';
+import { parseMultiple } from '@/lib/nlParser';
+import { localIsoWithOffset, parseNaturalLanguage, parseNaturalLanguageWithImages } from '@/services/aiService';
 import { t } from '@/lib/i18n';
 import type { NLParseResult } from '@/types';
 
@@ -81,7 +81,7 @@ function makeHttpError(status: number, reason: string) {
 
 // ─── 타입 단언 헬퍼 ───────────────────────────────────────────────────────────
 
-const mockParseLocally    = parseLocally as jest.MockedFunction<typeof parseLocally>;
+const mockParseMultiple = parseMultiple as jest.MockedFunction<typeof parseMultiple>;
 const mockFunctionsInvoke = supabase.functions.invoke as jest.MockedFunction<
   typeof supabase.functions.invoke
 >;
@@ -95,10 +95,10 @@ describe('parseNaturalLanguage', () => {
 
   // v1.2.9 — LEAD 결정으로 로컬 정규식 파서를 걷어내고 모든 텍스트 입력을 AI 로
   // 통일했다(regex 가 "6~9시" 같은 경계 패턴을 놓치고 title 잔여물도 흘렸다).
-  // 그래서 로컬 confidence 가 high/medium 이어도 AI 를 부른다 — parseLocally 는
+  // 그래서 로컬 confidence 가 high/medium 이어도 AI 를 부른다 — 기기 안 규칙은
   // 서버가 한도로 거절했을 때 대신 읽는 용도로만 남아 있다.
   test('confidence=high 여도 AI 를 호출한다 (v1.2.9~ AI 통일)', async () => {
-    mockParseLocally.mockReturnValue(makeLocalResult('high'));
+    mockParseMultiple.mockReturnValue([makeLocalResult('high')]);
     mockFunctionsInvoke.mockResolvedValue(makeAiResponse());
 
     const result = await parseNaturalLanguage('내일 오후 3시 미팅');
@@ -119,7 +119,7 @@ describe('parseNaturalLanguage', () => {
 
   test('서버 한도(429) + 로컬이 읽을 수 있으면 → 로컬 결과로 대신한다', async () => {
     mockFunctionsInvoke.mockResolvedValue(makeHttpError(429, 'quota_free_daily'));
-    mockParseLocally.mockReturnValue(makeLocalResult('medium'));
+    mockParseMultiple.mockReturnValue([makeLocalResult('medium')]);
 
     const result = await parseNaturalLanguage('내일 점심');
 
@@ -134,7 +134,7 @@ describe('parseNaturalLanguage', () => {
     ['그 밖의 서버 오류', 500, 'internal', 'couple.err_unknown'],
   ])('%s → 번역된 문구', async (_name, status, reason, key) => {
     mockFunctionsInvoke.mockResolvedValue(makeHttpError(status, reason));
-    mockParseLocally.mockReturnValue(makeLocalResult('low'));
+    mockParseMultiple.mockReturnValue([makeLocalResult('low')]);
 
     const result = await parseNaturalLanguage('뭔가 있었는데');
 
@@ -144,7 +144,7 @@ describe('parseNaturalLanguage', () => {
   });
 
   test('confidence=low → supabase.functions.invoke 호출', async () => {
-    mockParseLocally.mockReturnValue(makeLocalResult('low'));
+    mockParseMultiple.mockReturnValue([makeLocalResult('low')]);
     mockFunctionsInvoke.mockResolvedValue(makeAiResponse());
 
     const result = await parseNaturalLanguage('뭔가 있었는데');
@@ -158,7 +158,7 @@ describe('parseNaturalLanguage', () => {
   });
 
   test('Edge Function 오류 → error 필드 포함 결과 반환 (앱 크래시 없음)', async () => {
-    mockParseLocally.mockReturnValue(makeLocalResult('low'));
+    mockParseMultiple.mockReturnValue([makeLocalResult('low')]);
     mockFunctionsInvoke.mockResolvedValue({
       data: null,
       error: new Error('Network error'),
@@ -173,7 +173,7 @@ describe('parseNaturalLanguage', () => {
   });
 
   test('API 키가 invoke 요청 body에 포함되지 않음 (Edge Function 경유 확인)', async () => {
-    mockParseLocally.mockReturnValue(makeLocalResult('low'));
+    mockParseMultiple.mockReturnValue([makeLocalResult('low')]);
     mockFunctionsInvoke.mockResolvedValue(makeAiResponse());
 
     await parseNaturalLanguage('뭔가 있었는데');
@@ -200,7 +200,7 @@ describe('일정을 못 찾은 답', () => {
     (supabase.functions.invoke as jest.Mock).mockResolvedValue({
       data: { result: { parsed: {}, confidence: 'low', noEventFound: true, error: '일정 없음' }, tokensUsed: 1 }, error: null,
     });
-    const results = await parseNaturalLanguageMulti('사진');
+    const results = await parseNaturalLanguageWithImages('사진');
     expect(results).toHaveLength(1);
     expect(results[0]).toMatchObject({ noEventFound: true });
     expect(results[0]?.error).toBeUndefined();

@@ -18,6 +18,7 @@ import { trackFunnel } from '@/services/funnelService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useMyNameStore } from '@/stores/myNameStore';
+import { withWait } from '@/stores/waitStore';
 
 export function useCoupleCall(): (otherApp?: boolean) => Promise<boolean> {
   const { t } = useTranslation();
@@ -26,7 +27,7 @@ export function useCoupleCall(): (otherApp?: boolean) => Promise<boolean> {
     if (!await useMyNameStore.getState().ensure()) return false;
     let code: string;
     try {
-      code = await issueInviteCode(t('couple.space_default_name'));
+      code = await withWait(() => issueInviteCode(t('couple.space_default_name')));
     } catch (error) {
       const full = error instanceof CoupleInviteError && error.code === 'couple_limit';
       if (!full) logError({ context: 'couple.call', error });

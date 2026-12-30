@@ -2,6 +2,7 @@
  * LetterCard — 둘의 홈 «편지» 카드. 누르면 편지 화면.
  *   - 열 수 있는 상대 편지가 있으면 버터색 바탕 + 하트로 봉한 편지
  *   - 봉해진 상대 편지가 있으면 잠긴 봉투 + D-N
+ *   - 안 연 편지·내가 봉해 둔 편지가 있으면 몇 통인지 한 줄
  *   - 없으면 편지 쓰기를 권한다(혼자면 «연결되면 전해져요»)
  */
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -11,7 +12,7 @@ import { CrayonBox } from '@/components/couple/CrayonBox';
 import { Envelope, LoveLetter } from '@/components/couple/CoupleArt';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { formatDay } from '@/lib/coupleDays';
-import { daysToOpen, homeLetter, letterState, type CoupleLetter } from '@/lib/coupleLetter';
+import { daysToOpen, homeLetter, letterCounts, letterState, type CoupleLetter } from '@/lib/coupleLetter';
 
 export interface LetterCardProps {
   letters: readonly CoupleLetter[];
@@ -29,6 +30,12 @@ export function LetterCard({ letters, partnerName, onOpen }: LetterCardProps) {
   let sub = partnerName ? t('couple.let_home_sub') : t('couple.let_solo');
   if (letter) sub = sealed ? t('couple.let_opens', { date: formatDay(letter.openOn, i18n.language) }) : t('couple.let_ready');
 
+  const { received, sent } = letterCounts(letters, now);
+  const counts = [
+    ...(received > 0 ? [t('couple.let_n_received', { n: received })] : []),
+    ...(sent > 0 ? [t('couple.let_n_sent', { n: sent })] : []),
+  ].join(' · ');
+
   return (
     <Pressable onPress={onOpen} style={({ pressed }) => pressed && styles.pressed} accessibilityRole="button" testID="couple-home-letter">
       <CrayonBox seed={27} fill={letter && !sealed ? CRAYON.highlight : CRAYON.card} style={styles.card}>
@@ -36,6 +43,7 @@ export function LetterCard({ letters, partnerName, onOpen }: LetterCardProps) {
         <View style={styles.body}>
           <Text style={styles.title} numberOfLines={2}>{title}</Text>
           <Text style={[styles.sub, letter && !sealed && styles.subOn]} numberOfLines={2}>{sub}</Text>
+          {counts !== '' && <Text style={[styles.sub, letter && !sealed && styles.subOn]} testID="couple-home-letter-counts">{counts}</Text>}
         </View>
         {sealed && <Text style={styles.dday}>{`D-${daysToOpen(letter.openOn, now)}`}</Text>}
       </CrayonBox>

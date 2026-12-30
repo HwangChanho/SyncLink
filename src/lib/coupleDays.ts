@@ -40,6 +40,21 @@ export function formatLocalDate(date: Date): string {
 }
 
 /**
+ * 일정이 며칠에 걸치나. 하루 = 1.
+ * 자정을 조금 넘기는 밤 약속(12시간 미만)은 하루로 센다 — 23:30~00:30 이 «이틀짜리 줄»로 보이지 않게.
+ * @param startAt - 시작
+ * @param endAt   - 끝(자정 정각이면 전날까지)
+ */
+export function coveredDays(startAt: Date, endAt: Date): number {
+  if (endAt.getTime() - startAt.getTime() < 12 * 60 * 60 * 1000) return 1;
+  const last = new Date(endAt.getTime() - 1);
+  // 자정끼리 뺀 값 — 서머타임으로 하루가 23·25시간이어도 반올림으로 맞는다
+  const first0 = new Date(startAt.getFullYear(), startAt.getMonth(), startAt.getDate()).getTime();
+  const last0 = new Date(last.getFullYear(), last.getMonth(), last.getDate()).getTime();
+  return Math.round((last0 - first0) / (24 * 60 * 60 * 1000)) + 1;
+}
+
+/**
  * 함께한 날 — 사귄 날 당일이 1일.
  *
  * @param startedOn - 사귄 날 'YYYY-MM-DD'

@@ -36,6 +36,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useProPartner } from '@/hooks/useProPartner';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
+import { withWait } from '@/stores/waitStore';
 
 /** 이용 약관 — 따로 만들기 전까지 Apple 표준 EULA */
 const EULA_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
@@ -134,7 +135,7 @@ export default function PaywallScreen() {
           </Pressable>
           {CAN_PURCHASE && !isPro && (
             <Pressable
-              onPress={() => { void perform(restorePurchases, t('paywall.restore_none'), t('paywall.err_restore')); }}
+              onPress={() => { void perform(() => withWait(restorePurchases), t('paywall.restore_none'), t('paywall.err_restore')); }}
               disabled={busy}
               hitSlop={8}
               style={styles.barBtn}

@@ -16,6 +16,7 @@ import { balanceToday, isSpicyRound, type BalancePick, type BalanceState, type B
 import { toQuestionLocale } from '@/lib/coupleQuestionText';
 import { showAlert } from '@/lib/webAlert';
 import { getBalance, pickBalance, setSpicy } from '@/services/coupleBalanceService';
+import { withWait } from '@/stores/waitStore';
 
 export interface BalanceViewProps {
   /** null = 문제를 다 풀었다(매운맛 스위치는 남는다) */
@@ -132,7 +133,7 @@ export function BalanceGame({ spaceId, partnerName, onSpicyShown }: BalanceGameP
   if (!state) return null;
 
   /** 매운맛 저장 뒤 새 상태를 읽는다(켜면 바로 섞이고, 끄면 바로 사라진다) */
-  const saveSpicy = async (on: boolean) => {
+  const saveSpicy = (on: boolean) => withWait(async () => {
     setSwitching(true);
     setNotice(null);
     picks.current += 1; // 바꾸기 전에 떠난 읽기가 늦게 와서 덮지 않게
@@ -146,7 +147,7 @@ export function BalanceGame({ spaceId, partnerName, onSpicyShown }: BalanceGameP
     }
     await load();
     setSwitching(false);
-  };
+  });
 
   /** 켤 때만 성인 확인을 받는다 */
   const changeSpicy = (on: boolean) => {

@@ -6,7 +6,7 @@ import { listAnniversariesOf } from '@/services/coupleAnniversaryService';
 import type { CoupleSummary } from '@/services/coupleService';
 import { clearMilestoneReminders, setMilestoneRemindersOn, syncMilestoneReminders } from '@/services/milestoneReminderService';
 
-jest.mock('@/services/coupleAnniversaryService');
+jest.mock('@/services/coupleAnniversaryService', () => ({ listAnniversariesOf: jest.fn() }));
 jest.mock('expo-notifications', () => ({
   getAllScheduledNotificationsAsync: jest.fn(),
   cancelScheduledNotificationAsync: jest.fn(),

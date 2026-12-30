@@ -33,6 +33,7 @@ import { nextTermsStarted } from '@/lib/locationTerms';
 import { pauseLocation, resumeLocation, turnOffLocation } from '@/lib/locationShare';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { withWait } from '@/stores/waitStore';
 
 const goBack = () => { if (router.canGoBack()) router.back(); else router.replace('/(tabs)'); };
 
@@ -128,7 +129,7 @@ function MapView({ spaceId, value, myName, partnerName, onTurnOn, reload }: {
   const paused = device !== null && isPaused(device.pausedUntil, now);
 
   /** 멈추기·다시 켜기·끄기 — 끝나면 다시 읽는다 */
-  const act = useCallback(async (work: () => Promise<void>) => {
+  const act = useCallback((work: () => Promise<void>) => withWait(async () => {
     setSheet(false);
     setBusy(true);
     setFailed(false);
@@ -140,7 +141,7 @@ function MapView({ spaceId, value, myName, partnerName, onTurnOn, reload }: {
     }
     await reload();
     setBusy(false);
-  }, [reload]);
+  }), [reload]);
 
   /** 끄기 — 위치와 보낸 내역이 지워지므로 한 번 묻는다 */
   const confirmOff = () => showAlert(t('couple.loc_off'), t('couple.loc_off_sub'), [

@@ -295,6 +295,8 @@ export type AnniversaryRow = {
   date: string;             // ISO-8601 date
   repeat_yearly: boolean;
   created_by: string;
+  /** 넣은 사람의 상대 생일인가(107) */
+  partner_birthday: boolean;
   created_at: string;
 };
 

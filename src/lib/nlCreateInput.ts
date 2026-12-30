@@ -8,7 +8,7 @@
  * 복사해 두면 한쪽만 고쳐지는 사고가 나므로 여기 하나로 모은다.
  *
  * 여기 담긴 가드들은 전부 **실제 회귀에서 나온 것**이라 지우지 말 것:
- *  - title 25자 컷: p.title 이 없을 때 발화 전체가 제목이 되던 문제
+ *  - 원문 25자 컷: p.title 이 없을 때 발화 전체가 제목이 되던 문제(읽은 제목은 서버가 40자로 맞춘다)
  *  - custom_weekly + 빈 weeklyDays → weekly 강등: 캘린더에 아예 안 뜨던 문제
  */
 
@@ -45,12 +45,8 @@ export function buildCreateInput(result: NLParseResult, opts: NLCreateOptions) {
   })();
 
   // title raw 가드 — p.title 이 없을 때 발화 전체가 제목으로 저장되던 회귀.
-  const titleCandidate = (p.title?.value ?? opts.fallbackTitle ?? '').trim();
-  const safeTitle = titleCandidate.length === 0
-    ? opts.untitledLabel
-    : titleCandidate.length > 25
-      ? titleCandidate.slice(0, 25) + '…'
-      : titleCandidate;
+  const raw = (opts.fallbackTitle ?? '').trim();
+  const safeTitle = p.title?.value.trim() || (raw.length > 25 ? raw.slice(0, 25) + '…' : raw) || opts.untitledLabel;
 
   // custom_weekly 인데 weeklyDays 가 비면 occurrence 가 0 이라 캘린더에서 사라진다.
   // 서버에서 1차로 걸러도 여기서 한 번 더 막는다.

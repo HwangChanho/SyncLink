@@ -1,25 +1,35 @@
 /**
  * CoupleCalendarView — 둘의 캘린더 «그리기»(2.0 · LEAD 12-21 «달 한 장 + 자연어 입력»).
  *
- * 머리(«2026년 12월» 손글씨 + ‹ ›) → 달력 한 장(MonthGrid) → 고른 날 카드(DayCard).
+ * 머리(«2026년 12월» 손글씨 + ‹ ›) → 달력 한 장(MonthGrid · 옆으로 밀어 달 넘기기) → 고른 날 카드(DayCard) → 이 달 일정(MonthList).
  * 데이터·이동은 받는다 — 실제 화면(CoupleCalendar)과 둘러보기 예시(CalendarDemo)가 같이 쓴다.
  * 자연어 입력창 같은 «화면 아래 고정» 부분은 bottom 으로 받아 스크롤 밖에 둔다.
  */
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useRef, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
 import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { DayCard, type DayCardProps } from './DayCard';
+import type { CalendarItem } from './CalendarRow';
 import { MonthGrid, type MonthGridProps } from './MonthGrid';
+import { MonthList } from './MonthList';
+import { SwipeMonth } from './SwipeMonth';
+
+/** 끌기를 마친 뒤 이만큼은 칸 누름을 버린다(웹은 손을 떼면 누름도 같이 온다) */
+const AFTER_DRAG_MS = 300;
 
 export interface CoupleCalendarViewProps {
   /** 머리 제목(«2026년 12월») */
   monthTitle: string;
   grid: MonthGridProps;
   day: DayCardProps;
+  /** 이 달 일정·할 일 모두(날짜 순) */
+  monthItems: CalendarItem[];
+  /** 서버에서 읽는 중 — 머리에 작은 도는 표시 */
+  loading?: boolean | undefined;
   onPrev: () => void;
   onNext: () => void;
   /** 머리 위에 붙일 것(예시 표) */
@@ -32,8 +42,11 @@ export interface CoupleCalendarViewProps {
   bottom?: ReactNode | undefined;
 }
 
-export function CoupleCalendarView({ monthTitle, grid, day, onPrev, onNext, badge, who, afterDay, bottom }: CoupleCalendarViewProps) {
+export function CoupleCalendarView({ monthTitle, grid, day, monthItems, loading, onPrev, onNext, badge, who, afterDay, bottom }: CoupleCalendarViewProps) {
   const { t } = useTranslation();
+  const draggedAt = useRef(0);
+  const markDrag = useCallback(() => { draggedAt.current = Date.now(); }, []);
+  const select = (key: string) => { if (Date.now() - draggedAt.current > AFTER_DRAG_MS) grid.onSelect(key); };
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScrollView
@@ -45,6 +58,7 @@ export function CoupleCalendarView({ monthTitle, grid, day, onPrev, onNext, badg
         {badge}
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header" testID="couple-cal-title">{monthTitle}</Text>
+          {loading && <ActivityIndicator color={CRAYON.coral} size="small" />}
           <Pressable onPress={onPrev} hitSlop={10} style={styles.arrow} accessibilityRole="button" accessibilityLabel={t('couple.c_prev')} testID="couple-cal-prev">
             <Ionicons name="chevron-back" size={22} color={CRAYON.ink} />
           </Pressable>
@@ -53,8 +67,11 @@ export function CoupleCalendarView({ monthTitle, grid, day, onPrev, onNext, badg
           </Pressable>
         </View>
         {who}
-        <MonthGrid {...grid} />
+        <SwipeMonth onMove={(delta) => (delta < 0 ? onPrev() : onNext())} onDragEnd={markDrag}>
+          <MonthGrid {...grid} onSelect={select} />
+        </SwipeMonth>
         <DayCard {...day} />
+        <MonthList items={monthItems} onOpenEvent={day.onOpenEvent} onToggleTodo={day.onToggleTodo} onEditTodo={day.onEditTodo} />
         {afterDay}
       </ScrollView>
       {bottom}

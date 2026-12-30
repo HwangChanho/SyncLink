@@ -31,7 +31,6 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { t } from '@/lib/i18n';
 import {
   parseNaturalLanguageWithImages,
-  parseNaturalLanguageMulti,
   type AiImageAttachment,
 } from '@/services/aiService';
 import { logError } from '@/lib/errorLogger';
@@ -149,7 +148,7 @@ export const useNLRequestStore = create<NLRequestStore>((set, get) => ({
             trimmed,
             images.map(({ base64, mediaType }) => ({ base64, mediaType })),
           )
-        : await parseNaturalLanguageMulti(trimmed);
+        : await parseNaturalLanguageWithImages(trimmed);
 
       // 전부 실패한 경우만 에러로 취급한다(일부 성공은 그대로 진행).
       const allFailed = results.length > 0

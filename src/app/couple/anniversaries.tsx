@@ -23,18 +23,20 @@ import { PartnerTag } from '@/components/couple/PartnerTag';
 import { StartedOnPicker } from '@/components/couple/home/StartedOnPicker';
 import { CRAYON, SETTINGS_CARD } from '@/constants/coupleTheme';
 import { formatDay, formatLocalDate } from '@/lib/coupleDays';
-import { nextMilestone, upcomingMilestones, type Milestone, type MilestoneAnniversary } from '@/lib/coupleMilestones';
+import { nextMilestone, upcomingMilestones, type Milestone } from '@/lib/coupleMilestones';
 import { logError } from '@/lib/errorLogger';
 import { milestoneLabel } from '@/lib/milestoneText';
 import { recall, remember } from '@/lib/spaceCache';
 import {
-  addAnniversary, ANNIVERSARY_TITLE_MAX, deleteAnniversary, listCoupleAnniversaries, updateAnniversary, type CoupleAnniversary,
+  addAnniversary, ANNIVERSARY_TITLE_MAX, birthdayTitle, deleteAnniversary, listCoupleAnniversaries, myPartnerBirthday, updateAnniversary,
+  type AnniversaryInput, type CoupleAnniversary,
 } from '@/services/coupleAnniversaryService';
 import type { CoupleSummary } from '@/services/coupleService';
 import { syncMilestoneReminders } from '@/services/milestoneReminderService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { setAutoMilestones, useAutoMilestones } from '@/stores/milestonePrefsStore';
+import { withWait } from '@/stores/waitStore';
 
 export default function AnniversariesScreen() {
   const couple = useCoupleStore((s) => s.couple);
@@ -85,7 +87,7 @@ function Anniversaries({ couple }: { couple: CoupleSummary }) {
   };
 
   /** 넣기·고치기·지우기 공통 — 끝나면 다시 읽고 적는 칸을 닫는다 */
-  const change = async (work: () => Promise<unknown>): Promise<void> => {
+  const change = (work: () => Promise<unknown>): Promise<void> => withWait(async () => {
     setBusy(true);
     setFailed(false);
     try {
@@ -99,7 +101,7 @@ function Anniversaries({ couple }: { couple: CoupleSummary }) {
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const lines = useMemo<Line[]>(() => {
     const counted = upcomingMilestones(startedOn, [], new Date(), auto).map((m): Line => ({ key: m.kind, milestone: m, item: null }));
@@ -111,7 +113,9 @@ function Anniversaries({ couple }: { couple: CoupleSummary }) {
 
   if (editing) {
     const item = editing === 'new' ? null : editing;
-    const partner = couple.partner?.nickname || t('couple.q_partner_default');
+    // 상대 생일은 하나만 — 이미 넣었으면 고를 이름에서 뺀다(목록에서 고친다)
+    const birthday = birthdayTitle(spaceId).slice(0, ANNIVERSARY_TITLE_MAX);
+    const partnerIdea = myPartnerBirthday(items) ? [] : [birthday];
     return (
       <CrayonScreen
         title={item ? t('couple.a_edit') : t('couple.a_add')}
@@ -120,7 +124,8 @@ function Anniversaries({ couple }: { couple: CoupleSummary }) {
       >
         <AnniversaryForm
           item={item}
-          ideas={[...[myName, partner].map((name) => t('couple.a_birthday', { name })), t('couple.a_met'), t('couple.a_wedding')]}
+          ideas={[...partnerIdea, t('couple.a_birthday', { name: myName }), t('couple.a_met'), t('couple.a_wedding')]}
+          birthday={birthday}
           busy={busy}
           onSave={(input) => { void change(() => (item ? updateAnniversary(item, input) : addAnniversary(spaceId, input))); }}
           onDelete={item ? () => { void change(() => deleteAnniversary(item.id)); } : undefined}
@@ -181,17 +186,19 @@ function Anniversaries({ couple }: { couple: CoupleSummary }) {
  * 기념일 적는 칸 — 이름(고르거나 직접 씀)·날짜·매년.
  * @param item     - 고칠 기념일. null 이면 새로 넣기
  * @param ideas    - 새로 넣을 때 눌러 채우는 이름들
+ * @param birthday - 상대 생일의 이름. 이 이름 그대로 저장하면 상대 생일로 넣는다
  * @param onDelete - 지우기(고칠 때만). 두 번 눌러야 불린다
  */
-function AnniversaryForm({ item, ideas, busy, onSave, onDelete }: {
+function AnniversaryForm({ item, ideas, birthday, busy, onSave, onDelete }: {
   item: CoupleAnniversary | null;
   ideas: readonly string[];
+  birthday: string;
   busy: boolean;
-  onSave: (input: MilestoneAnniversary) => void;
+  onSave: (input: AnniversaryInput) => void;
   onDelete?: (() => void) | undefined;
 }) {
   const { t, i18n } = useTranslation();
-  const [title, setTitle] = useState(item?.title ?? '');
+  const [title, setTitle] = useState(item?.partnerBirthday ? birthday : item?.title ?? '');
   const [date, setDate] = useState(() => item?.date ?? formatLocalDate(new Date()));
   const [yearly, setYearly] = useState(item?.repeatYearly ?? true);
   /** 지우기를 한 번 눌렀나 */
@@ -237,7 +244,7 @@ function AnniversaryForm({ item, ideas, busy, onSave, onDelete }: {
       </CrayonBox>
       <CrayonButton
         label={t('common.save')}
-        onPress={() => onSave({ title: name, date, repeatYearly: yearly })}
+        onPress={() => onSave({ title: name, date, repeatYearly: yearly, partnerBirthday: name === birthday })}
         disabled={!name}
         loading={busy}
         testID="couple-anniversary-save"

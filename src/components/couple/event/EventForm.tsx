@@ -2,7 +2,7 @@
  * EventForm — 일정 화면 하나(만들기 = 빈 칸 · 보기/고치기 = 채워진 칸). 2.0 크레용.
  *
  * 화면 원칙(LEAD 12-20 «글은 적게 · 뷰도 여러 번 안 타게»):
- *   - 처음 보이는 것은 제목 · 하루 종일 · 시작 · 끝 · «저장» 뿐
+ *   - 처음 보이는 것은 제목 · 하루 종일 · 시작 · 끝 · 며칠 동안 · 색 · «저장» 뿐
  *   - «더보기»에 반복 · 장소 · 알림 · 메모 · 나만 보기. 이미 적힌 것이 있으면 처음부터 펼쳐 둔다
  *   - 일정을 누르면 읽기 화면을 거치지 않고 바로 이 화면이 열린다
  * 서버는 부르지 않는다 — 부르는 쪽(app/event/create · app/event/[id])이 저장·지우기를 맡는다.
@@ -22,9 +22,11 @@ import { CrayonSwitch } from '@/components/couple/CrayonSwitch';
 import { DashedLine } from '@/components/couple/DashedLine';
 import { CRAYON, CRAYON_DISPLAY_FONT, SETTINGS_CARD } from '@/constants/coupleTheme';
 import {
-  activeWeekdays, toggleWeekday, withAllDay, withEnd, withStart, type EventDraft, type RepeatChoice,
+  activeWeekdays, MAX_SPAN_DAYS, spanDays, toggleWeekday, withAllDay, withDays, withEnd, withStart, type EventDraft, type RepeatChoice,
 } from '@/lib/eventDraft';
 import { presetLabel, REMINDER_PRESETS } from '@/services/reminderService';
+import { ColorPicker } from './ColorPicker';
+import { DaysRow } from './DaysRow';
 import { PlaceField } from './PlaceField';
 import { WhenRow } from './WhenRow';
 
@@ -127,10 +129,12 @@ export function EventForm({
             allDay={draft.allDay}
             min={draft.startAt}
             onPick={(d) => onChange(withEnd(draft, d))}
-            last
             testID="event-end"
           />
+          <DaysRow days={spanDays(draft)} max={MAX_SPAN_DAYS} onChange={(n) => onChange(withDays(draft, n))} />
         </CrayonBox>
+
+        <ColorPicker value={draft.color} mine={byline === undefined} onPick={(color) => set({ color })} />
 
         {!more ? (
           <Pressable onPress={() => setMore(true)} style={styles.link} accessibilityRole="button" testID="event-more">

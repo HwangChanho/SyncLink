@@ -5,7 +5,7 @@
  *   1. 제목 한 줄
  *   2. 두 사람 동그라미(나 = 버터 · 상대 = 하늘, 사이에 하트) + «2026. 2. 11.부터 · 312일째»
  *      - 내 동그라미를 누르면 «내 이름» 한 줄 시트(상대에게 보이는 이름)
- *   3. 카드: 상대(누르면 바꾸기·새 상대 부르기, 상대가 있을 때) · 사귄 날(누르면 날짜 고르기)
+ *   3. 카드: 상대(누르면 바꾸기·새 상대 부르기, 상대가 있을 때) · 사귄 날 · 상대 생일(누르면 날짜 고르기 — 연결 전에도) · 기념일
  *   4. Pro 카드(버터색): Free → 결제 화면 · 내가 결제 → 스토어 구독 관리(Apple 3.1.2 — 앱 안에 관리 진입 필수) ·
  *      상대가 결제 → «○○님 덕분에»(내가 관리할 구독이 없으니 혜택 화면을 연다).
  *      내가 결제했고 상대가 둘 이상이면 «함께 쓰는 상대»를 고른다(097 — 한 사람과만)
@@ -18,10 +18,10 @@
  * 시안에 있지만 아직 안 넣은 줄(보고에 적음): 기념일(관리 화면 없음).
  * 옛 마이(사진 올리기·이름 자동 저장·다크 모드 토글·분류·노트·운동 통계)는 12-21 에 빠졌다 — git 기록에 있다.
  */
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
 import { FreeBannerAd } from '@/components/ads/FreeBannerAd';
@@ -37,14 +37,18 @@ import { CRAYON, CRAYON_DISPLAY_FONT, SETTINGS_CARD } from '@/constants/coupleTh
 import { useProPartner } from '@/hooks/useProPartner';
 import { daysTogether, formatDay } from '@/lib/coupleDays';
 import { logError } from '@/lib/errorLogger';
+import { recall, remember } from '@/lib/spaceCache';
+import { birthdayTitle, listCoupleAnniversaries, myPartnerBirthday, setPartnerBirthday, type CoupleAnniversary } from '@/services/coupleAnniversaryService';
 import * as coupleService from '@/services/coupleService';
 import type { CoupleSummary } from '@/services/coupleService';
+import { syncMilestoneReminders } from '@/services/milestoneReminderService';
 import { manageSubscriptions } from '@/services/purchaseService';
 import { getStoreUrl, openStoreListing } from '@/services/storeReviewService';
 import { useAuthStore } from '@/stores/authStore';
 import { saveMyName } from '@/stores/myNameStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
+import { withWait } from '@/stores/waitStore';
 
 /** 빌드 시점 앱 버전(app.json) — 아래 작은 글에 보인다 */
 const APP_VERSION = Constants.expoConfig?.version ?? '?';
@@ -77,7 +81,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
   const [notice, setNotice] = useState<string | null>(null);
 
   // ── 사귄 날 저장 — 홈과 같은 흐름(저장 → 커플 다시 읽기) ───────────────────────────────
-  const pickDate = useCallback(async (value: string) => {
+  const pickDate = useCallback((value: string) => withWait(async () => {
     setSavingDate(true);
     setNotice(null);
     try {
@@ -88,7 +92,39 @@ export function CoupleMy({ couple }: CoupleMyProps) {
     } finally {
       setSavingDate(false);
     }
-  }, [couple.spaceId, refreshCouple, t]);
+  }), [couple.spaceId, refreshCouple, t]);
+
+  // ── 상대 생일 — 넣어 둔 것을 읽고, 고르면 바로 저장한다 ─────────────────────────────────
+  const { spaceId } = couple;
+  /** 이 공간의 기념일(다른 상대로 바꾸면 spaceId 가 달라 쓰지 않는다) */
+  const [loaded, setLoaded] = useState<{ spaceId: string; list: CoupleAnniversary[] } | null>(null);
+  const birthday = useMemo(
+    () => myPartnerBirthday(loaded?.spaceId === spaceId ? loaded.list : recall<CoupleAnniversary[]>('anniversaries', spaceId) ?? null)?.date ?? null,
+    [loaded, spaceId],
+  );
+  const loadBirthday = useCallback(async () => {
+    const list = await listCoupleAnniversaries(spaceId);
+    remember('anniversaries', spaceId, list);
+    setLoaded({ spaceId, list });
+  }, [spaceId]);
+  // 못 읽으면 보이던 값을 그대로 둔다
+  useFocusEffect(useCallback(() => { loadBirthday().catch(() => undefined); }, [loadBirthday]));
+  const [savingBirthday, setSavingBirthday] = useState(false);
+  const pickBirthday = useCallback((value: string) => withWait(async () => {
+    setSavingBirthday(true);
+    setNotice(null);
+    try {
+      await setPartnerBirthday(spaceId, value);
+      await loadBirthday();
+      syncMilestoneReminders(useCoupleStore.getState().couples, t).catch((error: unknown) => {
+        void logError({ context: 'milestoneReminders.sync', error });
+      });
+    } catch {
+      setNotice(t('couple.err_unknown'));
+    } finally {
+      setSavingBirthday(false);
+    }
+  }), [spaceId, loadBirthday, t]);
 
   // ── Pro 카드 누름: 내가 결제(앱) → 스토어 구독 관리 · 그 밖 → 결제·혜택 화면 ─────────────────
   const openPro = useCallback(() => {
@@ -144,6 +180,9 @@ export function CoupleMy({ couple }: CoupleMyProps) {
               label={t('couple.my_started_on')}
               value={couple.startedOn ? formatDay(couple.startedOn, i18n.language) : t('couple.my_set')}
             />
+          </StartedOnPicker>
+          <StartedOnPicker value={birthday} saving={savingBirthday} onPick={(v) => { void pickBirthday(v); }} allowFuture label={birthdayTitle(spaceId)} testID="couple-my-partner-birthday">
+            <CrayonRow label={birthdayTitle(spaceId)} value={birthday ? formatDay(birthday, i18n.language) : t('couple.my_set')} />
           </StartedOnPicker>
           <CrayonRow label={t('couple.a_title')} onPress={() => router.push('/couple/anniversaries')} testID="couple-my-anniversaries" last />
         </CrayonBox>

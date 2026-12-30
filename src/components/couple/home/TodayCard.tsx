@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
 import { CrayonBox } from '@/components/couple/CrayonBox';
+import { eventTint } from '@/lib/eventColor';
 import { CRAYON } from '@/constants/coupleTheme';
 
 /** 홈에 보일 최대 줄 수 — 넘치면 «+N» */
@@ -25,6 +26,8 @@ export interface TodayItem {
   who: string;
   /** true = 내가 만든 것 */
   mine: boolean;
+  /** 일정에 고른 색(없으면 넣은 사람 색) */
+  color?: string | undefined;
   /** 할 일이면 id(네모를 눌러 끝낸다), 일정이면 null */
   todoId: string | null;
 }
@@ -68,7 +71,7 @@ export function TodayCard({ items, loading = false, onCompleteTodo, onOpen }: To
           <Pressable onPress={onOpen} style={styles.rowOpen} accessibilityRole="button">
             <Text style={styles.itemTitle} numberOfLines={1}>{item.title}</Text>
             <View style={styles.who}>
-              <View style={[styles.dot, { backgroundColor: item.mine ? CRAYON.coral : CRAYON.sky }]} />
+              <View style={[styles.dot, { backgroundColor: eventTint(item.color, item.mine) }]} />
               <Text style={styles.whoText} numberOfLines={1}>{item.who}</Text>
             </View>
           </Pressable>

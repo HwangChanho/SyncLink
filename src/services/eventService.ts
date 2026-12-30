@@ -315,6 +315,7 @@ export async function createEvent(input: CreateEventInput): Promise<Event> {
       all_day:      input.allDay ?? false,
       repeat_type:  input.repeatType ?? 'none',
       repeat_until: input.repeatUntil?.toISOString() ?? null,
+      color:        input.color ?? null,
     };
     if (input.repeatType === 'custom_weekly') {
       insertPayload.repeat_weekdays = input.repeatWeekdays ?? [];
@@ -463,6 +464,7 @@ export async function updateEvent(eventId: string, updates: UpdateEventInput): P
       // 명시적으로 빈 배열/특정 값 들어온 경우만 set. 그 외엔 컬럼 미언급.
       patch.repeat_weekdays = updates.repeatWeekdays;
     }
+    if (updates.color       !== undefined) patch.color        = updates.color;
     if (updates.repeatUntil !== undefined) patch.repeat_until = updates.repeatUntil?.toISOString() ?? null;
     if (Object.keys(patch).length > 0) {
       const { error } = await supa

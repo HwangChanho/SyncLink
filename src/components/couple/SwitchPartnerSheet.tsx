@@ -8,6 +8,7 @@ import { PartnerSheet } from '@/components/couple/PartnerSheet';
 import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { needsMyName, SHEET_CLOSE_MS } from '@/stores/myNameStore';
+import { withWait } from '@/stores/waitStore';
 
 export function SwitchPartnerSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useTranslation();
@@ -37,7 +38,7 @@ export function SwitchPartnerSheet({ visible, onClose }: { visible: boolean; onC
       title={t('couple.partners')}
       couples={couples}
       selectedId={currentId}
-      onSelect={(id) => { onClose(); void selectCouple(id); }}
+      onSelect={(id) => { onClose(); void withWait(() => selectCouple(id)); }}
       testID="couple-partners"
     >
       <CrayonButton label={t('couple.partner_new')} onPress={() => { void invite(); }} loading={calling} testID="couple-partners-new" />

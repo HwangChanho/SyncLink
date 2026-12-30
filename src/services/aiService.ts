@@ -9,7 +9,7 @@
  */
 
 import { supabase } from '@/lib/supabase';
-import { parseLocally, parseMultiple } from '@/lib/nlParser';
+import { parseMultiple } from '@/lib/nlParser';
 import { EDGE_FUNCTIONS } from '@/constants/config';
 import { formatLocalDate } from '@/lib/coupleDays';
 import i18n, { t } from '@/lib/i18n';
@@ -165,36 +165,6 @@ async function callEdgeFunction(
  * @param text - Raw user input (e.g. "내일 오후 3시 카페 미팅")
  * @returns NLParseResult (always returns something; may have empty parsed fields)
  */
-/**
- * Multi-event variant of parseNaturalLanguage.
- *
- * Tries the local multi-segment splitter first ("내일 9시 회의, 12시 점심"
- * → 2 events). If the splitter found multiple segments and at least one
- * resolved to high/medium confidence, returns the local list directly —
- * cheap, no API call. Otherwise falls back to the existing single-event
- * Edge Function path so simple Korean inputs still get AI help.
- *
- * Always returns at least one element. Quota / error cases mirror the
- * single-event helper so callers can use either uniformly.
- */
-export async function parseNaturalLanguageMulti(text: string): Promise<NLParseResult[]> {
-  // v1.2.9 — AI-only 정책. 단, 콤마/세미콜론으로 명시 enumeration 한 경우만
-  // 로컬 splitter 로 분할 후 각 segment 를 AI 로 개별 파싱.
-  // (multi-event AI parsing 은 follow-up — 현재는 splitter + AI per-segment.)
-  const hasMultiSeparator = /[,;]|그리고\s|\sand\s/i.test(text);
-  if (hasMultiSeparator) {
-    const local = parseMultiple(text);
-    if (local.length > 1) {
-      // 각 segment 의 rawInput 을 AI 에 다시 보내 정확도 향상.
-      const results = await Promise.all(local.map((r) => parseNaturalLanguage(r.rawInput || text)));
-      return results;
-    }
-  }
-  // 단일 입력 → AI 로 1회 파싱.
-  const single = await parseNaturalLanguage(text);
-  return [single];
-}
-
 export async function parseNaturalLanguage(
   text: string,
   options?: {
@@ -219,7 +189,8 @@ export async function parseNaturalLanguage(
 }
 
 /**
- * 사진 첨부 파싱의 다중 결과 버전.
+ * 글·사진에서 일정을 모두 읽는다. 글은 쪼개지 않고 통째로 보낸다 —
+ * 쉼표로 나눠 따로 보내면 «내일 9시 회의, 12시 점심»의 «내일»처럼 앞뒤 말이 끊겼다(12-30).
  *
  * 사진을 여러 장 보내면 일정도 여러 건 나올 수 있어(예: 시간표 스크린샷)
  * 서버가 `results` 배열을 준다. 이 함수는 그 배열을 그대로 돌려준다.
@@ -237,14 +208,14 @@ export async function parseNaturalLanguageWithImages(
   // 통일. 이유: regex 가 "6~9시" 같은 경계 패턴을 자주 놓치고 (시 첫 숫자
   // 누락 → endHour 만 시작점으로 잡힘) title 잔여물도 흘림. AI 통일 시
   // 일관된 품질 + UX. 비용 영향 ~$10/월 (100 사용자 기준) 으로 미미.
-  // parseLocally 는 quota 도달 시 graceful fallback 으로만 사용.
+  // 기기 안 규칙(parseMultiple)은 quota 도달 시 graceful fallback 으로만 사용.
 
   const { nlResult, nlResults, overQuota } = await callEdgeFunction(text, images);
 
   // 서버 한도에 걸렸고 글만 보냈으면, 글자 규칙으로 읽어 본다(막기보다 덜 정확해도 넣어 주기 — v1.2.9)
   if (overQuota && !images?.length) {
-    const local = parseLocally(text);
-    if (local.confidence !== 'low') return [local];
+    const local = parseMultiple(text).filter((r) => r.confidence !== 'low');
+    if (local.length > 0) return local;
   }
 
   // 서버가 여러 건을 줬으면 전부, 아니면 한 건짜리 배열.

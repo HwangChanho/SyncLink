@@ -26,6 +26,7 @@ import type { EndedCouple } from '@/services/coupleEndService';
 import * as coupleService from '@/services/coupleService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { withWait } from '@/stores/waitStore';
 
 export default function CoupleEndedScreen() {
   const { t } = useTranslation();
@@ -48,7 +49,7 @@ function AloneView({ ended }: { ended: EndedCouple[] }) {
   const [failed, setFailed] = useState(false);
 
   /** 나중에 — 혼자 쓰는 공간만 만들고 홈으로(내 일정은 그대로 있다) */
-  const later = useCallback(async () => {
+  const later = useCallback(() => withWait(async () => {
     setBusy(true);
     setFailed(false);
     try {
@@ -58,7 +59,7 @@ function AloneView({ ended }: { ended: EndedCouple[] }) {
       setFailed(true);
       setBusy(false);
     }
-  }, [setCouple, t]);
+  }), [setCouple, t]);
 
   return (
     <SafeAreaView style={styles.screen} testID="couple-ended">

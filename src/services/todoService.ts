@@ -75,6 +75,8 @@ function toTodoSummary(row: TodoRow): TodoSummary {
     isCompleted: row.is_completed,
     contentType: (row.content_type ?? 'todo') as ContentType,
     categoryId:  row.category_id,
+    spaceId:     row.space_id,
+    content:     row.description,
   };
 }
 
@@ -371,6 +373,37 @@ export async function setTodoCompletedFromWidget(todoId: string, isCompleted: bo
   } catch {
     await setCoupleTodoCompleted(todoId, isCompleted);
   }
+}
+
+/** 할 일 고치기 값 */
+export interface CoupleTodoEdit {
+  title: string;
+  dueDate: Date;
+  /** 시각이 있는 할 일이면 그 시각, 없으면 null */
+  dueAt: Date | null;
+}
+
+/**
+ * 할 일의 제목·날짜를 고친다 — 내가 넣은 것도, 상대가 넣어 함께 보는 것도(108).
+ * @throws 서버가 거절하거나(권한 없음·지워진 할 일) 네트워크 오류
+ */
+export async function editCoupleTodo(todoId: string, edit: CoupleTodoEdit): Promise<void> {
+  await callCoupleTodo('edit_couple_todo', todoId, {
+    p_title: edit.title, p_due_date: toDateKey(edit.dueDate), p_due_at: edit.dueAt?.toISOString() ?? null,
+  });
+}
+
+/** 할 일을 지운다 — 권한은 고치기와 같다(108). 이미 지워졌으면 성공으로 끝난다 */
+export async function deleteCoupleTodo(todoId: string): Promise<void> {
+  await callCoupleTodo('delete_couple_todo', todoId, {});
+}
+
+/** 108 서버 함수 부르기 + 실패 기록 */
+async function callCoupleTodo(name: string, todoId: string, args: Record<string, unknown>): Promise<void> {
+  const { error } = await supa.rpc(name, { p_todo: todoId, ...args }) as { error: Error | null };
+  if (!error) return;
+  void logError({ context: `todo.${name}`, error, details: { todoId, supabaseError: serializePgError(error) } });
+  throw error;
 }
 
 /**

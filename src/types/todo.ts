@@ -58,6 +58,10 @@ export interface TodoSummary {
   isCompleted: boolean;
   contentType: ContentType;
   categoryId: string | null;
+  /** 공유된 공간(나만 보는 할 일은 null) */
+  spaceId?: string | null;
+  /** 메모 */
+  content?: string | null;
 }
 
 // ─── Filter ──────────────────────────────────────────────────────────────────

@@ -4,6 +4,8 @@ const mockRows = new Set<string>();
 let mockLocked: string | null = null;
 
 jest.mock('@/lib/supabase', () => ({ getCurrentUserId: jest.fn(async () => 'user-1') }));
+jest.mock('@/stores/authStore', () => ({ useAuthStore: { getState: () => ({ user: null }) } }));
+jest.mock('@/stores/coupleStore', () => ({ useCoupleStore: { getState: () => ({ couple: null, couples: [] }) } }));
 jest.mock('@/services/space/_internals', () => ({
   supa: {
     from: () => ({
@@ -17,7 +19,7 @@ jest.mock('@/services/space/_internals', () => ({
 
 import { updateAnniversary } from '@/services/coupleAnniversaryService';
 
-const item = { id: 'old', spaceId: 's1', createdBy: 'user-1', title: '여행', date: '2026-05-01', repeatYearly: true };
+const item = { id: 'old', spaceId: 's1', createdBy: 'user-1', title: '여행', date: '2026-05-01', repeatYearly: true, partnerBirthday: false };
 
 beforeEach(() => { mockRows.clear(); mockRows.add('old'); mockLocked = null; });
 

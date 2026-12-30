@@ -35,6 +35,7 @@ import {
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
+import { withWait } from '@/stores/waitStore';
 import { CoupleRetry } from '@/components/couple/CoupleRetry';
 import { PhotosDemo } from '@/components/couple/demo/PhotosDemo';
 
@@ -224,7 +225,7 @@ function PhotosScreen({ title }: { title: ReactNode }) {
   }, []);
 
   /** 지우기(크게 보기에서 두 번 누름) */
-  const handleDelete = useCallback(async (photo: CouplePhoto) => {
+  const handleDelete = useCallback((photo: CouplePhoto) => withWait(async () => {
     setDeleting(true);
     try {
       await deletePhoto(photo);
@@ -237,7 +238,7 @@ function PhotosScreen({ title }: { title: ReactNode }) {
     } finally {
       setDeleting(false);
     }
-  }, [t]);
+  }), [t]);
 
   // 달별 묶음 → 두 장씩 한 줄
   const sections = useMemo(() => groupByMonth(photos).map((g) => {

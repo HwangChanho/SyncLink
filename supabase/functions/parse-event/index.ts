@@ -1,8 +1,8 @@
 /**
  * parse-event Edge Function
  *
- * Receives a Korean natural-language event description, calls Claude Haiku,
- * and returns a structured NLParseResult.
+ * 말로 적은 일정(ko/en/ja/zh)이나 사진을 Claude 가 읽어 일정 목록으로 돌려준다.
+ * 답은 정해진 모양(구조화 출력)으로만 받는다 — 글에서 JSON 을 골라내지 않는다.
  *
  * Security model:
  *  - ANTHROPIC_API_KEY lives ONLY here (Supabase Secrets), never on the client.
@@ -42,7 +42,7 @@ interface AiParseRequest {
   imageMediaType?: ParseEventImageMediaType;
   /**
    * 사진 첨부 자연어 등록 (예: 시간표·예약 카톡 캡쳐) 최대 {@link MAX_IMAGES} 장.
-   * 있으면 Vision 지원 모델(Sonnet)로 multimodal 호출 + 비용 분리 quota.
+   * 있으면 글과 함께 모델에 보내고, 한도는 따로 센다.
    * data URL prefix 없이 raw base64 (jpeg/png/webp/gif).
    * 배열 순서 = 사용자가 고른 순서 = 모델이 보는 순서.
    */
@@ -78,9 +78,9 @@ interface ParsedEventFromAI {
   allDay: boolean;
   repeatType: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom_weekly';
   /** v1.2.8 — custom_weekly 일 때만 사용. JS Date.getDay() 호환 (0=일 ~ 6=토). */
-  weeklyDays?: number[];
+  weeklyDays?: number[] | null;
   /** v1.3 — 상대일 일정: 기준일(=오늘)로부터 N일. '도착예상/수령/만료' 류일 때만. */
-  offsetDays?: number;
+  offsetDays?: number | null;
   /** v1.3 — 상대일 일정 라벨 ("도착예상" 등). */
   offsetLabel?: string | null;
 }
@@ -118,274 +118,111 @@ interface AiParseResponse {
   tokensUsed: number;
 }
 
-// ─── Claude Haiku system prompt ───────────────────────────────────────────────
+// ─── Claude 에게 보내는 것 ────────────────────────────────────────────────────
+
+/** 글·사진 모두 이 모델로 읽는다(12-30 LEAD «AI 가 잘 판단 못 하는 부분» — 전에는 글 Haiku 4.5, 사진 Sonnet 4.6) */
+const MODEL = 'claude-opus-5-6';
+/** MODEL 의 가격(USD / 1M 토큰) — 모델을 바꾸면 함께 고칠 것 */
+const PRICE = { input: 4, output: 20 } as const;
+/** 한 번에 돌려줄 일정 수 */
+const MAX_EVENTS = 30;
+
+/** 답의 모양 — Claude 가 이 모양으로만 답한다. 일정이 없으면 events 가 빈 배열이고 reason 에 까닭 한 줄 */
+const nullable = (type: string) => ({ anyOf: [{ type }, { type: 'null' }] });
+const ANSWER_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['events', 'reason'],
+  properties: {
+    events: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['title', 'startAt', 'endAt', 'location', 'allDay', 'repeatType', 'weeklyDays', 'offsetDays', 'offsetLabel'],
+        properties: {
+          title: { type: 'string' },
+          startAt: { type: 'string' },
+          endAt: { type: 'string' },
+          location: nullable('string'),
+          allDay: { type: 'boolean' },
+          repeatType: { type: 'string', enum: ['none', 'daily', 'weekly', 'monthly', 'yearly', 'custom_weekly'] },
+          weeklyDays: { anyOf: [{ type: 'array', items: { type: 'integer' } }, { type: 'null' }] },
+          offsetDays: nullable('integer'),
+          offsetLabel: nullable('string'),
+        },
+      },
+    },
+    reason: nullable('string'),
+  },
+} as const;
+
+/** 앱 언어 이름 — reason 을 이 언어로 쓰게 한다 */
+const LANGUAGE: Record<string, string> = { ko: '한국어', en: '영어', ja: '일본어', zh: '중국어(간체)' };
 
 /**
- * Per-locale system prompt. Claude is multilingual, but a locale-tuned
- * prompt produces noticeably more accurate output than a generic English
- * prompt with mixed-language input. We default to Korean (the main
- * audience) and fall through to English for any unknown locale code.
+ * 오늘부터 3주의 날짜와 요일 표 — «다음 주 토요일» 같은 말을 모델이 셈하지 않고 찾게 한다.
+ * @param contextDatetime - 사용자의 지금 시각(시차 포함). 앞 10글자가 사용자의 오늘이다
  */
-/**
- * 시스템 프롬프트 조립.
- *
- * @param contextDatetime 상대 날짜("내일") 해석 기준 시각
- * @param locale          ko/en/ja/zh
- * @param imageCount      첨부된 사진 수. **사진이 있을 때만** 응답 형식을
- *                        배열(`{"events":[...]}`)로 바꾸는 지시를 덧붙인다.
- *                        사진 한 장(시간표)에도 일정이 여럿일 수 있다(12-23 — 전에는 첫 건만 나왔다).
- *                        글만 보내면 기존 단일 형식 그대로.
- */
-const buildSystemPrompt = (
-  contextDatetime: string,
-  locale: string,
-  imageCount = 0,
-): string => {
-  const base = buildBaseSystemPrompt(contextDatetime, locale);
-  if (imageCount < 1) return base;
-  return `${base}\n\n${buildMultiImageSuffix(locale, imageCount)}`;
-};
-
-/**
- * 사진이 있을 때만 붙는 지시.
- * 단일 형식을 그대로 두고 "배열로 감싸라"만 덧붙이므로, 위 본문의 title/시각/
- * 반복 규칙은 그대로 적용된다.
- */
-const buildMultiImageSuffix = (locale: string, imageCount: number): string => {
-  const lang = (locale ?? '').slice(0, 2).toLowerCase();
-  if (lang === 'en') {
-    return `
-⚠ ${imageCount} images are attached. Instead of the single-object format above, return:
-{"events":[{ ...same object as above... }, ...]}
-- 🔴 **The user's own constraint wins.** If the user message says "only …",
-  names a person, or names a type, include ONLY the matching events and DROP
-  the rest. If only 3 match, return 3.
-- ONLY when there is no such constraint, include every event across all images.
-  One object per event.
-- If one image holds several events (e.g. a timetable), emit one object per event.
-- Skip images with no event; do not emit placeholders.
-- If NO image contains any event, return {"noEventFound":true,"reason":"..."} instead.
-- Cap at 30 objects.
-Return ONLY valid JSON.`.trim();
-  }
-  if (lang === 'ja') {
-    return `
-⚠ 画像が ${imageCount} 枚添付されています。上の単一形式ではなく次の形式で返してください:
-{"events":[{ ...上と同じオブジェクト... }, ...]}
-- 🔴 **ユーザーの指定が最優先。**「〜だけ」「特定の名前・人・種類」が書かれていれば、
-  **該当するものだけ** を含め、残りは **捨てる**。該当が 3 件なら 3 件だけ返す。
-- 指定が **無い場合のみ** すべての画像の予定をすべて含める。予定 1 件につき 1 オブジェクト。
-- 1 枚に複数の予定（時間割など）があれば、それぞれ別オブジェクトにする。
-- 予定が無い画像は飛ばす。
-- どの画像にも予定が無ければ {"noEventFound":true,"reason":"..."} を返す。
-- 最大 30 件。
-必ず JSON のみ。`.trim();
-  }
-  if (lang === 'zh') {
-    return `
-⚠ 已附上 ${imageCount} 张图片。请不要用上面的单个对象格式，改用:
-{"events":[{ ...与上面相同的对象... }, ...]}
-- 🔴 **用户的限定条件优先。** 若用户消息中有"只要…""某个名字/人/类型"，
-  则**只包含符合条件的**，其余**全部丢弃**。符合的只有 3 条就只返回 3 条。
-- **仅当没有该条件时**，才包含所有图片中的每一个日程，每个日程一个对象。
-- 若一张图含多个日程（如课程表），每个日程单独一个对象。
-- 没有日程的图片跳过。
-- 若所有图片都没有日程，返回 {"noEventFound":true,"reason":"..."}。
-- 最多 30 个。
-只返回有效 JSON。`.trim();
-  }
-  return `
-⚠ 사진이 ${imageCount}장 첨부됐다. 위의 단일 객체 형식 대신 **다음 형식**으로 반환하라:
-{"events":[{ ...위와 동일한 객체... }, ...]}
-- 🔴 **사용자가 조건을 달았으면 그 조건이 최우선이다.** 사용자 메시지에
-  "…만", "…인 것만", 특정 이름·사람·유형이 적혀 있으면 **그 조건에 맞는 것만**
-  넣고 나머지는 **버린다**. 조건에 맞는 게 3건뿐이면 3건만 반환한다.
-  예: "신비 이름으로된 일정만 등록해줘" → 표에서 **신비** 칸만 골라 넣는다.
-      다른 사람(지연·재민·한비 등)의 칸은 절대 넣지 않는다.
-- 조건이 **없을 때만** 모든 사진에서 찾은 일정을 전부 넣는다. 일정 1건당 객체 1개.
-- 한 장에 일정이 여러 개면(예: 시간표) 각각 별도 객체로 만든다.
-- 일정이 없는 사진은 그냥 건너뛴다. 빈 객체를 넣지 말 것.
-- 어느 사진에도 일정이 없으면 {"noEventFound":true,"reason":"..."} 를 반환한다.
-- 최대 30개까지.
-반드시 valid JSON만 반환하세요.`.trim();
-};
-
-/**
- * 잘린 JSON 에서 **완성된 일정 객체만** 건져 낸다.
- *
- * 모델이 `{"events":[{...},{...},{...` 처럼 중간에서 끊기면 `JSON.parse` 는
- * 통째로 실패한다. 하지만 앞쪽 객체들은 멀쩡하므로 그것만이라도 살린다 —
- * 30건 중 25건이 등록되는 편이 0건보다 낫다(2026-09-08 사고).
- *
- * 중괄호 균형을 세면서 최상위 배열 원소를 하나씩 떼어 파싱한다.
- * 문자열 안의 중괄호와 이스케이프를 건너뛰므로 제목에 `{` 가 있어도 안전하다.
- *
- * @param text 모델 원문(잘렸을 수 있다)
- * @returns 파싱에 성공한 일정 객체들. 하나도 없으면 빈 배열.
- */
-function salvageEvents(text: string): ParsedEventFromAI[] {
-  const arrStart = text.indexOf('"events"');
-  if (arrStart === -1) return [];
-  const bracket = text.indexOf('[', arrStart);
-  if (bracket === -1) return [];
-
-  const out: ParsedEventFromAI[] = [];
-  let depth = 0;
-  let objStart = -1;
-  let inString = false;
-  let escaped = false;
-
-  for (let i = bracket + 1; i < text.length; i++) {
-    const ch = text[i];
-
-    if (escaped) { escaped = false; continue; }
-    if (ch === '\\') { escaped = true; continue; }
-    if (ch === '"') { inString = !inString; continue; }
-    if (inString) continue;
-
-    if (ch === '{') {
-      if (depth === 0) objStart = i;
-      depth++;
-    } else if (ch === '}') {
-      depth--;
-      if (depth === 0 && objStart !== -1) {
-        try {
-          out.push(JSON.parse(text.slice(objStart, i + 1)));
-        } catch {
-          // 이 객체는 포기하고 다음으로 — 여기서 멈추면 뒤 것도 다 잃는다.
-        }
-        objStart = -1;
-      }
-    } else if (ch === ']' && depth === 0) {
-      break; // 배열이 정상 종료됐다
-    }
-  }
-  return out;
+function dateTable(contextDatetime: string): string {
+  const today = new Date(`${contextDatetime.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(today.getTime())) return '';
+  const names = ['일', '월', '화', '수', '목', '금', '토'];
+  return Array.from({ length: 21 }, (_, i) => {
+    const d = new Date(today.getTime() + i * 86_400_000);
+    return `${d.toISOString().slice(0, 10)}(${names[d.getUTCDay()]})`;
+  }).join(' ');
 }
 
-const buildBaseSystemPrompt = (contextDatetime: string, locale: string): string => {
-  const lang = (locale ?? '').slice(0, 2).toLowerCase();
-
-  // v1.2.8 — repeatType 에 'custom_weekly' 추가 + weeklyDays 필드.
-  // 다중 요일 반복 ("월~금", "평일", "주 5일", "매주 월수금" 등) 처리.
-  // weeklyDays = JS Date.getDay() 호환 (0=일, 1=월, 2=화, 3=수, 4=목, 5=금, 6=토).
-  if (lang === 'en') {
-    return `
-You parse natural-language event text into JSON.
-Current time: ${contextDatetime}
-
-Return format (one valid JSON line, no extra text):
-{"title":"string","startAt":"ISO8601","endAt":"ISO8601","location":null,"allDay":false,"repeatType":"none","weeklyDays":null}
-
-repeatType ∈ "none" | "daily" | "weekly" | "monthly" | "yearly" | "custom_weekly"
-- "custom_weekly": multiple specific weekdays (e.g., "weekdays", "Mon-Fri", "Mon/Wed/Fri")
-  When custom_weekly, set weeklyDays = array of day numbers (0=Sun, 1=Mon, ..., 6=Sat).
-  Example "weekdays 9am-6pm" → repeatType="custom_weekly", weeklyDays=[1,2,3,4,5]
-  Example "every Mon/Wed/Fri" → repeatType="custom_weekly", weeklyDays=[1,3,5]
-- "weekly": every week on the SAME single weekday as startAt
-- Otherwise weeklyDays must be null.
-
-allDay: true when a date is given but no time
-If start/end are ambiguous, pick the nearest future moment.
-Return ONLY valid JSON. No explanation.
-`.trim();
-  }
-
-  if (lang === 'ja') {
-    return `
-あなたは日本語の予定テキストを JSON に変換するパーサーです。
-現在時刻: ${contextDatetime}
-
-返答形式 (必ず有効な JSON 1 行のみ):
-{"title":"string","startAt":"ISO8601","endAt":"ISO8601","location":null,"allDay":false,"repeatType":"none","weeklyDays":null}
-
-repeatType: "none" | "daily" | "weekly" | "monthly" | "yearly" | "custom_weekly"
-- "custom_weekly": 複数の曜日 (例: "平日"、"月〜金"、"月水金")
-  weeklyDays = 曜日番号配列 (0=日, 1=月, ..., 6=土)
-  例 "平日 9時〜18時" → repeatType="custom_weekly", weeklyDays=[1,2,3,4,5]
-- それ以外は weeklyDays = null
-
-allDay: 日付はあるが時刻が明示されていない場合 true
-不明確な場合は現在時刻基準で最も近い未来の時点を推定。
-必ず JSON のみを返してください。説明不要。
-`.trim();
-  }
-
-  if (lang === 'zh') {
-    return `
-你是一个将中文日程文本转换为 JSON 的解析器。
-当前时间: ${contextDatetime}
-
-返回格式 (必须是一行有效的 JSON):
-{"title":"string","startAt":"ISO8601","endAt":"ISO8601","location":null,"allDay":false,"repeatType":"none","weeklyDays":null}
-
-repeatType 取值: "none" | "daily" | "weekly" | "monthly" | "yearly" | "custom_weekly"
-- "custom_weekly": 多个特定星期 (例如 "工作日"、"周一到周五"、"每周一三五")
-  weeklyDays = 星期数组 (0=周日, 1=周一, ..., 6=周六)
-  例 "工作日 9点到18点" → repeatType="custom_weekly", weeklyDays=[1,2,3,4,5]
-- 其他情况 weeklyDays = null
-
-allDay: 有日期但未指定时间时为 true
-若开始/结束不明确,推定为当前时间之后最接近的未来时刻。
-仅返回 JSON,不要任何解释。
-`.trim();
-  }
-
-  // Default: Korean (primary audience)
+/**
+ * 지시문 — 네 언어가 같은 규칙을 쓴다(전에는 한국어에만 자세한 규칙이 있었다).
+ * @param contextDatetime - 사용자의 지금 시각(ISO, 시차 포함)
+ * @param locale          - 앱 언어(ko/en/ja/zh)
+ */
+const buildSystemPrompt = (contextDatetime: string, locale: string): string => {
+  const language = LANGUAGE[(locale ?? '').slice(0, 2).toLowerCase()] ?? LANGUAGE['ko'];
   return `
-당신은 한국어 일정 텍스트 또는 이미지를 JSON으로 변환하는 파서입니다.
-현재 시각: ${contextDatetime}
+커플 캘린더 앱에서 사용자가 말로 적은 글(한국어·영어·일본어·중국어)이나 사진을 읽어 일정 목록으로 바꿉니다.
+지금 시각: ${contextDatetime}
+날짜표(오늘부터): ${dateTable(contextDatetime)}
 
-[일정 정보가 명확한 경우] 반환 형식 (valid JSON 한 줄):
-{"title":"string","startAt":"ISO8601","endAt":"ISO8601","location":null,"allDay":false,"repeatType":"none","weeklyDays":null,"offsetDays":null,"offsetLabel":null}
+[몇 건인가]
+- 서로 다른 일정마다 하나씩 넣습니다. "내일 9시 회의, 12시 점심" → 2건(둘 다 내일). 날짜를 한 번만 말했으면 뒤의 일정도 그 날짜입니다.
+- 쉼표나 "그리고"가 있어도 한 일정을 설명하는 말이면 1건입니다. "토요일, 강남에서 영화" → 1건.
+- 사용자가 조건을 달았으면("신비 이름만", "이번 주 것만") 맞는 것만 넣고 나머지는 버립니다. 사진에 조건이 없으면 모든 사진의 일정을 전부 넣습니다(표·시간표는 칸마다 1건).
+- 최대 ${MAX_EVENTS}건. 일정이 하나도 없으면 events 는 빈 배열, reason 에 까닭을 ${language} 한 줄로 씁니다. 있으면 reason 은 null.
 
-[이미지에서 일정 정보를 찾을 수 없거나 너무 모호한 경우]:
-{"noEventFound":true,"reason":"한 줄짜리 한국어 설명"}
+[여러 날 이어지는 일정]
+- "5일부터 8일까지 여행", "3박 4일 제주", "22~25 본가"처럼 이어지는 것은 날마다 나누지 말고 1건으로 만듭니다: startAt = 첫날, endAt = 마지막 날.
+- 시각을 말하지 않았으면 allDay=true. "3박 4일"은 4일, "이틀 동안"은 2일을 차지합니다.
+- "매일 7시 운동"처럼 날마다 따로 하는 일은 이어지는 일정이 아니라 repeatType="daily" 입니다.
 
-repeatType 가능 값: "none" | "daily" | "weekly" | "monthly" | "yearly" | "custom_weekly"
-- "weekly": **단순 "매주"** (요일 명시 없음). startAt 요일에 매주 반복.
-  예 "매주 회의" / "회사 6~9시 매주" → repeatType="weekly", weeklyDays=null
-- "custom_weekly": **여러 요일 명시** ("평일", "주 5일", "월~금", "매주 월수금")
-  weeklyDays = 요일 숫자 배열 (0=일, 1=월, 2=화, 3=수, 4=목, 5=금, 6=토)
-  ⚠ custom_weekly 를 쓸 거면 weeklyDays 가 **반드시 1개 이상** 있어야 한다.
-    "매주" 만 있고 요일 명시 없으면 절대 custom_weekly 쓰지 말고 "weekly" 사용.
-  예 "평일 9시부터 오후 6시까지" → repeatType="custom_weekly", weeklyDays=[1,2,3,4,5]
-  예 "매주 월수금 운동" → repeatType="custom_weekly", weeklyDays=[1,3,5]
-- 그 외 weeklyDays 는 null.
+[날짜와 시각]
+- startAt·endAt 은 지금 시각과 같은 시차를 붙인 ISO 8601 입니다(예: 2026-05-28T09:00:00+09:00).
+- "다음 주 토요일" = 다음 주(월요일에 시작)의 토요일. "이번 주 토요일"·"토요일" = 다가오는 토요일.
+- 달을 말하지 않은 "5일"은 오늘 이후 가장 가까운 5일, 해를 말하지 않은 "1월 5일"도 오늘 이후 가장 가까운 날입니다.
+- 오전·오후를 말하지 않았으면 그 일에 어울리는 쪽을 고릅니다: "7시 저녁" → 19시, "3시 카페" → 15시, "9시 출근" → 9시.
+- 날짜만 있으면 allDay=true, startAt 은 첫날 00:00:00, endAt 은 마지막 날 23:59:59.
+- 시작만 있으면 endAt 은 한 시간 뒤. 날짜 없이 시각만 있으면 오늘(이미 지난 시각이면 내일).
+- "9시부터 6시까지"는 같은 날 09:00~18:00, "밤 10시부터 새벽 2시"는 다음 날 02:00 까지. endAt 은 늘 startAt 보다 뒤입니다.
 
-allDay: 날짜는 있으나 시간이 명시되지 않으면 true
-startAt/endAt이 불분명하면 현재 시각 기준 가장 가까운 미래 시점으로 추정.
-이미지에 일정 관련 텍스트가 전혀 없거나 단순 사진 (풍경, 셀카 등) 이면
-noEventFound=true 로 반환.
+[반복]
+- 요일을 여럿 말하면("평일", "월~금", "매주 월수금") repeatType="custom_weekly", weeklyDays = 요일 숫자(0=일 1=월 … 6=토). 그 밖에는 weeklyDays=null.
+- "매주 토요일"처럼 요일 하나면 "weekly" 이고 startAt 이 그 요일입니다. "매주"만 있으면 startAt 의 요일로 "weekly".
+- 반복이라는 말이 없으면 "none".
 
-⚠ title 규칙 (반드시 준수):
-- 입력에서 **날짜·시각·반복 말·장소(location 으로 옮긴 말)·말끝("~할래", "~갈래", "~있어", "~해")만 빼고, 남은 말은 그대로** 둔다.
-  남은 낱말을 빼거나 하나만 골라 줄이지 말 것. 사용자 입력 전체 문장을 그대로 넣지도 말 것.
-- 동사로 끝나면 "~하기"·"~보기"·"~가기" 꼴로 끝낸다.
-- 예: "토요일 저녁 7시 강남에서 영화 보기" → title="영화 보기", location="강남" (X "영화")
-- 예: "내일 저녁 7시 동창회 끝나고 저녁 약속" → title="동창회 끝나고 저녁 약속" (X "동창회")
-- 예: "주말 운동 갈래" → title="운동 가기"
-- 예: "모레 엄마랑 점심" → title="엄마랑 점심"
-- 예: "내일 오후 3시 카페에서 미팅" → title="미팅", location="카페"
-- 근무 시간을 말하면 title="회사": "9시부터 6시까지 회사 다녀" → "회사" · "난 직장인이라 9-6시 일해" → "회사"
-- 할 일을 나타내는 말이 도저히 안 보이면 noEventFound=true 로 반환.
+[제목]
+- 입력에서 날짜·시각·반복 말·장소(location 으로 옮긴 말)·부탁하는 말끝("~할래", "~있어", "~넣어 줘")만 빼고 남은 말은 그대로 둡니다. 입력한 언어 그대로 쓰고 번역하지 않습니다.
+- 동사로 끝나면 "~하기"·"~보기"·"~가기" 꼴로 끝냅니다.
+- "토요일 저녁 7시 강남에서 영화 보기" → "영화 보기", location="강남"
+- "내일 저녁 7시 동창회 끝나고 저녁 약속" → "동창회 끝나고 저녁 약속"
+- "주말 운동 갈래" → "운동 가기" · "모레 엄마랑 점심" → "엄마랑 점심"
+- 근무 시간을 말하면 "회사".
+- 무슨 일인지 알 수 있는 말이 전혀 없으면 일정으로 넣지 않습니다.
 
-⚠ startAt/endAt 규칙:
-- ISO 8601 **with offset** (예: "2026-05-28T09:00:00+09:00").
-- 현재 시각의 offset 을 그대로 사용.
-- "9-6시" / "9시부터 6시까지" 는 같은 날 오전 9시 ~ 오후 6시 (퇴근). endAt 이 startAt 보다 빠르면 안 됨.
-
-⚠ 상대일 일정 (offsetDays/offsetLabel) — '도착예상·수령·만료·마감' 류 의미일 때만:
-- "택배 3일 뒤 도착(예상)", "주문 며칠 뒤 도착", "발급일로부터 N일 뒤 수령/만료" 처럼
-  '며칠 뒤 + (도착/수령/만료/마감/예정)' 이면:
-    offsetDays = N (숫자), offsetLabel = 성격 단어("도착예상"/"수령"/"만료"/"마감"),
-    allDay=true, startAt/endAt = 현재 시각 + N일 (그 날 00:00 ~ 23:59).
-- 그 외 일반 약속·회의·할 일은 offsetDays=null, offsetLabel=null.
-  예 "3일 후 회의" → offsetDays=null (일반 일정).
-  예 "택배 시켰어 3일 뒤 도착예상" → title="택배 도착", offsetDays=3, offsetLabel="도착예상", allDay=true.
-  예 "여권 발급일로부터 7일 뒤 수령" → title="여권 수령", offsetDays=7, offsetLabel="수령", allDay=true.
-
-반드시 valid JSON만 반환하세요. 설명 없음.
+[도착·수령·만료·마감]
+- "택배 3일 뒤 도착", "여권 발급일로부터 7일 뒤 수령"처럼 며칠 뒤의 도착·수령·만료·마감이면 offsetDays = 며칠, offsetLabel = 그 낱말, allDay=true, 날짜 = 오늘 + 며칠.
+- 그 밖에는(예: "3일 뒤 회의") offsetDays 와 offsetLabel 은 null 이고 날짜만 맞춥니다.
 `.trim();
 };
 
@@ -495,7 +332,7 @@ Deno.serve(withCors(async (req: Request): Promise<Response> => {
 
     // 2.5. Server-side quota gate. text → parse-event (Free 5/day,
     // Pro 60/hour). image → parse-event-vision (Free 2/day, Pro 20/hour) —
-    // Sonnet vision 비용이 ~10× 높아 별도 한도.
+    // 사진은 읽는 양이 많아 비용이 커서 별도 한도.
     const functionName = hasImage ? 'parse-event-vision' : 'parse-event';
     const adminClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
@@ -516,10 +353,8 @@ Deno.serve(withCors(async (req: Request): Promise<Response> => {
       });
     }
 
-    // 3. Call Claude. Vision (이미지 첨부) 면 Sonnet, text-only 면 Haiku.
-    //    Sonnet 만 multimodal 지원 + Haiku 보다 비싸므로 image 있을 때만.
+    // 3. Claude 부르기
     const client = new Anthropic();
-    const model = hasImage ? 'claude-sonnet-4-6' : 'claude-haiku-4-5-20251001';
     // 블록 순서는 image… → text. 모델이 지시를 읽기 전에 그림을 보게 하는 쪽이 낫다.
     // 클라이언트가 data URI 째로 보내는 경우가 있어 접두사를 벗겨 낸다.
     const userContent = hasImage
@@ -547,25 +382,17 @@ Deno.serve(withCors(async (req: Request): Promise<Response> => {
           },
         ]
       : text;
-    const message = await client.messages.create({
-      model,
-      /**
-       * 🔴 부족하면 JSON 이 중간에 잘려 **파싱이 통째로 실패**한다.
-       * 2026-09-08 실제 사고: 시간표 3장 → 일정이 많이 나왔는데 장당 400 으로
-       * 잡아 두어 응답이 끊겼고, 사용자에겐 non-2xx 로만 보였다.
-       *
-       * 일정 1건이 JSON 으로 약 200~250 토큰이고 시간표 한 장에 20건이 넘게
-       * 들어 있을 수 있다. **출력 토큰은 실제 생성분만 과금**되므로 상한을
-       * 크게 잡아도 평소 비용은 늘지 않는다 — 넉넉히 준다.
-       */
-      max_tokens: hasImage
-        ? Math.min(16000, Math.max(4000, images.length * 2000))
-        : 500, // 150 이면 제목·장소가 길 때 JSON 이 잘렸다(일정 한 건 200~250 토큰)
-      system: buildSystemPrompt(
-        contextDatetime ?? new Date().toISOString(),
-        locale ?? 'ko',
-        images.length,
-      ),
+    const message = await client.beta.messages.create({
+      model: MODEL,
+      // 생각하는 토큰도 이 안에 든다. 실제로 쓴 만큼만 과금되므로 잘리지 않게 넉넉히 준다
+      // (2026-09-08 — 시간표 3장에서 답이 중간에 잘려 전부 실패했다).
+      max_tokens: hasImage ? 16000 : 6000,
+      // 사용자가 기다리는 화면이라 가볍게 생각하게 한다
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: ANSWER_SCHEMA } },
+      // 안전 장치가 잘못 막으면 같은 요청을 다른 모델이 이어받는다
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: buildSystemPrompt(contextDatetime ?? new Date().toISOString(), locale ?? 'ko'),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any — Anthropic SDK union
       messages: [{ role: 'user', content: userContent as any }],
     });
@@ -579,68 +406,26 @@ Deno.serve(withCors(async (req: Request): Promise<Response> => {
     const outputTokens = message.usage?.output_tokens ?? 0;
     const tokensUsed = inputTokens + outputTokens;
     {
-      // 모델별 가격 (USD / 1M tokens). Haiku 4.5: 0.80/4.00. Sonnet 4.6: 3.00/15.00.
-      const INPUT_COST  = (hasImage ? 3.00 : 0.80) / 1_000_000;
-      const OUTPUT_COST = (hasImage ? 15.00 : 4.00) / 1_000_000;
       const { error: metricsError } = await adminClient.from('usage_metrics').insert({
         user_id:       userId,
         function_name: functionName,
-        model:         hasImage ? 'claude-sonnet-4-6' : 'claude-haiku-4-5',
+        model:         message.model,
         input_tokens:  inputTokens,
         output_tokens: outputTokens,
-        cost_usd:      inputTokens * INPUT_COST + outputTokens * OUTPUT_COST,
+        cost_usd:      (inputTokens * PRICE.input + outputTokens * PRICE.output) / 1_000_000,
       });
       if (metricsError) console.error('[parse-event] usage_metrics insert failed:', metricsError.message);
     }
 
-    // 4. Extract JSON from response
-    const rawContent = message.content[0];
-    if (rawContent.type !== 'text') {
-      throw new Error('Unexpected response type from Claude');
-    }
+    // 4. 답 읽기 — 끝까지 쓴 답만 믿는다(거절·잘림·모양 어긋남은 실패로 돌린다)
+    if (message.stop_reason !== 'end_turn') throw new Error(`Claude stopped: ${message.stop_reason}`);
+    // 생각 블록이 앞에 올 수 있어 마지막 글 블록을 읽는다
+    const answerText = message.content.reduce<string>((last, block) => (block.type === 'text' ? block.text : last), '');
+    const answer = JSON.parse(answerText) as { events: ParsedEventFromAI[]; reason: string | null };
+    const aiEvents = answer.events.slice(0, MAX_EVENTS);
 
-    // 응답이 max_tokens 에서 끊겼는지 먼저 본다 — 아래 부분 복구의 근거가 된다.
-    const truncated = message.stop_reason === 'max_tokens';
-    if (truncated) {
-      console.warn(`[parse-event] 응답이 max_tokens 에서 끊겼다 (images=${images.length})`);
-    }
-
-    // Parse AI JSON — extract only the first {...} block in case of extra text
-    const jsonMatch = rawContent.text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error('Claude returned no valid JSON');
-
-    let rawParsed: (ParsedEventFromAI & { noEventFound?: boolean; reason?: string })
-      & { events?: ParsedEventFromAI[] };
-    try {
-      rawParsed = JSON.parse(jsonMatch[0]);
-    } catch (parseErr) {
-      /**
-       * 🔑 잘린 JSON 이라도 **완성된 일정 객체는 건진다.**
-       * 30건 중 25건이라도 등록되는 편이, 전부 실패해 사용자가 아무것도 못
-       * 얻는 것보다 낫다(2026-09-08 사고의 실제 피해가 후자였다).
-       */
-      const salvaged = salvageEvents(rawContent.text);
-      if (salvaged.length === 0) throw parseErr;
-      console.warn(`[parse-event] JSON 이 잘려 부분 복구: ${salvaged.length}건`);
-      rawParsed = { events: salvaged } as typeof rawParsed;
-    }
-
-    /**
-     * 사진이 있으면 모델이 `{"events":[...]}` 로 답한다(위 프롬프트 접미사).
-     * 그 외에는 단일 객체 그대로다. 아래 로직이 둘 다 다루도록 **항상 배열로** 만든다.
-     * ⚠️ noEventFound 응답에는 events 가 없으므로 그 분기가 먼저다.
-     */
-    const aiEvents: ParsedEventFromAI[] =
-      Array.isArray(rawParsed.events) && rawParsed.events.length > 0
-        ? rawParsed.events.slice(0, 30)
-        : [rawParsed];
-
-    // 기존 코드가 참조하는 이름 유지 — 단건 경로의 동작을 그대로 두기 위해서다.
-    const aiParsed = rawParsed;
-
-    // Build-101 — AI 가 이미지에서 일정 정보 못 찾으면 noEventFound=true 반환.
-    // 클라가 사용자에게 "다시 시도 또는 직접 입력" prompt 띄움.
-    if (aiParsed.noEventFound) {
+    // 일정을 못 찾음 — 앱이 «다른 사진 · 직접 입력»을 묻는다
+    if (aiEvents.length === 0) {
       return new Response(JSON.stringify({
         result: {
           parsed:    {},
@@ -649,20 +434,18 @@ Deno.serve(withCors(async (req: Request): Promise<Response> => {
           rawInput:  text || '(image only)',
           processingMs: null,
           noEventFound: true,
-          error:     aiParsed.reason || '이미지에서 일정 정보를 찾지 못했어요. 다시 시도하거나 직접 입력해주세요.',
+          error:     answer.reason || '일정 정보를 찾지 못했어요. 다시 시도하거나 직접 입력해주세요.',
         },
-        tokensUsed: (message.usage?.input_tokens ?? 0) + (message.usage?.output_tokens ?? 0),
+        tokensUsed,
       }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
-
-    // 5. 사용량 기록은 3.5단계(AI 호출 직후)로 옮겼다.
 
     // Map AI result to NLParseResult shape (dates stay as ISO strings here;
     //    the client converts them to Date objects when needed)
 
     // v1.2.9 — response-side 가드:
-    //  (1) title 25자 초과 = raw 발화 fallback 으로 간주, 잘라냄.
-    //  (2) endAt <= startAt 이면 +12h (오후 보정).
+    //  (1) title 40자 초과면 잘라냄.
+    //  (2) endAt <= startAt 이면 +12h(9시~6시), 그래도 앞이면 +24h(밤 10시~새벽 2시). 하루 종일이면 마지막 날 끝으로.
     //  (3) ISO offset 누락 시 contextDatetime 의 offset 으로 보강.
     const nowIsoForOffset = contextDatetime ?? new Date().toISOString();
     const offsetMatch = nowIsoForOffset.match(/(Z|[+-]\d{2}:?\d{2})$/);
@@ -680,7 +463,7 @@ Deno.serve(withCors(async (req: Request): Promise<Response> => {
      */
     const buildParsed = (ev: ParsedEventFromAI): AiParseResponse['result']['parsed'] => {
       const titleNormalized = typeof ev.title === 'string'
-        ? (ev.title.trim().length > 25 ? ev.title.trim().slice(0, 25) + '…' : ev.title.trim())
+        ? (ev.title.trim().length > 40 ? ev.title.trim().slice(0, 40) + '…' : ev.title.trim())
         : ev.title;
 
       // v1.2.9 — 모델이 단순 "매주" 를 custom_weekly + 빈 weeklyDays 로 반환하던 회귀
@@ -698,11 +481,16 @@ Deno.serve(withCors(async (req: Request): Promise<Response> => {
 
       const startNormalized = ensureOffset(ev.startAt);
       let endNormalized = ensureOffset(ev.endAt);
-      if (startNormalized && endNormalized) {
+      if (ev.allDay && startNormalized) {
+        // 하루 종일은 날짜만 뜻이 있다 — 끝이 비었거나 앞이면 첫날 하루짜리로 본다
+        const lastDay = endNormalized && endNormalized.slice(0, 10) > startNormalized.slice(0, 10) ? endNormalized : startNormalized;
+        endNormalized = ensureOffset(`${lastDay.slice(0, 10)}T23:59:59`);
+      } else if (startNormalized && endNormalized) {
         const s = new Date(startNormalized).getTime();
         const e = new Date(endNormalized).getTime();
         if (Number.isFinite(s) && Number.isFinite(e) && e <= s) {
-          endNormalized = new Date(e + 12 * 60 * 60 * 1000).toISOString();
+          const halfDay = 12 * 60 * 60 * 1000;
+          endNormalized = new Date(e + (e + halfDay > s ? halfDay : 2 * halfDay)).toISOString();
         }
       }
 

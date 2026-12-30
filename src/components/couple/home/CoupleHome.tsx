@@ -22,6 +22,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useEventStore } from '@/stores/eventStore';
 import { useTodoStore } from '@/stores/todoStore';
+import { withWait } from '@/stores/waitStore';
 import { FreeBannerAd } from '@/components/ads/FreeBannerAd';
 import { LocationCard } from '@/components/couple/location/LocationCard';
 import { TermsNotice } from '@/components/couple/location/TermsNotice';
@@ -105,6 +106,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
         title: e.title,
         who: e.isOwn ? myName : (e.ownerNickname || partnerName || t('couple.q_partner_default')),
         mine: e.isOwn,
+        color: e.color,
         todoId: null,
       }));
     const dueToday = todos
@@ -123,7 +125,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
   // ── 사귄 날 정하기 ────────────────────────────────────────────────────────
   const [savingDate, setSavingDate] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const handlePickDate = useCallback(async (value: string) => {
+  const handlePickDate = useCallback((value: string) => withWait(async () => {
     setSavingDate(true);
     setNotice(null);
     try {
@@ -134,18 +136,18 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
     } finally {
       setSavingDate(false);
     }
-  }, [couple.spaceId, refreshCouple, t]);
+  }), [couple.spaceId, refreshCouple, t]);
 
   // ── 마음 날씨 ─────────────────────────────────────────────────────────────
   const { pickMood } = home;
-  const handlePickMood = useCallback(async (mood: Mood | null) => {
+  const handlePickMood = useCallback((mood: Mood | null) => withWait(async () => {
     setNotice(null);
     try {
       await pickMood(mood);
     } catch {
       setNotice(t('couple.err_unknown'));
     }
-  }, [pickMood, t]);
+  }), [pickMood, t]);
 
   // ── 당겨서 새로 고침(앱만 — 웹은 탭을 다시 열면 읽는다) ─────────────────────
   const [refreshing, setRefreshing] = useState(false);

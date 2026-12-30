@@ -57,7 +57,11 @@ jest.mock('react-native-safe-area-context', () => {
 
 jest.mock('react-native-gesture-handler', () => {
   const mockReact = require('react');
+  // 끌기 설정은 이어 부르기만 되면 된다(시험은 그려지는지만 본다)
+  const mockPan: object = new Proxy({}, { get: () => () => mockPan });
   return {
+    Gesture: { Pan: () => mockPan },
+    GestureDetector: ({ children }: { children: unknown }) => children,
     GestureHandlerRootView: ({ children, style }: { children: unknown; style?: object }) =>
       mockReact.createElement('View', { style }, children),
   };

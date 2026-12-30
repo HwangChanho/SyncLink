@@ -10,7 +10,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/common/AppText';
 import { CoupleCalendarView } from '@/components/couple/calendar/CoupleCalendarView';
-import type { DayItem } from '@/components/couple/calendar/DayCard';
+import type { CalendarItem } from '@/components/couple/calendar/CalendarRow';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { CRAYON } from '@/constants/coupleTheme';
 import { milestoneLabel, monthWeeks } from '@/lib/coupleCalendar';
@@ -44,10 +44,10 @@ export function CalendarDemo() {
     const inMonth = (key: string) => key.startsWith(formatLocalDate(now).slice(0, 7));
     const dayKey = (offset: number) => formatLocalDate(new Date(year, month0, now.getDate() + offset));
 
-    const dots: Record<string, { me: boolean; partner: boolean }> = {};
+    const dots: Record<string, string[]> = {};
     for (const d of DEMO_DOTS) {
       const key = dayKey(d.offset);
-      if (inMonth(key)) dots[key] = { me: d.me, partner: d.partner };
+      if (inMonth(key)) dots[key] = [...(d.me ? [CRAYON.coral] : []), ...(d.partner ? [CRAYON.sky] : [])];
     }
     const covers: Record<string, string | null> = {};
     demoPhotoDates(now, 3).forEach((key, i) => { if (inMonth(key)) covers[key] ??= DEMO_PHOTO_URLS[i] ?? null; });
@@ -57,9 +57,9 @@ export function CalendarDemo() {
   }, []);
 
   const marks = Object.fromEntries(Object.entries(demo.raw).map(([k, m]) => [k, milestoneLabel(m, t)]));
-  const items: DayItem[] = [
-    { key: 'demo-dinner', time: '19:00', title: t('auth.guest.demo_dinner'), mine: true, eventId: 'demo', todoId: null, done: false },
-    { key: 'demo-movie', time: null, title: t('auth.guest.demo_movie'), mine: false, eventId: null, todoId: 'demo', done: false },
+  const items: CalendarItem[] = [
+    { key: 'demo-dinner', when: null, color: null, time: '19:00', title: t('auth.guest.demo_dinner'), mine: true, eventId: 'demo', todoId: null, done: false },
+    { key: 'demo-movie', when: null, color: null, time: null, title: t('auth.guest.demo_movie'), mine: false, eventId: null, todoId: 'demo', done: false },
   ];
   const monthTitle = new Intl.DateTimeFormat(i18n.language, { year: 'numeric', month: 'long' })
     .format(new Date(demo.year, demo.month0, 1));
@@ -69,6 +69,7 @@ export function CalendarDemo() {
   return (
     <CoupleCalendarView
       monthTitle={monthTitle}
+      monthItems={[]}
       onPrev={prompt}
       onNext={prompt}
       badge={(
@@ -80,11 +81,11 @@ export function CalendarDemo() {
       )}
       grid={{
         weeks: monthWeeks(demo.year, demo.month0), todayKey: demo.todayKey, selectedKey: demo.todayKey,
-        dots: demo.dots, covers: demo.covers, marks, onSelect: prompt,
+        dots: demo.dots, bars: [], covers: demo.covers, marks, onSelect: prompt,
       }}
       day={{
         title: dayTitle, mark: marks[demo.todayKey] ?? null, items,
-        onAddEvent: prompt, onAddTodo: prompt, onOpenEvent: prompt, onToggleTodo: prompt,
+        onAddEvent: prompt, onAddTodo: prompt, onOpenEvent: prompt, onToggleTodo: prompt, onEditTodo: prompt,
       }}
       afterDay={(
         <View style={styles.cta}>

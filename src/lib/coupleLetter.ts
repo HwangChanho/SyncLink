@@ -58,6 +58,14 @@ export function homeLetter(letters: readonly CoupleLetter[], now: Date): CoupleL
   return first && letterState(first, now) !== 'read' ? first : null;
 }
 
+/** 홈 카드의 편지 수 — 받아서 아직 안 연 것(봉해진 것 포함) · 내가 써서 아직 봉해져 있는 것 */
+export function letterCounts(letters: readonly CoupleLetter[], now: Date): { received: number; sent: number } {
+  return {
+    received: letters.filter((l) => !l.mine && letterState(l, now) !== 'read').length,
+    sent: letters.filter((l) => l.mine && letterState(l, now) === 'sealed').length,
+  };
+}
+
 /** 다음 편지가 열릴 때까지 남은 ms — 켜 둔 화면이 그때 저절로 바뀌게. 봉해진 것이 없으면 null */
 export function msToNextOpen(letters: readonly CoupleLetter[], now: Date): number | null {
   const waits = letters.map((l) => l.openAt.getTime() - now.getTime()).filter((ms) => ms > 0);

@@ -61,6 +61,7 @@ import { UpdateWall } from '@/components/common/UpdateWall';
 import { mustUpdateApp } from '@/services/appVersionService';
 import { LoginPromptSheet } from '@/components/common/LoginPromptSheet';
 import { MyNameSheet } from '@/components/couple/MyNameSheet';
+import { WaitOverlay } from '@/components/couple/WaitOverlay';
 import { useLoginPromptStore } from '@/stores/loginPromptStore';
 import { AppSplash } from '@/components/common/AppSplash';
 import { LoveLetter } from '@/components/couple/CoupleArt';
@@ -995,6 +996,8 @@ export default function RootLayout() {
         <LoginPromptSheet />
         {/* 연결하기 전 «상대에게 보일 이름» — myNameStore 가 연다 */}
         <MyNameSheet />
+        {/* 서버를 기다리는 동안 «잠시만요» — withWait 로 감싼 일 */}
+        <WaitOverlay />
       </SafeAreaProvider>
       </View>
     </GestureHandlerRootView>

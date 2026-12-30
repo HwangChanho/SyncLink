@@ -13,7 +13,7 @@ import { Text } from '@/components/common/AppText';
 import { Envelope } from '@/components/couple/CoupleArt';
 import { CrayonScreen } from '@/components/couple/CrayonScreen';
 import { EventForm } from '@/components/couple/event/EventForm';
-import { leaveEventScreen, loadCouple } from '@/components/couple/event/eventScreen';
+import { leaveEventScreen, loadCouple, showSaved } from '@/components/couple/event/eventScreen';
 import { CRAYON } from '@/constants/coupleTheme';
 import { draftFromEvent, draftToInput, seriesTimes, type EventDraft } from '@/lib/eventDraft';
 import { splitOccurrenceId } from '@/lib/recurrence';
@@ -21,6 +21,7 @@ import type { CoupleSummary } from '@/services/coupleService';
 import { deleteEvent, getEventById, updateEvent } from '@/services/eventService';
 import { getReminders, saveEventReminders } from '@/services/reminderService';
 import { useEventStore } from '@/stores/eventStore';
+import { withWait } from '@/stores/waitStore';
 import type { Event } from '@/types';
 
 /** 화면이 연 일정 */
@@ -60,7 +61,7 @@ export default function EventScreen() {
     return () => { stale = true; };
   }, [id]);
 
-  const save = useCallback(async () => {
+  const save = useCallback(() => withWait(async () => {
     if (!loaded || !draft) return;
     const { event, couple, opened } = loaded;
     setBusy(true);
@@ -76,15 +77,16 @@ export default function EventScreen() {
             : [...event.sharedSpaceIds, couple.spaceId],
         } : {}),
       });
+      showSaved(saved);
       await saveEventReminders(saved, draft.reminders);
       leaveEventScreen();
     } catch {
       setNotice(t('couple.err_unknown'));
       setBusy(false);
     }
-  }, [loaded, draft, t]);
+  }), [loaded, draft, t]);
 
-  const remove = useCallback(async () => {
+  const remove = useCallback(() => withWait(async () => {
     if (!loaded) return;
     setBusy(true);
     setNotice(null);
@@ -96,7 +98,7 @@ export default function EventScreen() {
       setNotice(t('couple.err_unknown'));
       setBusy(false);
     }
-  }, [loaded, removeEvent, t]);
+  }), [loaded, removeEvent, t]);
 
   if (!loaded || !draft) {
     return (

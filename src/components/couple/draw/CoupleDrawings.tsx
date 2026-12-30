@@ -17,6 +17,7 @@ import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { deleteDrawing, listDrawings, type CoupleDrawing } from '@/services/coupleDrawingService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { withWait } from '@/stores/waitStore';
 import { DrawingView, SentDrawing } from './DrawingView';
 import { DrawFab } from './DrawFab';
 
@@ -63,7 +64,7 @@ export function CoupleDrawings({ header }: { header: ReactNode }) {
     if (more.length > 0) setDrawings((list) => [...list, ...more]);
   }, [spaceId, drawings]);
 
-  const remove = useCallback(async (drawing: CoupleDrawing) => {
+  const remove = useCallback((drawing: CoupleDrawing) => withWait(async () => {
     setDeleting(true);
     try {
       await deleteDrawing(drawing.id);
@@ -74,7 +75,7 @@ export function CoupleDrawings({ header }: { header: ReactNode }) {
       setDeleting(false);
       setViewing(null);
     }
-  }, [t]);
+  }), [t]);
 
   const isMine = (d: CoupleDrawing) => d.senderId === me?.id;
   const whoOf = (d: CoupleDrawing) => (isMine(d) ? (me?.nickname || t('couple.me')) : (partner?.nickname || t('couple.q_partner_default')));

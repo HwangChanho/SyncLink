@@ -88,6 +88,8 @@ export interface CreateEventInput {
   /** repeatType === 'custom_weekly' 일 때 필수. 0..6 부분집합. */
   repeatWeekdays?: number[];
   repeatUntil?: Date;
+  /** 고른 색(lib/eventColor). null = 넣은 사람 색 */
+  color?: string | null;
   /** Space IDs to share this event to immediately upon creation. */
   shareToSpaceIds?: string[];
 }

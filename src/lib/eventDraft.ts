@@ -7,7 +7,8 @@
  *   weekdays = null → 시작하는 날의 요일을 따른다(DB 'weekly')
  *   weekdays = [1,3] → 월·수(DB 'custom_weekly' + repeat_weekdays)
  */
-import { parseLocalDate } from '@/lib/coupleDays';
+import { coveredDays, parseLocalDate } from '@/lib/coupleDays';
+import { pickedColor } from '@/lib/eventColor';
 import type { CreateEventInput, Event, RepeatType } from '@/types';
 
 /** 화면에서 고르는 반복 — «요일별»은 «매주» 안의 요일로 합쳤다 */
@@ -28,9 +29,11 @@ export interface EventDraft {
   reminders: number[];
   /** 나만 보기(상대에게 공유하지 않음) */
   onlyMe: boolean;
+  /** 고른 색(eventColor). null = 넣은 사람 색 */
+  color: string | null;
 }
 
-/** 만들기 화면 주소로 받는 값 — 캘린더(date) · 자연어 «고치기»(나머지, NLInputBar.buildPrefillParams) */
+/** 만들기 화면 주소로 받는 값 — 캘린더(date) · 할 일 «일정으로 바꾸기»(date·memo·onlyMe) · 자연어 «고치기»(나머지, NLInputBar.buildPrefillParams) */
 export interface EventCreateParams {
   date?: string | undefined;
   title?: string | undefined;
@@ -40,6 +43,8 @@ export interface EventCreateParams {
   allDay?: string | undefined;
   repeatType?: string | undefined;
   repeatWeekdays?: string | undefined;
+  memo?: string | undefined;
+  onlyMe?: string | undefined;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -100,9 +105,10 @@ export function newDraft(params: EventCreateParams, reminders: number[], now = n
     endAt,
     ...toChoice(params.repeatType, days),
     location: params.location ?? '',
-    memo: '',
+    memo: params.memo ?? '',
     reminders,
-    onlyMe: false,
+    onlyMe: params.onlyMe === 'true',
+    color: null,
   });
 }
 
@@ -127,6 +133,7 @@ export function draftFromEvent(event: Event, occurrence: string | null, reminder
     memo: event.description ?? '',
     reminders,
     onlyMe,
+    color: pickedColor(event.color),
   });
 }
 
@@ -149,6 +156,26 @@ export function withEnd(draft: EventDraft, endAt: Date): EventDraft {
   }
   const startAt = endAt <= draft.startAt ? new Date(endAt.getTime() - HOUR_MS) : draft.startAt;
   return { ...draft, startAt, endAt };
+}
+
+/** 며칠짜리로 늘릴 수 있는 끝 */
+export const MAX_SPAN_DAYS = 60;
+
+/** 며칠에 걸치나(1 = 하루) */
+export function spanDays(draft: EventDraft): number {
+  return coveredDays(draft.startAt, draft.endAt);
+}
+
+/**
+ * n일짜리로 바꾼다 — 끝나는 시각은 그대로 두고 날짜만 옮긴다. 하루로 줄여 끝이 시작보다 앞서면 한 시간짜리.
+ * 23:00~00:00 처럼 끝 시각이 일러 n일로 안 세어지면(coveredDays 의 12시간 규칙) 끝 시각을 시작 시각에 맞춘다.
+ */
+export function withDays(draft: EventDraft, n: number): EventDraft {
+  const days = Math.min(Math.max(n, 1), MAX_SPAN_DAYS);
+  const endAt = new Date(draft.endAt);
+  endAt.setFullYear(draft.startAt.getFullYear(), draft.startAt.getMonth(), draft.startAt.getDate() + days - 1);
+  if (coveredDays(draft.startAt, endAt) < days && days > 1) endAt.setHours(draft.startAt.getHours(), draft.startAt.getMinutes(), 0, 0);
+  return normalize({ ...draft, endAt: endAt > draft.startAt ? endAt : new Date(draft.startAt.getTime() + HOUR_MS) });
 }
 
 /** 하루 종일 켜기/끄기 — 끄면 그날 다음 30분부터 한 시간 */
@@ -185,6 +212,7 @@ export function draftToInput(draft: EventDraft): CreateEventInput {
     ...(custom ? { repeatWeekdays: days } : {}),
     location: draft.location.trim(),
     description: draft.memo.trim(),
+    color: draft.color,
   };
 }
 

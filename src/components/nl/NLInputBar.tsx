@@ -54,6 +54,7 @@ import { logError } from '@/lib/errorLogger';
 import { useEventStore } from '@/stores/eventStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
+import { withWait } from '@/stores/waitStore';
 import type { NLParseResult, EventSummary } from '@/types';
 import { useColors } from '@/hooks/useColors';
 import type { ThemePalette } from '@/constants/coupleTheme';
@@ -115,7 +116,7 @@ interface Props {
  * 트리거 (any → 미리 채운 일정 만들기 화면으로 이동, 2.0 부터. 예전엔 AI 비서 모달):
  *  1. confidence === 'low'                      — 추출 실패 신호 명확
  *  2. confidence === 'medium' AND startAt 없음  — 시간 모호
- *  3. title 이 비어있거나 12자 초과              — 잡설 그대로 들어옴
+ *  3. title 이 비어있거나 40자 초과              — 잡설 그대로 들어옴
  *  4. error 가 있고 noEventFound 도 아님         — AI fallback fail
  */
 function shouldHandoffToAssistant(result: NLParseResult): boolean {
@@ -123,7 +124,7 @@ function shouldHandoffToAssistant(result: NLParseResult): boolean {
   if (result.confidence === 'low') return true;
 
   const titleVal = result.parsed.title?.value;
-  if (!titleVal || titleVal.length > 12) return true;
+  if (!titleVal || titleVal.length > 40) return true;
 
   const hasStart = !!result.parsed.startAt?.value;
   if (result.confidence === 'medium' && !hasStart) return true;
@@ -217,7 +218,7 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
 
   const [parseResult, setParseResult] = useState<NLParseResult | null>(null);
   // Build-51 — when the user enumerates multiple events ("내일 9시 회의,
-  // 12시 점심") parseNaturalLanguageMulti returns >1 result. We hold the
+  // 12시 점심") aiService returns >1 result. We hold the
   // pending tail here while the user steps through them one by one via
   // ConfirmModal so each event still gets a per-event confirm/edit UX.
   const [pendingResults, setPendingResults] = useState<NLParseResult[]>([]);
@@ -697,7 +698,7 @@ export function NLInputBar({ onEventCreated, palette }: Props) {
     const conflict = !createInput.allDay ? hasConflict(createInput.startAt, createInput.endAt) : null;
 
     try {
-      const created = await createEvent(createInput);
+      const created = await withWait(() => createEvent(createInput));
 
       if (created) {
         upsertEvent({
