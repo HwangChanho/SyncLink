@@ -31,6 +31,10 @@ const HOME_PHOTOS = 2;
 export interface CoupleHomeData {
   /** 홈에 보일 디데이(오늘인 것 → 고정한 것 → 가까운 것) — null 이면 카드를 숨긴다 */
   milestone: Milestone | null;
+  /** 기념일을 읽는 동안 카드 자리만 잡아 둘 값(보이지 않게 그린다) — 다 읽었으면 null */
+  milestoneHold: Milestone | null;
+  /** 첫 읽기가 끝났나(실패 포함) — 그 전에는 못 읽은 카드의 자리를 잡아 둔다 */
+  settled: boolean;
   /** 질문 상태(콕 가능 여부 포함) — 아직 못 읽었으면 null */
   questionState: CoupleQuestionState | null;
   /** 오늘 질문 모습 */
@@ -75,6 +79,7 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
   const [letters, setLetters] = useState<CoupleLetter[] | null>(() => recall('letters', spaceId) ?? null);
   /** 마음을 고른 횟수 — 고르기 전에 시작한 읽기가 늦게 와서 새 마음을 덮지 않게 한다 */
   const picks = useRef(0);
+  const [settled, setSettled] = useState(false);
   const [nudging, setNudging] = useState(false);
   const [nudgeNotice, setNudgeNotice] = useState<string | null>(null);
 
@@ -113,6 +118,7 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
         .then((list) => { setLetters(list); remember('letters', spaceId, list); })
         .catch(() => undefined),
     ]);
+    setSettled(true);
   }, [spaceId]);
 
   useFocusEffect(useCallback(() => {
@@ -162,8 +168,15 @@ export function useCoupleHome(spaceId: string | null, startedOn: string | null):
     [anniversaries, startedOn, auto, pin, today],
   );
 
+  const milestoneHold = useMemo(
+    () => (anniversaries ? null : homeMilestone(startedOn, [], new Date(), auto, null)),
+    [anniversaries, startedOn, auto],
+  );
+
   return {
     milestone,
+    milestoneHold,
+    settled,
     questionState,
     questionView: questionState ? pickQuestionView(questionState, new Date()) : { kind: 'none' },
     photos,

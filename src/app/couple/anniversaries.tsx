@@ -40,6 +40,7 @@ import type { CoupleSummary } from '@/services/coupleService';
 import { syncMilestoneReminders } from '@/services/milestoneReminderService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
 import { setAutoMilestones, setPinned, useAutoMilestones, usePinned } from '@/stores/milestonePrefsStore';
 import { withWait } from '@/stores/waitStore';
 
@@ -77,6 +78,8 @@ function Anniversaries({ couple }: { couple: CoupleSummary }) {
     try {
       const list = await listCoupleAnniversaries(spaceId);
       remember('anniversaries', spaceId, list);
+      // 홈으로 돌아가지 않고 앱을 닫아도 위젯이 맞게
+      useWidgetCoupleStore.getState().setAnniversaries(spaceId, list);
       setItems(list);
       setFailed(false);
     } catch {

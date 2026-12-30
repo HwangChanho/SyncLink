@@ -12,7 +12,9 @@
  * Sprint 15 TASK-1520.
  */
 
+import { useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
+import { create } from 'zustand';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -20,9 +22,13 @@ import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { Text } from '@/components/common/AppText';
 import { CRAYON } from '@/constants/coupleTheme';
 
+/** 띠가 떠 있나 — 떠 있으면 띠가 상태 막대 자리를 이미 차지하므로, 여백을 직접 넣는 화면은 위쪽을 0 으로 한다 */
+export const useOfflineBannerShown = create<{ shown: boolean }>(() => ({ shown: false }));
+
 export function OfflineBanner() {
   const { t } = useTranslation();
   const { online } = useNetworkStatus();
+  useEffect(() => { useOfflineBannerShown.setState({ shown: online === false }); }, [online]);
 
   // Only render when we have a definitive "offline" reading.
   if (online !== false) return null;

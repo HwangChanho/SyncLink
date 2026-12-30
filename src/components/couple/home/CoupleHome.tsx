@@ -29,6 +29,7 @@ import { LocationCard } from '@/components/couple/location/LocationCard';
 import { TermsNotice } from '@/components/couple/location/TermsNotice';
 import { PlanCards } from '@/components/couple/plan/PlanCards';
 import { SwitchPartnerSheet } from '@/components/couple/SwitchPartnerSheet';
+import { CardHold } from './CardHold';
 import { CoupleHomeView } from './CoupleHomeView';
 import { LetterCard } from './LetterCard';
 import { MoodRow } from './MoodRow';
@@ -167,6 +168,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       partnerName={partnerName}
       startedOn={couple.startedOn}
       milestone={home.milestone}
+      milestoneHold={home.milestoneHold}
       questionView={home.questionView}
       questionState={home.questionState}
       nudging={home.nudging}
@@ -183,8 +185,11 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
           partnerName={partnerName}
           onPick={(m) => { void handlePickMood(m); }}
         />
+      ) : partnerName && !home.settled ? (
+        <CardHold><MoodRow mine={null} partner={null} myName={myName} partnerName={partnerName} onPick={() => undefined} /></CardHold>
       ) : undefined}
-      letter={home.letters ? <LetterCard letters={home.letters} partnerName={partnerName} onOpen={() => router.push('/couple/letters')} /> : undefined}
+      letter={home.letters ? <LetterCard letters={home.letters} partnerName={partnerName} onOpen={() => router.push('/couple/letters')} />
+        : !home.settled ? <CardHold><LetterCard letters={[]} partnerName={partnerName} onOpen={() => undefined} /></CardHold> : undefined}
       location={!partnerName ? (
         // 혼자일 때도 이런 기능이 있다는 것은 보인다 — 누르면 소개와 «부르기»
         <LocationCard mine={null} partner={null} now={0} myName={myName} partnerName="" onOpen={() => router.push('/couple/location')} />

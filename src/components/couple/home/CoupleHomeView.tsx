@@ -18,14 +18,16 @@
  */
 import type { ReactNode } from 'react';
 import { Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/common/AppText';
+import { useOfflineBannerShown } from '@/components/common/OfflineBanner';
 import { CRAYON } from '@/constants/coupleTheme';
 import type { Milestone } from '@/lib/coupleMilestones';
 import type { CoupleQuestionState, QuestionView } from '@/lib/coupleQuestionDay';
 import type { CouplePhoto } from '@/services/couplePhotoService';
 import { DrawFab } from '@/components/couple/draw/DrawFab';
 import { HomeHero } from './HomeHero';
+import { CardHold } from './CardHold';
 import { MilestoneCard } from './MilestoneCard';
 import { PhotoPair } from './PhotoPair';
 import { QuestionCard } from './QuestionCard';
@@ -41,6 +43,8 @@ export interface CoupleHomeViewProps {
   partnerName: string | null;
   startedOn: string | null;
   milestone: Milestone | null;
+  /** 읽는 동안 디데이 카드 자리만 잡아 둘 값 */
+  milestoneHold?: Milestone | null;
   questionView: QuestionView;
   questionState: CoupleQuestionState | null;
   nudging: boolean;
@@ -87,13 +91,17 @@ export interface CoupleHomeViewProps {
 
 export function CoupleHomeView(props: CoupleHomeViewProps) {
   const {
-    myName, partnerName, startedOn, milestone, questionView, questionState, nudging, nudgeNotice,
+    myName, partnerName, startedOn, milestone, milestoneHold, questionView, questionState, nudging, nudgeNotice,
     todayItems, todayLoading, photos, savingDate, notice, badge, afterHero, plans, mood, letter, location, refreshing, onRefresh,
     onPickDate, onCall, onSwitch, onOpenMilestone, onNudge, onOpenQuestion, onOpenToday, onCompleteTodo, onOpenPhotos, onDraw, footer,
   } = props;
 
+  // SafeAreaView 는 iOS 에서 첫 장면을 여백 없이 그린 뒤 밀어 내려, 앱을 켤 때 홈이 튀어 보인다 → 값을 바로 읽어 준다
+  const insets = useSafeAreaInsets();
+  const bannerShown = useOfflineBannerShown((s) => s.shown);
+
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+    <View style={[styles.screen, { paddingTop: bannerShown ? 0 : insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
       <View style={styles.body}>
       <ScrollView
         contentContainerStyle={styles.column}
@@ -118,6 +126,7 @@ export function CoupleHomeView(props: CoupleHomeViewProps) {
         {plans}
         {mood}
         {milestone && <MilestoneCard milestone={milestone} onOpen={onOpenMilestone} />}
+        {!milestone && milestoneHold && <CardHold><MilestoneCard milestone={milestoneHold} onOpen={onOpenMilestone} /></CardHold>}
         {location}
         <QuestionCard
           view={questionView}
@@ -137,7 +146,7 @@ export function CoupleHomeView(props: CoupleHomeViewProps) {
       {onDraw && <DrawFab onPress={onDraw} />}
       </View>
       {footer}
-    </SafeAreaView>
+    </View>
   );
 }
 
