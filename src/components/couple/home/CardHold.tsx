@@ -7,7 +7,7 @@
  * @param children - 자리를 잡을 카드(빈 값으로 그린 것)
  */
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 export function CardHold({ children }: { children: ReactNode }) {
   return (
@@ -18,5 +18,10 @@ export function CardHold({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  hold: { opacity: 0, pointerEvents: 'none' },
+  hold: {
+    opacity: 0,
+    pointerEvents: 'none',
+    // 웹: 투명해도 Tab 초점은 간다 → 자리는 두고 초점까지 막는다(RN 타입에 없는 웹 전용 값)
+    ...(Platform.OS === 'web' && ({ visibility: 'hidden' } as unknown as ViewStyle)),
+  },
 });
