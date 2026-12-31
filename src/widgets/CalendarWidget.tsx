@@ -24,9 +24,9 @@ const DAYS_PER_WEEK = 7;
 /** 달력이 쓰는 높이(dp) — 위아래 여백·달 이름·요일 줄을 더한 것과 한 주의 높이 */
 const MONTH_TOP_HEIGHT = 73;
 const WEEK_HEIGHT = 27;
-/** 아래 목록의 구분선(여백 포함)과 한 줄 높이 */
+/** 아래 목록의 구분선(여백 포함)과 한 줄 높이 — 줄은 더 높은 «할 일»에 맞춘다(기기에서 잰 값 약 27) */
 const DIVIDER_HEIGHT = 13;
-const ROW_HEIGHT = 24;
+const ROW_HEIGHT = 28;
 /** 오늘 목록은 넉넉한 높이에서도 이만큼만 — 달력이 주인공이다 */
 const MAX_TODAY_ROWS = 4;
 
