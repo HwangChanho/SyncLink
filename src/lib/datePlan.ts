@@ -22,8 +22,8 @@ export interface DatePlan {
 }
 
 /** 화면 순서: 내가 답할 것 → 답이 온 것 → 답을 기다리는 것. 같은 것끼리는 서버 순서(가까운 날부터) */
-export function sortPlans(plans: readonly DatePlan[]): DatePlan[] {
-  const rank = (p: DatePlan) => (p.status !== 'pending' ? 1 : p.mine ? 2 : 0);
+export function sortPlans<T extends Pick<DatePlan, 'status' | 'mine'>>(plans: readonly T[]): T[] {
+  const rank = (p: T) => (p.status !== 'pending' ? 1 : p.mine ? 2 : 0);
   return [...plans].sort((a, b) => rank(a) - rank(b));
 }
 

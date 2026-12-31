@@ -2,7 +2,7 @@
  * 일정 화면 두 개 — 새 일정(app/event/create) · 보기/고치기(app/event/[id]).
  *
  * 폼의 값 계산은 `__tests__/lib/eventDraft.test.ts` 가 본다. 여기서는 화면이 서비스에 무엇을 넘기는지와,
- * 누가 무엇을 할 수 있는지(상대 일정도 고치고 지움 · «나만 보기»는 넣은 사람만)를 지킨다.
+ * 누가 무엇을 할 수 있는지(상대 일정은 물어보고 바꿈 · «나만 보기»는 넣은 사람만)를 지킨다.
  */
 jest.mock('react-native-safe-area-context', () => {
   const { View } = require('react-native');
@@ -16,6 +16,7 @@ jest.mock('@/services/funnelService', () => ({ trackFunnel: jest.fn() }));
 jest.mock('@/services/eventService', () => ({
   createEvent: jest.fn(), updateEvent: jest.fn(), deleteEvent: jest.fn(), getEventById: jest.fn(),
 }));
+jest.mock('@/services/eventChangeService', () => ({ askEventChange: jest.fn() }));
 jest.mock('@/services/reminderService', () => ({
   REMINDER_PRESETS: [5, 10, 30, 60, 1440],
   presetLabel: (m: number) => `${m}분 전`,
@@ -28,6 +29,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import EventCreateScreen from '@/app/event/create';
 import EventScreen from '@/app/event/[id]';
 import { createEvent, deleteEvent, getEventById, updateEvent } from '@/services/eventService';
+import { askEventChange } from '@/services/eventChangeService';
 import { getReminders, saveEventReminders } from '@/services/reminderService';
 import { trackFunnel } from '@/services/funnelService';
 import type { CoupleSummary } from '@/services/coupleService';
@@ -181,12 +183,56 @@ describe('일정 보기·고치기', () => {
     expect(patch).not.toHaveProperty('shareToSpaceIds');   // 공유는 건드리지 않았다
   });
 
-  it('상대가 넣은 일정도 고치고 지울 수 있다 — «나만 보기»만 없다', async () => {
+  it('상대가 넣은 일정에도 저장·삭제가 있다 — «나만 보기»만 없다', async () => {
     mock(getEventById).mockResolvedValue({ ...event, isOwn: false });
     const screen = await open();
     expect(screen.queryByTestId('event-only-me')).toBeNull();
     expect(screen.getByTestId('event-save')).toBeTruthy();
     expect(screen.getByTestId('event-delete')).toBeTruthy();
+  });
+
+  describe('상대가 넣은 일정 — 물어보고 바꾼다(12-31 LEAD)', () => {
+    beforeEach(() => {
+      mock(getEventById).mockResolvedValue({ ...event, isOwn: false });
+      mock(askEventChange).mockReset().mockResolvedValue(undefined);
+    });
+
+    it('바뀐 칸만 묻고, 일정은 직접 고치지 않는다', async () => {
+      const screen = await open('evt-1::2027-01-02');
+      expect(screen.queryByTestId('event-ask-note')).toBeNull();
+      fireEvent.changeText(screen.getByTestId('event-title'), '산책');
+      expect(screen.getByTestId('event-ask-note')).toBeTruthy();
+      fireEvent.press(screen.getByTestId('event-save'));
+      await waitFor(() => expect(router.back).toHaveBeenCalled());
+      expect(askEventChange).toHaveBeenCalledWith('couple-1', 'evt-1', { title: '산책' });
+      expect(updateEvent).not.toHaveBeenCalled();
+      expect(saveEventReminders).toHaveBeenCalled();
+    });
+
+    it('내 알림만 바꾸면 묻지 않고 바로 저장한다', async () => {
+      const screen = await open();
+      fireEvent.press(screen.getByTestId('event-reminder-60'));
+      fireEvent.press(screen.getByTestId('event-save'));
+      await waitFor(() => expect(saveEventReminders).toHaveBeenCalledWith(expect.anything(), [10, 60]));
+      expect(askEventChange).not.toHaveBeenCalled();
+    });
+
+    it('지우기도 묻는다', async () => {
+      const screen = await open();
+      fireEvent.press(screen.getByTestId('event-delete'));
+      fireEvent.press(screen.getByTestId('event-delete-confirm'));
+      await waitFor(() => expect(askEventChange).toHaveBeenCalledWith('couple-1', 'evt-1', null));
+      expect(deleteEvent).not.toHaveBeenCalled();
+    });
+
+    it('못 물었으면 닫지 않고 알린다', async () => {
+      mock(askEventChange).mockRejectedValue(new Error('x'));
+      const screen = await open();
+      fireEvent.changeText(screen.getByTestId('event-title'), '산책');
+      fireEvent.press(screen.getByTestId('event-save'));
+      await screen.findByTestId('event-notice');
+      expect(router.back).not.toHaveBeenCalled();
+    });
   });
 
   it('커플이 같이 보지 않는 남의 일정은 볼 수만 있다', async () => {

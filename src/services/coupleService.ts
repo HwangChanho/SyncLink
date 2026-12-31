@@ -294,3 +294,16 @@ export async function issueInviteCode(name: string): Promise<string> {
   if (error || !data) throw new Error(error?.message ?? 'couple_invite_another 실패');
   return data;
 }
+
+/**
+ * 홈에서 상대를 부른다(112) — 상대 휴대폰에 «불러요» 알림. 1분에 한 번.
+ * @returns 다시 부를 수 있을 때까지 남은 초(방금 불렀으면 60, 다른 기기에서 이미 불렀으면 그 나머지)
+ * @throws 끊긴 연결 · 서버 오류
+ */
+export async function callPartner(spaceId: string): Promise<number> {
+  const { data, error } = await supa.rpc('call_couple_partner', { p_space: spaceId }) as {
+    data: { sent: boolean; wait_seconds: number }[] | null; error: { message?: string } | null;
+  };
+  if (error || !data?.[0]) throw new Error(error?.message ?? 'call_couple_partner 실패');
+  return data[0].wait_seconds;
+}

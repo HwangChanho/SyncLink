@@ -7,7 +7,7 @@
  * - 날짜 카드: «+ 일정» → 일정 만들기(그날로) · «+ 할 일» → 작은 시트(제목만, 커플 공간에 공유) ·
  *   일정 줄 → 상세 · 할 일 네모 → 완료/되돌리기 · 할 일 글 → 고치기(TodoEditSheet).
  * - 날짜 카드 아래: 이 달 일정·할 일 모두(MonthList).
- * - 달력 위: 볼 것이 남은 약속(PlanCards) · 날짜 카드 «+ 약속» → 그날로 청하기(PlanAskSheet).
+ * - 달력 위: 일정 바꾸기 요청(ChangeCards) · 볼 것이 남은 약속(PlanCards) · 날짜 카드 «+ 약속» → 그날로 청하기(PlanAskSheet).
  * - 화면 아래: 자연어 입력창(계획서 «AI 자연어 일정 입력은 캘린더 일부로 남김»).
  * 옛 캘린더의 주·일 보기, 끌어 옮기기, 분류 필터, 검색은 12-21 LEAD 결정으로 빠졌다(git 기록에 있다).
  */
@@ -15,6 +15,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { PlanAskSheet } from '@/components/couple/plan/PlanAskSheet';
+import { ChangeCards } from '@/components/couple/plan/ChangeCards';
 import { PlanCards } from '@/components/couple/plan/PlanCards';
 import { PartnerTag } from '@/components/couple/PartnerTag';
 import { NLInputBar } from '@/components/nl/NLInputBar';
@@ -199,7 +200,12 @@ export function CoupleCalendar({ couple }: { couple: CoupleSummary }) {
         monthItems={monthItems}
         loading={loading}
         who={<PartnerTag />}
-        plans={partnerName && <PlanCards spaceId={couple.spaceId} partnerName={partnerName} plans={plans} reload={reloadPlans} onBooked={reload} />}
+        plans={partnerName && (
+          <>
+            <ChangeCards spaceId={couple.spaceId} partnerName={partnerName} onEventsChanged={reload} />
+            <PlanCards spaceId={couple.spaceId} partnerName={partnerName} plans={plans} reload={reloadPlans} onBooked={reload} />
+          </>
+        )}
         onPrev={() => move(-1)}
         onNext={() => move(1)}
         onToday={month === todayKey.slice(0, 7) ? undefined : () => pick(todayKey)}

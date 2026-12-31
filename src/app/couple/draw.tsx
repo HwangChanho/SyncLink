@@ -104,6 +104,12 @@ function DrawView({ spaceId, me, firstPhotoId, partnerName }: { spaceId: string;
   const paper = photo && photo.id === photoId ? photo : null;
 
   const [called, setCalled] = useState(false);
+  // 서버의 쿨타임(1분)이 지나면 다시 부를 수 있다
+  useEffect(() => {
+    if (!called) return undefined;
+    const timer = setTimeout(() => setCalled(false), 60_000);
+    return () => clearTimeout(timer);
+  }, [called]);
   const call = useCallback(() => {
     setCalled(true);
     setNotice(null);

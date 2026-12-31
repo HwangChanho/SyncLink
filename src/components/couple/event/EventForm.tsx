@@ -55,6 +55,8 @@ export interface EventFormProps {
   canHide: boolean;
   /** 보기만(상대 커플이 아닌 공유 일정) — 저장·지우기도 없다 */
   readOnly?: boolean | undefined;
+  /** 상대가 넣은 일정 — 저장·지우기가 «물어보기»가 된다. changed = 물어볼 것이 있나(내 알림만 바꿨으면 그냥 저장) */
+  ask?: { name: string; changed: boolean } | undefined;
   /** 저장·지우기 중 */
   busy: boolean;
   /** 저장 버튼 위 한 줄 안내(실패) */
@@ -66,7 +68,7 @@ export interface EventFormProps {
 }
 
 export function EventForm({
-  title, draft, onChange, byline, isNew, isSeries, canHide, readOnly, busy, notice, onSave, onDelete, onBack,
+  title, draft, onChange, byline, isNew, isSeries, canHide, readOnly, ask, busy, notice, onSave, onDelete, onBack,
 }: EventFormProps) {
   const { t } = useTranslation();
   /** 접힌 칸에 적힌 것이 있으면 숨기지 않는다(알림은 기본으로 켜져 있어 세지 않는다) */
@@ -211,8 +213,9 @@ export function EventForm({
       {!readOnly && (
         <>
           {isSeries && <Text style={[styles.small, styles.center]}>{t('event.repeat_all')}</Text>}
+          {ask?.changed && <Text style={[styles.small, styles.center]} testID="event-ask-note">{t('event.ask_note', { name: ask.name })}</Text>}
           {notice && <Text style={[styles.small, styles.center, styles.error]} testID="event-notice">{notice}</Text>}
-          <CrayonButton label={t('common.save')} onPress={onSave} disabled={draft.title.trim() === ''} loading={busy} testID="event-save" />
+          <CrayonButton label={t(ask?.changed ? 'event.ask_save' : 'common.save')} onPress={onSave} disabled={draft.title.trim() === ''} loading={busy} testID="event-save" />
           {onDelete && (
             <Pressable onPress={() => setAsking(true)} disabled={busy} style={styles.link} accessibilityRole="button" testID="event-delete">
               <Text style={[styles.linkText, styles.error]}>{t('common.delete')}</Text>
@@ -222,11 +225,11 @@ export function EventForm({
       )}
 
       <CrayonSheet visible={asking} onClose={() => setAsking(false)} testID="event-delete-sheet">
-        <Text style={styles.ask}>{t('event.delete_ask')}</Text>
+        <Text style={styles.ask}>{ask ? t('event.ask_delete', { name: ask.name }) : t('event.delete_ask')}</Text>
         {isSeries && <Text style={[styles.small, styles.center]}>{t('event.delete_all')}</Text>}
         <CrayonButton
-          label={t('common.delete')}
-          variant="danger"
+          label={t(ask ? 'event.ask_send' : 'common.delete')}
+          variant={ask ? 'primary' : 'danger'}
           onPress={() => { setAsking(false); onDelete?.(); }}
           testID="event-delete-confirm"
         />

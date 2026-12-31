@@ -1,8 +1,9 @@
 /**
- * MoodRow — 홈 머리 아래 «마음 날씨» 두 자리(내 것 · 상대 것)와 고르는 시트.
+ * MoodRow — 홈 머리 아래 «마음 날씨» 두 자리(내 것 · 상대 것)와 고르는 시트. 가운데는 상대 «부르기»(12-31 LEAD).
  *
  *   - 내 자리(왼쪽)를 누르면 그림 여섯 개가 올라오고, 하나를 누르면 바로 전해지고 닫힌다(두 번 누름)
  *   - 아직 고르지 않았으면 코랄 점선 동그라미에 +, 상대가 비어 있으면 회색 점선 동그라미
+ *   - «부르기»는 한 번 누르면 바로 간다. 다시 부를 때까지 남은 초를 동그라미 안에 센다
  *   - 고른 마음을 다시 열면 맨 아래 «지우기»가 보인다
  */
 import { useState } from 'react';
@@ -22,16 +23,21 @@ export interface MoodRowProps {
   partner: Mood | null;
   /** 고르기(null = 지우기) */
   onPick: (mood: Mood | null) => void;
+  /** 상대 부르기(112) */
+  onCall: () => void;
+  /** 다시 부를 때까지 남은 초. 0 이면 부를 수 있다 */
+  callLeft: number;
   /** 둘러보기 예시 — 시트 대신 로그인 안내를 연다 */
   onPrompt?: (() => void) | undefined;
 }
 
-export function MoodRow({ myName, partnerName, mine, partner, onPick, onPrompt }: MoodRowProps) {
+export function MoodRow({ myName, partnerName, mine, partner, onPick, onCall, callLeft, onPrompt }: MoodRowProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   /** 고르면 시트부터 닫는다 — 저장은 뒤에서 */
   const pick = (mood: Mood | null) => { setOpen(false); onPick(mood); };
   const myLabel = mine ? t(`couple.mood_${mine}`) : t('couple.mood_ask');
+  const called = callLeft > 0;
   const partnerLabel = partner ? t(`couple.mood_${partner}`) : '';
 
   return (
@@ -47,6 +53,20 @@ export function MoodRow({ myName, partnerName, mine, partner, onPick, onPrompt }
           {mine ? <MoodArt mood={mine} /> : <Ionicons name="add" size={24} color={CRAYON.coral} />}
         </View>
         <Text style={styles.label} numberOfLines={1}>{myLabel}</Text>
+      </Pressable>
+      <Pressable
+        onPress={onPrompt ?? onCall}
+        disabled={called}
+        style={({ pressed }) => [styles.seat, pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel={called ? t('couple.call_partner_sent') : t('couple.call_a11y', { name: partnerName })}
+        accessibilityState={{ disabled: called }}
+        testID="couple-call-partner"
+      >
+        <View style={[styles.circle, called ? styles.blank : styles.call]}>
+          {called ? <Text style={styles.left}>{callLeft}</Text> : <Ionicons name="hand-left-outline" size={28} color={CRAYON.ink} />}
+        </View>
+        <Text style={styles.label} numberOfLines={1}>{t(called ? 'couple.call_partner_sent' : 'couple.call_partner')}</Text>
       </Pressable>
       <View style={styles.seat} accessible accessibilityLabel={`${partnerName}, ${partnerLabel || t('couple.mood_none')}`} testID="couple-mood-partner">
         <View style={[styles.circle, !partner && styles.blank]}>
@@ -84,14 +104,16 @@ export function MoodRow({ myName, partnerName, mine, partner, onPick, onPrompt }
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'center', gap: 28 },
-  seat: { width: 104, alignItems: 'center', gap: 6 },
+  row: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  seat: { flex: 1, maxWidth: 112, alignItems: 'center', gap: 6 },
   circle: {
     width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center',
     backgroundColor: CRAYON.card, borderWidth: 2, borderColor: CRAYON.ink,
   },
   empty: { borderColor: CRAYON.coral, borderStyle: 'dashed', backgroundColor: 'transparent' },
   blank: { borderColor: CRAYON.divider, borderStyle: 'dashed', backgroundColor: 'transparent' },
+  call: { backgroundColor: CRAYON.highlight },
+  left: { fontSize: 20, fontWeight: '700', color: CRAYON.inkSub, fontVariant: ['tabular-nums'] },
   label: { fontSize: 13, color: CRAYON.inkSub, maxWidth: '100%' },
   pressed: { opacity: 0.6 },
   head: { fontSize: 17, fontWeight: '700', color: CRAYON.ink, textAlign: 'center' },

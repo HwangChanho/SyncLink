@@ -3,7 +3,7 @@
 //
 //  홈 화면
 //    - 우리 둘(SyncLinkWidget): 작게 = 함께한 날 · 중간 = + 오늘의 질문 · 크게 = 이번 달 + 할 일 두 줄
-//    - 달력(SyncLinkCalendarWidget): 크게 = 한 달 · 아이패드 초대형 = 한 달 + 둘·오늘
+//    - 달력(SyncLinkCalendarWidget): 크게 = 한 달 + 디데이·오늘 일정 · 아이패드 초대형 = 한 달 + 둘·오늘
 //    - 할 일(SyncLinkCheckWidget): 홈 화면에서 바로 체크
 //  잠금 화면(SyncLinkLockScreenWidget): 동그라미 = 날수 · 네모 = 오늘의 질문 · 한 줄 = 날수
 //
@@ -836,10 +836,13 @@ private struct CoupleEntryView: View {
   }
 }
 
-/// 달력 — 크게 한 달 · 아이패드 초대형은 왼쪽 한 달 + 오른쪽 둘·오늘
+/// 달력 — 크게 한 달 + 아래에 디데이·오늘 · 아이패드 초대형은 왼쪽 한 달 + 오른쪽 둘·오늘
 private struct CalendarEntryView: View {
   let entry: SnapshotEntry
   @Environment(\.widgetFamily) private var family
+
+  /// 달력 아래 오늘 줄 수 — 많은 것부터 재 보고 들어가는 것을 쓴다(작은 화면·6주인 달은 줄어든다)
+  private static let todayRowChoices = [3, 2, 1, 0]
 
   var body: some View {
     if family == .systemExtraLarge {
@@ -849,7 +852,16 @@ private struct CalendarEntryView: View {
         TodayPanel(entry: entry).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
     } else {
-      month(showDays: true)
+      ViewThatFits(in: .vertical) {
+        ForEach(Self.todayRowChoices, id: \.self) { rows in
+          VStack(alignment: .leading, spacing: 6) {
+            month(showDays: true)
+            TodayFooter(entry: entry, rows: rows)
+          }
+        }
+        // 디데이 한 줄도 안 들어가면 달력만
+        month(showDays: true)
+      }
     }
   }
 
@@ -857,6 +869,35 @@ private struct CalendarEntryView: View {
     VStack(alignment: .leading, spacing: 6) {
       MonthHeader(snapshot: entry.snapshot, date: entry.date, showDays: showDays)
       MonthGrid(snapshot: entry.snapshot, date: entry.date)
+    }
+  }
+}
+
+/// 달력 아래 — 다음 디데이 한 줄, 그 밑에 오늘 일정(남는 줄에 할 일). 보일 것이 없으면 구분선도 없다.
+private struct TodayFooter: View {
+  let entry: SnapshotEntry
+  /// 디데이를 뺀 줄 수
+  let rows: Int
+
+  var body: some View {
+    let snapshot = entry.snapshot
+    let today = Day.key(entry.date)
+    let milestone = CoupleToday(snapshot.couple, at: entry.date)?.milestone
+    let events = Array(snapshot.events.filter { $0.dateKey == today }.prefix(rows))
+    let todos = Array(snapshot.todos.prefix(rows - events.count))
+
+    if milestone != nil || !events.isEmpty || !todos.isEmpty {
+      VStack(alignment: .leading, spacing: 4) {
+        Rectangle().fill(Color.divider).frame(height: 1).padding(.bottom, 2)
+        if let milestone {
+          HStack(spacing: 6) {
+            HeartShape().fill(Color.coral).frame(width: 13, height: 12).accessibilityHidden(true)
+            Text(milestone).font(.system(size: 13, weight: .bold)).foregroundColor(.ink).lineLimit(1)
+          }
+        }
+        ForEach(events) { EventRow(event: $0) }
+        ForEach(todos) { TodoRow(todo: $0) }
+      }
     }
   }
 }

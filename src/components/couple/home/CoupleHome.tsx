@@ -13,8 +13,10 @@ import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useCoupleHome } from '@/hooks/useCoupleHome';
 import { useDatePlans } from '@/hooks/useDatePlans';
 import { useCoupleLocation } from '@/hooks/useCoupleLocation';
+import { usePartnerCall } from '@/hooks/usePartnerCall';
 import { calendarWindow } from '@/lib/calendarRange';
 import { formatLocalDate } from '@/lib/coupleDays';
+import { logError } from '@/lib/errorLogger';
 import { currentMoods, type Mood } from '@/lib/coupleMood';
 import * as coupleService from '@/services/coupleService';
 import type { CoupleSummary } from '@/services/coupleService';
@@ -22,11 +24,13 @@ import { trackFunnel } from '@/services/funnelService';
 import { useAuthStore } from '@/stores/authStore';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useEventStore } from '@/stores/eventStore';
+import { usePlanSignalStore } from '@/stores/planSignalStore';
 import { useTodoStore } from '@/stores/todoStore';
 import { withWait } from '@/stores/waitStore';
 import { FreeBannerAd } from '@/components/ads/FreeBannerAd';
 import { LocationCard } from '@/components/couple/location/LocationCard';
 import { TermsNotice } from '@/components/couple/location/TermsNotice';
+import { ChangeCards } from '@/components/couple/plan/ChangeCards';
 import { PlanCards } from '@/components/couple/plan/PlanCards';
 import { SwitchPartnerSheet } from '@/components/couple/SwitchPartnerSheet';
 import { CardHold } from './CardHold';
@@ -152,14 +156,27 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
     }
   }), [pickMood, t]);
 
+  // ── 상대 부르기(112) ───────────────────────────────────────────────────────
+  const { left: callLeft, call: callPartner } = usePartnerCall(couple.spaceId);
+  const handleCallPartner = useCallback(() => withWait(async () => {
+    setNotice(null);
+    try {
+      await callPartner();
+    } catch (error) {
+      logError({ context: 'couple.call_partner', error });
+      setNotice(t('couple.err_unknown'));
+    }
+  }), [callPartner, t]);
+
   // ── 당겨서 새로 고침(앱만 — 웹은 탭을 다시 열면 읽는다) ─────────────────────
   const [refreshing, setRefreshing] = useState(false);
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     loadToday();
-    await Promise.all([home.reload(), reloadPlans(), refreshCouple()]);
+    usePlanSignalStore.getState().ring(); // 약속·일정 바꾸기 카드도 다시 읽는다
+    await Promise.all([home.reload(), refreshCouple()]);
     setRefreshing(false);
-  }, [loadToday, home, reloadPlans, refreshCouple]);
+  }, [loadToday, home, refreshCouple]);
 
   return (
     <>
@@ -177,16 +194,23 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       todayLoading={!todayRead}
       photos={home.photos}
       savingDate={savingDate}
-      plans={partnerName && <PlanCards spaceId={couple.spaceId} partnerName={partnerName} plans={plans} reload={reloadPlans} onBooked={loadToday} />}
+      plans={partnerName && (
+        <>
+          <ChangeCards spaceId={couple.spaceId} partnerName={partnerName} onEventsChanged={loadToday} />
+          <PlanCards spaceId={couple.spaceId} partnerName={partnerName} plans={plans} reload={reloadPlans} onBooked={loadToday} />
+        </>
+      )}
       mood={partnerName && home.moods ? (
         <MoodRow
           {...currentMoods(home.moods, me?.id, new Date())}
           myName={myName}
           partnerName={partnerName}
           onPick={(m) => { void handlePickMood(m); }}
+          onCall={() => { void handleCallPartner(); }}
+          callLeft={callLeft}
         />
       ) : partnerName && !home.settled ? (
-        <CardHold><MoodRow mine={null} partner={null} myName={myName} partnerName={partnerName} onPick={() => undefined} /></CardHold>
+        <CardHold><MoodRow mine={null} partner={null} myName={myName} partnerName={partnerName} onPick={() => undefined} onCall={() => undefined} callLeft={0} /></CardHold>
       ) : undefined}
       letter={home.letters ? <LetterCard letters={home.letters} partnerName={partnerName} onOpen={() => router.push('/couple/letters')} />
         : !home.settled ? <CardHold><LetterCard letters={[]} partnerName={partnerName} onOpen={() => undefined} /></CardHold> : undefined}

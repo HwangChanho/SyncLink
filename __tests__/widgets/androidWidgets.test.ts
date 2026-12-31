@@ -18,6 +18,9 @@ import type { ReactElement } from 'react';
 import { SAMPLE_DRAWING } from '@/lib/drawing';
 import type { WidgetCouple, WidgetText } from '@/lib/widgetCouple';
 import { WIDGET_DRAWING_KEY } from '@/lib/widgetDrawing';
+import { CalendarWidget } from '@/widgets/CalendarWidget';
+import { toLocalDateKey } from '@/widgets/shared/theme';
+import type { WidgetSnapshot } from '@/services/widgetDataService';
 import { refreshWidgetData, updateAndroidWidget } from '@/services/widgetDataService';
 import type { TodoSummary } from '@/types/todo';
 
@@ -56,6 +59,19 @@ describe('Android 위젯', () => {
     expect(shown('SyncLinkWidget')).toEqual(expect.arrayContaining(['지우', '도윤', '케이크 예약']));
     expect(shown('SyncLinkCalendarWidget').length).toBeGreaterThan(28);
     expect(shown('SyncLinkDrawingWidget').some((t) => t.startsWith('도윤 · '))).toBe(true);
+  });
+
+  it('달력 아래에 디데이 → 오늘 일정 → 할 일 — 낮은 위젯은 줄부터 줄인다', () => {
+    const now = new Date();
+    const later = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
+    const event = { id: 'e1', title: '저녁 약속', dateKey: toLocalDateKey(now), startAt: now.toISOString(), allDay: false, color: '#EE8577' };
+    const snapshot = {
+      events: [event], todos: [{ id: 't1', title: '케이크 예약' }], text,
+      couple: { ...couple, milestones: [{ date: toLocalDateKey(later), until: '첫 여행까지', today: '오늘은 첫 여행' }] },
+    } as unknown as WidgetSnapshot;
+    const at = (height: number) => texts(CalendarWidget({ snapshot, width: 320, height })).map((t) => t.text).join('|');
+    expect(at(400)).toMatch(/첫 여행.*저녁 약속.*케이크 예약/);
+    expect(at(180)).not.toMatch(/첫 여행|저녁 약속/);
   });
 
   it('글에는 폭 0·flex 를 주지 않는다(라이브러리가 flex 를 몰라 글이 사라진다) · 하트 글자도 쓰지 않는다(빨간 이모지가 된다)', () => {

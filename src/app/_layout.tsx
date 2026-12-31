@@ -415,8 +415,9 @@ const lockStyles = StyleSheet.create({
 /** 커플 연결 요청·수락 알림인가(096) */
 const isJoinNotification = (type: unknown) => type === 'couple_join_request' || type === 'couple_join_approved';
 
-/** 약속 요청·답 알림인가(109) */
-const isPlanNotification = (type: unknown) => type === 'couple_date_request' || type === 'couple_date_answer';
+/** 약속(109)·일정 바꾸기(111)의 요청·답 알림인가 */
+const isPlanNotification = (type: unknown) => type === 'couple_date_request' || type === 'couple_date_answer'
+  || type === 'couple_event_change' || type === 'couple_event_change_answer';
 
 /**
  * 누른 알림에 맞는 화면을 연다.
@@ -446,7 +447,8 @@ function openNotification(data: Record<string, unknown>, router: ReturnType<type
       router.push('/(tabs)/question');
       break;
     case 'couple_mood':
-      // 상대가 마음 날씨를 바꿈(100) — 홈에 보인다
+    case 'couple_call':
+      // 상대가 마음 날씨를 바꿈(100)·홈에서 부름(112) — 홈으로
       router.push('/(tabs)');
       break;
     case 'milestone':
@@ -472,7 +474,9 @@ function openNotification(data: Record<string, unknown>, router: ReturnType<type
       break;
     case 'couple_date_request':
     case 'couple_date_answer':
-      // 상대가 약속을 청했거나 답함(109) — 캘린더 맨 위 카드에 보인다. 이미 캘린더면 화면이 다시 읽지 않으니 신호를 준다
+    case 'couple_event_change':
+    case 'couple_event_change_answer':
+      // 상대가 약속을 청했거나 답함(109) · 내 일정을 바꾸자고 하거나 답함(111) — 캘린더 맨 위 카드에 보인다. 이미 캘린더면 화면이 다시 읽지 않으니 신호를 준다
       usePlanSignalStore.getState().ring();
       router.push('/(tabs)/calendar');
       break;

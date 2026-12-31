@@ -63,7 +63,7 @@ export function CoupleHomeDemo() {
       photos={demo.photos}
       savingDate={false}
       notice={null}
-      mood={<MoodRow mine="sun" partner="miss" myName={me} partnerName={partner} onPick={prompt} onPrompt={prompt} />}
+      mood={<MoodRow mine="sun" partner="miss" myName={me} partnerName={partner} onPick={prompt} onCall={prompt} callLeft={0} onPrompt={prompt} />}
       letter={<LetterCard letters={[]} partnerName={partner} onOpen={prompt} />}
       location={<LocationCard {...DEMO_LOCATION} myName={me} partnerName={partner} onOpen={prompt} />}
       badge={(

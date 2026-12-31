@@ -1,6 +1,6 @@
 /**
  * planSignalStore — 약속 알림이 왔다는 신호. 앱을 보고 있을 때 온 요청·답이 바로 보이게
- * 알림을 받는 곳(app/_layout)이 울리고, 약속을 읽는 훅(useDatePlans)이 듣는다.
+ * 알림을 받는 곳(app/_layout)이 울리고, 약속·일정 바꾸기를 읽는 훅(useAskList)이 듣는다.
  */
 import { create } from 'zustand';
 

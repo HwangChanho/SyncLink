@@ -76,7 +76,7 @@ export function openDrawRoom(
 }
 
 /**
- * 상대에게 «같이 그려요» 알림을 보낸다(10분에 한 번 — 그 안에 또 부르면 서버가 조용히 넘어간다).
+ * 상대에게 «같이 그려요» 알림을 보낸다(1분에 한 번 — 그 안에 또 부르면 서버가 조용히 넘어간다).
  * @throws 끊긴 연결 · 서버 오류
  */
 export async function callToDraw(spaceId: string): Promise<void> {

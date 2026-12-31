@@ -44,7 +44,7 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved' | 'couple_mood' | 'couple_draw_call' | 'couple_letter' | 'couple_answer' | 'couple_photo' | 'couple_date_request' | 'couple_date_answer';
+type NotificationType = 'event_added' | 'event_updated' | 'event_deleted' | 'message_received' | 'couple_nudge' | 'couple_ended' | 'couple_drawing' | 'couple_location_digest' | 'couple_join_request' | 'couple_join_approved' | 'couple_mood' | 'couple_draw_call' | 'couple_letter' | 'couple_answer' | 'couple_photo' | 'couple_date_request' | 'couple_date_answer' | 'couple_event_change' | 'couple_event_change_answer' | 'couple_call';
 
 /** 받는 사람 앱 언어(users.locale, 085) — null 이면 한국어 */
 type PushLocale = 'ko' | 'en' | 'ja' | 'zh';
@@ -70,7 +70,9 @@ interface QueueRow {
     opened?: boolean;
     /** couple_date_request·couple_date_answer — 청한 날 'YYYY-MM-DD'(청한 사람 달력) */
     day?: string;
-    /** couple_date_answer — 좋다고 했나 */
+    /** couple_event_change·couple_event_change_answer — 바꾸기인가 지우기인가 */
+    kind?: 'edit' | 'delete';
+    /** couple_date_answer·couple_event_change_answer — 좋다고 했나 */
     ok?: boolean;
     /** couple_date_answer — 안 되는 이유를 적었나(글은 싣지 않는다) */
     has_reason?: boolean;
@@ -365,6 +367,36 @@ function buildDateAnswer(name: string | undefined, payload: QueueRow['payload'],
   }
 }
 
+/** 내 일정을 상대가 바꾸거나 지우고 싶어 한다(111 send_couple_event_change). 본문 = 일정 제목 */
+function buildEventChange(name: string | undefined, payload: QueueRow['payload'], locale: PushLocale): { title: string; body: string } {
+  const body = payload.title?.trim() || '우리하루';
+  const del = payload.kind === 'delete';
+  switch (locale) {
+    case 'en':
+      return { title: `${name || 'Your partner'} asks to ${del ? 'delete' : 'change'} an event ✏️`, body };
+    case 'ja':
+      return { title: `${name ? name + 'さん' : '相手'}が予定を${del ? '削除' : '変更'}したいそうです ✏️`, body };
+    case 'zh':
+      return { title: `${name || '对方'} 想${del ? '删除' : '修改'}日程 ✏️`, body };
+    default:
+      return { title: `${name ? `${name}님이` : '상대가'} 일정을 ${del ? '지우고' : '바꾸고'} 싶어 해요 ✏️`, body };
+  }
+}
+
+/** 홈에서 상대가 불렀다(112 call_couple_partner) */
+function buildCoupleCall(name: string | undefined, locale: PushLocale): { title: string; body: string } {
+  switch (locale) {
+    case 'en':
+      return { title: `${name || 'Your partner'} is calling you 👋`, body: 'Tap to come over' };
+    case 'ja':
+      return { title: `${name ? name + 'さん' : '相手'}が呼んでいます 👋`, body: 'タップして会いに行く' };
+    case 'zh':
+      return { title: `${name || '对方'} 在叫你 👋`, body: '点击去看看' };
+    default:
+      return { title: `${name ? `${name}님이` : '상대가'} 불러요 👋`, body: '눌러서 보러 가기' };
+  }
+}
+
 /**
  * 큐 한 줄의 알림 제목·본문을 받는 사람 언어로 만든다.
  * @param row    - 보낼 줄
@@ -414,6 +446,13 @@ function buildMessage(row: QueueRow, locale: PushLocale): { title: string; body:
       return buildDateRequest(name, row.payload, locale);
     case 'couple_date_answer':
       return buildDateAnswer(name, row.payload, locale);
+    case 'couple_event_change':
+      return buildEventChange(name, row.payload, locale);
+    case 'couple_event_change_answer':
+      // «좋다고 했어요 / 이번엔 어렵대요» + 일정 제목 — 약속의 답과 같은 글이다(날짜 칸은 없어 제목만 나온다)
+      return buildDateAnswer(name, row.payload, locale);
+    case 'couple_call':
+      return buildCoupleCall(name, locale);
   }
 }
 
