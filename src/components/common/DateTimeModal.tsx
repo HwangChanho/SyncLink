@@ -90,12 +90,14 @@ export function DateTimeModal({
    */
   const [draft, setDraft] = useState<Date>(initialValue);
 
-  /** Re-seed the draft whenever the modal is re-opened. */
+  /**
+   * 열릴 때(또는 처음 값의 «때»가 바뀌었을 때)만 처음 값으로 맞춘다.
+   * Date 객체로 견주면 부모가 다시 그릴 때마다 새 객체라, 고르던 날짜가 처음으로 되돌아간다.
+   */
+  const initialTime = initialValue.getTime();
   useEffect(() => {
-    if (visible) {
-      setDraft(initialValue);
-    }
-  }, [visible, initialValue]);
+    if (visible) setDraft(new Date(initialTime));
+  }, [visible, initialTime]);
 
   /**
    * Merge the date portion of the selection with the current draft's time.
@@ -146,14 +148,17 @@ export function DateTimeModal({
     <CrayonSheet visible={visible} onClose={onCancel} testID="date-modal">
       <Text style={styles.preview}>{preview}</Text>
 
-      {/* 날짜 — 한 달 달력 */}
+      {/*
+        날짜 — 년·월·일 휠. 🔴 display="inline"(달력)으로 되돌리지 말 것: 위의 «2026년 3월»을 누르면
+        날짜 칸이 사라지고 년·월 휠만 남아 날을 고를 수 없는 것처럼 보인다(LEAD 12-31).
+      */}
       <DateTimePicker
         value={draft}
         mode="date"
-        display="inline"
+        display="spinner"
         onChange={handleDateChange}
         themeVariant="light"
-        accentColor={CRAYON.coral}
+        textColor={CRAYON.ink}
         locale={pickerLocale}
         // Only pass minimumDate when provided (exactOptionalPropertyTypes)
         {...(minimumDate ? { minimumDate } : {})}

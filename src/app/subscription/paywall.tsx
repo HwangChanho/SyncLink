@@ -30,7 +30,7 @@ import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { logError } from '@/lib/errorLogger';
 import { COUPLE_PHOTO_FREE_LIMIT } from '@/services/couplePhotoService';
 import {
-  getOfferings, isPurchaseCancelled, manageSubscriptions, purchasePackage, restorePurchases,
+  checkProStatus, getOfferings, isPurchaseCancelled, manageSubscriptions, purchasePackage, restorePurchases,
 } from '@/services/purchaseService';
 import { useAuthStore } from '@/stores/authStore';
 import { useProPartner } from '@/hooks/useProPartner';
@@ -79,6 +79,16 @@ export default function PaywallScreen() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const isPro = plan === 'pro';
+  /** 스토어에 관리할 구독이 있나 — 결제 없이 Pro 인 계정에게 «구독 없음» 빈 창을 열지 않으려고 본다 */
+  const [hasStoreSub, setHasStoreSub] = useState(false);
+
+  useEffect(() => {
+    if (!CAN_PURCHASE || ownPlan !== 'pro') return undefined;
+    let alive = true;
+    // 못 물어봤으면 보인다 — 결제한 사람이 해지할 길을 잃으면 안 된다(Apple 3.1.2)
+    checkProStatus().catch(() => true).then((has) => { if (alive) setHasStoreSub(has); });
+    return () => { alive = false; };
+  }, [ownPlan]);
 
   /** 스토어에서 월간 상품을 받는다 */
   const loadPrice = useCallback(async () => {
@@ -176,8 +186,8 @@ export default function PaywallScreen() {
           <CrayonPerk seed={73} fill={PERK_FILL.pink} label={t('paywall.perk_ai')} icon="mic-outline" />
         </CrayonPerks>
 
-        {/* 이미 Pro — 내 구독이면 스토어 구독 관리로 */}
-        {isPro && ownPlan === 'pro' && CAN_PURCHASE && (
+        {/* 이미 Pro — 스토어에서 산 내 구독이면 구독 관리로 */}
+        {isPro && ownPlan === 'pro' && hasStoreSub && (
           <CrayonButton
             label={t('paywall.manage')}
             variant="secondary"

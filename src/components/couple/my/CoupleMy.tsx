@@ -42,7 +42,6 @@ import { birthdayTitle, listCoupleAnniversaries, myPartnerBirthday, setPartnerBi
 import * as coupleService from '@/services/coupleService';
 import type { CoupleSummary } from '@/services/coupleService';
 import { syncMilestoneReminders } from '@/services/milestoneReminderService';
-import { manageSubscriptions } from '@/services/purchaseService';
 import { getStoreUrl, openStoreListing } from '@/services/storeReviewService';
 import { useAuthStore } from '@/stores/authStore';
 import { saveMyName } from '@/stores/myNameStore';
@@ -128,14 +127,9 @@ export function CoupleMy({ couple }: CoupleMyProps) {
     }
   }), [spaceId, loadBirthday, t]);
 
-  // ── Pro 카드 누름: 내가 결제(앱) → 스토어 구독 관리 · 그 밖 → 결제·혜택 화면 ─────────────────
-  const openPro = useCallback(() => {
-    if (ownPlan === 'pro' && Platform.OS !== 'web') {
-      manageSubscriptions().catch((error: unknown) => logError({ context: 'manageSubscriptions', error }));
-    } else {
-      router.push('/subscription/paywall');
-    }
-  }, [ownPlan]);
+  // ── Pro 카드 누름 → 늘 결제·혜택 화면. 스토어 구독 관리는 그 안의 버튼으로 간다 ─────────────
+  // 스토어 창을 바로 열면, 결제 없이 Pro 인 계정(서버에서 올린 계정)에게 «구독 없음» 빈 창이 뜬다
+  const openPro = useCallback(() => router.push('/subscription/paywall'), []);
 
   const partnerName = couple.partner ? (couple.partner.nickname || t('couple.q_partner_default')) : null;
   const canShare = ownPlan === 'pro' && couples.length > 1;

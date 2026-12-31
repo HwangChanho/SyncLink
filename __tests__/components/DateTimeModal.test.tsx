@@ -72,6 +72,19 @@ import { DateTimeModal } from '@/components/common/DateTimeModal';
 describe('DateTimeModal', () => {
   const initial = new Date(2026, 3, 23, 14, 30); // 2026-04-23 14:30
 
+  // 부모가 다시 그려지면 같은 날이라도 새 Date 가 온다 — 고르던 날짜가 되돌아가면 안 된다
+  it('고르는 중에 부모가 다시 그려져도 고른 날짜가 남는다', () => {
+    const onConfirm = jest.fn();
+    const draw = () => (
+      <DateTimeModal visible allDay initialValue={new Date(2026, 2, 30)} onCancel={jest.fn()} onConfirm={onConfirm} />
+    );
+    const view = render(draw());
+    act(() => { view.getByTestId('picker-date').props.onChangeCallback({}, new Date(2026, 2, 16)); });
+    view.rerender(draw());
+    fireEvent.press(view.getByTestId('date-modal-save'));
+    expect(onConfirm.mock.calls[0][0].getDate()).toBe(16);
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
   });

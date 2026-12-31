@@ -26,6 +26,7 @@ jest.mock('@/services/purchaseService', () => ({
   purchasePackage: jest.fn(),
   restorePurchases: jest.fn(),
   manageSubscriptions: jest.fn(),
+  checkProStatus: jest.fn(),
 }));
 
 const mocked = purchase as jest.Mocked<typeof purchase>;
@@ -43,6 +44,7 @@ async function open() {
 beforeEach(() => {
   jest.clearAllMocks();
   mocked.getOfferings.mockResolvedValue([WRONG_ANNUAL, MONTHLY] as never);
+  mocked.checkProStatus.mockResolvedValue(true);
   useSubscriptionStore.setState({ plan: 'free', ownPlan: 'free', partnerPro: false });
   useCoupleStore.setState({
     couple: { spaceId: 's', inviteCode: 'c', startedOn: null, partner: { id: 'p', nickname: '도윤', avatarUrl: null } }, state: 'ready',
@@ -103,6 +105,26 @@ it('상대 덕분에 Pro 면 가격·결제 버튼이 없고 스토어에도 묻
   expect(view.queryByTestId('paywall-cta')).toBeNull();
   expect(view.queryByTestId('paywall-manage')).toBeNull();
   expect(mocked.getOfferings).not.toHaveBeenCalled();
+});
+
+it('내 구독 Pro — 스토어 구독이 있거나 물어보지 못했을 때만 «구독 관리»가 보인다', async () => {
+  useSubscriptionStore.setState({ plan: 'pro', ownPlan: 'pro', partnerPro: false });
+  // 결제 없이 서버에서 Pro 로 올린 계정 — 누르면 애플의 «구독 없음» 빈 창이 뜨던 것(LEAD 12-31)
+  mocked.checkProStatus.mockResolvedValue(false);
+  const granted = render(<PaywallScreen />);
+  await act(async () => {});
+  expect(granted.getByTestId('paywall-active')).toBeTruthy();
+  expect(granted.queryByTestId('paywall-manage')).toBeNull();
+  granted.unmount();
+
+  mocked.checkProStatus.mockResolvedValue(true);
+  const paid = render(<PaywallScreen />);
+  await waitFor(() => expect(paid.getByTestId('paywall-manage')).toBeTruthy());
+  paid.unmount();
+
+  mocked.checkProStatus.mockRejectedValue(new Error('offline'));
+  const unknown = render(<PaywallScreen />);
+  await waitFor(() => expect(unknown.getByTestId('paywall-manage')).toBeTruthy());
 });
 
 it('무료 사진 한도는 DB 트리거와 같은 값이고, 그 오류를 알아본다', () => {
