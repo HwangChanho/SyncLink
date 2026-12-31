@@ -58,6 +58,7 @@ import { clearBootSnapshot } from '@/lib/bootSnapshot';
 import { PinPad } from '@/components/common/PinPad';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { GroupGoodbye } from '@/components/couple/GroupGoodbye';
+import { GuideGate } from '@/components/couple/guide/GuideGate';
 import { OtaAutoUpdater } from '@/components/common/OtaAutoUpdater';
 import { UpdateWall } from '@/components/common/UpdateWall';
 import { mustUpdateApp } from '@/services/appVersionService';
@@ -142,7 +143,7 @@ function useAuthGuard(): { routingReady: boolean } {
   //    저장소 읽기(hydrate) 대기만 남기고 읽은 뒤에는 늘 «완료»로 본다 → 로그인하면 바로 탭
   //    → 커플 이동 규칙(useCoupleGate)이 «우리 언제부터?» 화면으로 보낸다.
   //    /onboarding 에 들어오면 아래 가드가 로그인 = 탭 · 비로그인 = 로그인 화면으로 돌려보낸다.
-  //    ⚠️ 퍼널의 onboarding_view·onboarding_done 은 2.0 부터 찍히지 않는다(funnelService).
+  //    12-31 그림 안내(GuideGate)는 화면이 아니라 탭 위 덮개라 이 이동 규칙과 상관없다.
   const onboardingStored = useOnboardingStore((s) => s.done);
   const onboardingDone = onboardingStored === null ? null : true;
 
@@ -980,6 +981,7 @@ export default function RootLayout() {
         */}
         <OfflineBanner />
         <GroupGoodbye />
+        <GuideGate />
         {/* OTA 업데이트를 조용히 받아 두었다가 1분 이상 비운 뒤 돌아올 때(또는 다음 실행) 적용 — 화면 표시 없음 */}
         <OtaAutoUpdater />
         {/*

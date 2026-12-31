@@ -26,10 +26,22 @@ interface OnboardingState {
   hydrate: () => Promise<void>;
   /** Mark onboarding complete: sets `done` synchronously, then persists. */
   complete: () => Promise<void>;
+  /** 내 정보 «사용법 보기»로 다시 연 상태 */
+  replay: boolean;
+  /** 그림 안내를 다시 연다 */
+  open: () => void;
+  /** 그림 안내를 닫는다 — 다시 연 것이면 닫기만, 처음 본 것이면 «봤음»으로 적는다 */
+  close: () => void;
 }
 
-export const useOnboardingStore = create<OnboardingState>((set) => ({
+export const useOnboardingStore = create<OnboardingState>((set, get) => ({
   done: null,
+  replay: false,
+  open: () => set({ replay: true }),
+  close: () => {
+    if (get().replay) set({ replay: false });
+    else void get().complete();
+  },
   hydrate: async () => {
     try {
       const value = await AsyncStorage.getItem(ONBOARDING_STORAGE_KEY);

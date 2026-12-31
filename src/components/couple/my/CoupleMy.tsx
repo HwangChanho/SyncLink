@@ -47,6 +47,7 @@ import { getStoreUrl, openStoreListing } from '@/services/storeReviewService';
 import { useAuthStore } from '@/stores/authStore';
 import { saveMyName } from '@/stores/myNameStore';
 import { useCoupleStore } from '@/stores/coupleStore';
+import { useOnboardingStore } from '@/stores/onboardingStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { withWait } from '@/stores/waitStore';
 
@@ -67,6 +68,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
   const plan = useSubscriptionStore((s) => s.plan);
   const ownPlan = useSubscriptionStore((s) => s.ownPlan);
   const refreshCouple = useCoupleStore((s) => s.refresh);
+  const openGuide = useOnboardingStore((s) => s.open);
   const hasEnded = useCoupleStore((s) => s.ended.length > 0);
 
   const couples = useCoupleStore((s) => s.couples);
@@ -220,6 +222,7 @@ export function CoupleMy({ couple }: CoupleMyProps) {
           {hasEnded && (
             <CrayonRow label={t('couple.my_past')} onPress={() => router.push('/couple/ended')} testID="couple-my-past" />
           )}
+          <CrayonRow label={t('couple.my_guide')} onPress={openGuide} testID="couple-my-guide" />
           <CrayonRow label={t('couple.my_support')} onPress={() => router.push('/settings/support')} testID="couple-my-support" last />
         </CrayonBox>
 
