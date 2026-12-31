@@ -2,8 +2,8 @@
  * MonthGrid — 둘의 캘린더 달력 한 장(2.0 · 시안 docs/design/couple-2.0 «둘의 캘린더»).
  *
  * 칸 하나 = 날짜 숫자(오늘 = 코랄 손그림 동그라미 · 고른 날 = 형광펜 동그라미 · 기념일 = 코랄 숫자)
- *          → 일정의 줄(제목이 적힌 띠 · 여러 날이면 이어진다) → 그날 사진 한 장(없으면 기념일 이름)
- *          → 할 일과 줄이 모자란 일정의 색 점(색을 안 골랐으면 코랄 = 나 · 하늘 = 상대).
+ *          → 일정·할 일의 줄(제목이 적힌 띠 · 여러 날이면 이어진다 · 할 일은 속 빈 띠) → 그날 사진 한 장(없으면 기념일 이름)
+ *          → 줄이 모자란 것의 색 점(색을 안 골랐으면 코랄 = 나 · 하늘 = 상대).
  * 앞뒤 달의 날짜도 채우고 흐리게 그린다 — 달이 바뀌는 주의 일정이 끊기지 않게(12-30 LEAD).
  * 칸을 누르면 그날을 고른다(아래 날짜 카드가 바뀐다). 그리기만 하고 데이터는 받는다.
  */
@@ -126,7 +126,7 @@ export function MonthGrid({ weeks, month, todayKey, selectedKey, dots, bars, cov
               testID="couple-cal-bar"
             >
               {/* 글씨가 읽히게 색을 옅게 깐다 */}
-              <View style={[styles.barFill, { backgroundColor: `${b.tint}99` }, b.starts && styles.barStart, b.ends && styles.barEnd]}>
+              <View style={[styles.barFill, b.todo ? [styles.barTodo, { borderColor: b.tint }] : { backgroundColor: `${b.tint}99` }, b.starts && styles.barStart, b.ends && styles.barEnd]}>
                 <Text style={styles.barText} numberOfLines={1} ellipsizeMode="clip">{b.title}</Text>
               </View>
             </View>
@@ -158,6 +158,7 @@ const styles = StyleSheet.create({
   markText: { fontFamily: CRAYON_DISPLAY_FONT, fontSize: 11, lineHeight: 13, color: CRAYON.coral, maxWidth: '100%' },
   bar: { position: 'absolute', height: LANE - 2, pointerEvents: 'none' },
   barFill: { flex: 1, justifyContent: 'center', paddingHorizontal: 3, overflow: 'hidden' },
+  barTodo: { borderWidth: 1.5, paddingHorizontal: 2, backgroundColor: CRAYON.card },
   barStart: { marginLeft: 2, borderTopLeftRadius: 5, borderBottomLeftRadius: 5 },
   barEnd: { marginRight: 2, borderTopRightRadius: 5, borderBottomRightRadius: 5 },
   barText: { fontSize: 11, lineHeight: 14, color: CRAYON.ink },

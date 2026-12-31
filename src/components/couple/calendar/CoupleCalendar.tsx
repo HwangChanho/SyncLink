@@ -1,7 +1,7 @@
 /**
  * CoupleCalendar — 둘의 캘린더 «데이터 연결»(2.0 · LEAD 12-21 «달 한 장 + 자연어 입력»). 그리기는 CoupleCalendarView.
  *
- * - 칸의 줄 = 일정(제목) · 칸의 점 = 안 끝난 할 일과 줄이 모자란 일정. 색은 고른 색, 안 골랐으면 넣은 사람 색
+ * - 칸의 줄 = 일정과 안 끝난 할 일(제목 · 할 일은 속 빈 띠) · 칸의 점 = 줄이 모자란 것. 색은 고른 색, 안 골랐으면 넣은 사람 색
  *   (나 = 코랄 · 상대 = 하늘. 일정은 isOwn, 할 일은 userId 로 가른다).
  * - 칸의 사진: 그날 사진 한 장 · 칸의 기념일: 100일 단위·주년·직접 넣은 것(milestonesInMonth).
  * - 날짜 카드: «+ 일정» → 일정 만들기(그날로) · «+ 할 일» → 작은 시트(제목만, 커플 공간에 공유) ·
@@ -21,7 +21,7 @@ import { NLInputBar } from '@/components/nl/NLInputBar';
 import { CRAYON_PALETTE } from '@/constants/coupleTheme';
 import { useDatePlans } from '@/hooks/useDatePlans';
 import { useCoupleCalendar } from '@/hooks/useCoupleCalendar';
-import { dayDots, gridWeeks, milestoneLabel, monthEvents, monthWeeks, shiftMonth, weekBars } from '@/lib/coupleCalendar';
+import { dayDots, gridWeeks, milestoneLabel, monthEvents, monthWeeks, shiftMonth, weekBars, type GridTodo } from '@/lib/coupleCalendar';
 import { formatLocalDate, parseLocalDate } from '@/lib/coupleDays';
 import { milestonesInMonth } from '@/lib/coupleMilestones';
 import { eventTint } from '@/lib/eventColor';
@@ -78,26 +78,29 @@ export function CoupleCalendar({ couple }: { couple: CoupleSummary }) {
     return Object.fromEntries(raw.map(([k, m]) => [k, milestoneLabel(m, t)]));
   }, [couple.startedOn, anniversaries, ym, auto, t]);
 
-  // 일정의 줄(주마다)
-  const bars = useMemo(() => weeks.map((week) => weekBars(week, eventsByDate)), [weeks, eventsByDate]);
-
-  // 날짜가 있는 할 일 — 날짜 순. 점은 앞뒤 달 칸까지, 아래 목록은 이 달만
+  // 날짜가 있는 할 일 — 날짜 순. 줄·점은 앞뒤 달 칸까지, 아래 목록은 이 달만
   const datedTodos = useMemo(() => todos
     .flatMap((td) => { const key = todoKey(td); return key ? [{ key, td }] : []; })
     .sort((x, y) => x.key.localeCompare(y.key)), [todos]);
   const monthTodos = useMemo(() => datedTodos.filter((m) => m.key.startsWith(month)), [datedTodos, month]);
 
-  // 칸의 점 — 줄로 그린 일정은 빼고, 안 끝난 할 일은 넣은 사람 색
+  // 칸에 그릴 할 일 — 안 끝난 것만, 넣은 사람 색(12-31 LEAD «상대 일정도 보여야지» — 점만으로는 무엇인지 모른다)
+  const openTodos = useMemo<GridTodo[]>(() => datedTodos.filter((m) => !m.td.isCompleted)
+    .map(({ key, td }) => ({ id: td.id, key, title: td.title, tint: eventTint(null, td.userId === myId) })), [datedTodos, myId]);
+
+  // 일정·할 일의 줄(주마다)
+  const bars = useMemo(() => weeks.map((week) => weekBars(week, eventsByDate, openTodos)), [weeks, eventsByDate, openTodos]);
+
+  // 칸의 점 — 줄로 못 그린 것만
   const dots = useMemo(() => {
     const out: Record<string, string[]> = {};
     weeks.forEach((week, i) => {
       for (const key of week) {
-        const open = datedTodos.filter((m) => m.key === key && !m.td.isCompleted).map((m) => eventTint(null, m.td.userId === myId));
-        out[key] = dayDots(eventsByDate[key] ?? [], bars[i] ?? [], open);
+        out[key] = dayDots(eventsByDate[key] ?? [], bars[i] ?? [], openTodos.filter((td) => td.key === key));
       }
     });
     return out;
-  }, [weeks, bars, eventsByDate, datedTodos, myId]);
+  }, [weeks, bars, eventsByDate, openTodos]);
 
   const timeFmt = useMemo(
     () => new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit', hour12: false }),

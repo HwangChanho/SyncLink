@@ -74,7 +74,7 @@ export function milestoneLabel(m: DayMilestone, t: TFunction): string {
 
 // ─── 일정의 줄 ────────────────────────────────────────────────────────
 
-/** 한 주에 겹쳐 그리는 줄 수 — 넘치는 일정은 점으로 */
+/** 한 주에 겹쳐 그리는 줄 수 — 넘치는 일정·할 일은 점으로 */
 export const MAX_LANES = 3;
 
 /** 한 주 안의 줄 하나 */
@@ -91,6 +91,18 @@ export interface WeekBar {
   /** 이 주에서 시작하나 · 끝나나 — 이어지는 쪽은 모서리를 둥글리지 않는다 */
   starts: boolean;
   ends: boolean;
+  /** 할 일의 줄 — 속을 비운 띠로 그려 일정과 가른다 */
+  todo: boolean;
+}
+
+/** 칸에 줄로 그릴 할 일 하나(안 끝난 것만 넘긴다) */
+export interface GridTodo {
+  id: string;
+  /** 마감 날 'YYYY-MM-DD' */
+  key: string;
+  title: string;
+  /** 넣은 사람 색 */
+  tint: string;
 }
 
 /** 일정의 첫날·마지막 날 'YYYY-MM-DD' */
@@ -110,10 +122,14 @@ function uniqueEvents(keys: readonly MonthCell[], eventsByDate: Record<string, E
 
 /**
  * 한 주의 줄들 — 하루짜리도 제목이 보이게 한 칸 줄로. 먼저 시작한 일정이 위, 같은 날 시작이면 긴 것이 위.
+ * 할 일은 일정이 자리를 다 잡은 뒤 그날의 빈 줄에 놓는다(일정을 밀어내지 않게).
  * @param week         - gridWeeks 의 한 주
  * @param eventsByDate - 날짜 → 그날 일정
+ * @param todos        - 줄로 그릴 할 일(다른 주의 것이 섞여 있어도 된다)
  */
-export function weekBars(week: readonly MonthCell[], eventsByDate: Record<string, EventSummary[]>): WeekBar[] {
+export function weekBars(
+  week: readonly MonthCell[], eventsByDate: Record<string, EventSummary[]>, todos: readonly GridTodo[] = [],
+): WeekBar[] {
   const spans = uniqueEvents(week, eventsByDate)
     .map((event) => ({ event, ...eventDays(event) }))
     .sort((a, b) => a.first.localeCompare(b.first) || b.last.localeCompare(a.last));
@@ -131,22 +147,31 @@ export function weekBars(week: readonly MonthCell[], eventsByDate: Record<string
     filled[lane] = to;
     bars.push({
       id: event.id, title: event.title, tint: eventTint(event.color, event.isOwn),
-      from, to, lane, starts: week[from] === first, ends: week[to] === last,
+      from, to, lane, starts: week[from] === first, ends: week[to] === last, todo: false,
     });
+  }
+  for (const { id, key, title, tint } of todos) {
+    const at = week.indexOf(key);
+    if (at === -1) continue;
+    const taken = new Set(bars.filter((b) => b.from <= at && at <= b.to).map((b) => b.lane));
+    let lane = 0;
+    while (taken.has(lane)) lane++;
+    if (lane < MAX_LANES) bars.push({ id, title, tint, from: at, to: at, lane, starts: true, ends: true, todo: true });
   }
   return bars;
 }
 
 /**
- * 칸의 점 색들 — 줄로 그린 일정은 빼고, 같은 색은 한 번, 많아도 세 개.
+ * 칸의 점 색들 — 줄로 그린 것은 빼고, 같은 색은 한 번, 많아도 세 개.
  * @param events - 그날 일정
  * @param bars   - 그 주의 줄(weekBars)
- * @param extra  - 더 찍을 색(안 끝난 할 일을 넣은 사람 색)
+ * @param todos  - 그날 안 끝난 할 일
  */
-export function dayDots(events: readonly EventSummary[], bars: readonly WeekBar[], extra: readonly string[]): string[] {
+export function dayDots(events: readonly EventSummary[], bars: readonly WeekBar[], todos: readonly GridTodo[]): string[] {
   const drawn = new Set(bars.map((b) => b.id));
   const tints = events.filter((e) => !drawn.has(e.id)).map((e) => eventTint(e.color, e.isOwn));
-  return [...new Set([...tints, ...extra])].slice(0, 3);
+  const rest = todos.filter((td) => !drawn.has(td.id)).map((td) => td.tint);
+  return [...new Set([...tints, ...rest])].slice(0, 3);
 }
 
 // ─── 이 달 일정 목록 ─────────────────────────────────────────────────────────

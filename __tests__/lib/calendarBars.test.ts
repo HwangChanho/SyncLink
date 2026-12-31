@@ -61,6 +61,24 @@ describe('weekBars', () => {
   });
 });
 
+describe('weekBars — 할 일', () => {
+  const td = (id: string, key: string, tint: string = CRAYON.sky) => ({ id, key, title: id, tint });
+
+  it('상대 할 일도 제목이 적힌 한 칸 줄, 점은 없다', () => {
+    const bars = weekBars(weeks[1]!, {}, [td('약속', '2027-01-04'), td('다른 주', '2027-01-14')]);
+    expect(bars).toEqual([expect.objectContaining({ title: '약속', from: 1, to: 1, lane: 0, tint: CRAYON.sky, todo: true })]);
+    expect(dayDots([], bars, [td('약속', '2027-01-04')])).toEqual([]);
+  });
+
+  it('일정이 먼저, 할 일은 그날의 빈 줄에 · 모자라면 점', () => {
+    const map = byDate([ev('늦은 여행', day(0, 5), end(0, 8)), ev('하루', day(0, 5), end(0, 5))]);
+    const todos = [td('월', '2027-01-04'), td('화1', '2027-01-05'), td('화2', '2027-01-05')];
+    const bars = weekBars(weeks[1]!, map, todos);
+    expect(bars.map((b) => [b.id, b.lane])).toEqual([['늦은 여행', 0], ['하루', 1], ['월', 0], ['화1', 2]]);
+    expect(dayDots(map['2027-01-05']!, bars, todos.slice(1))).toEqual([CRAYON.sky]);
+  });
+});
+
 describe('monthEvents', () => {
   it('날짜 표시: 하루 · 이어진 날 · 지난달부터 · 다음 달까지', () => {
     const map = byDate([
