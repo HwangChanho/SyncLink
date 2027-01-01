@@ -23,7 +23,7 @@ import { Text, TextInput } from '@/components/common/AppText';
 import { CrayonBox } from '@/components/couple/CrayonBox';
 import { CrayonButton } from '@/components/couple/CrayonButton';
 import { Envelope, Seat } from '@/components/couple/CoupleArt';
-import { CRAYON, CRAYON_DISPLAY_FONT, SETTINGS_CARD } from '@/constants/coupleTheme';
+import { CRAYON, CRAYON_DISPLAY_FONT } from '@/constants/coupleTheme';
 import { questionFontFor } from '@/constants/fonts';
 import { pickQuestionView, type CoupleQuestionState, type QuestionView } from '@/lib/coupleQuestionDay';
 import { toQuestionLocale } from '@/lib/coupleQuestionText';
@@ -38,8 +38,6 @@ import { useCoupleCall } from '@/hooks/useCoupleCall';
 import { useCoupleStore } from '@/stores/coupleStore';
 import { useWidgetCoupleStore } from '@/stores/widgetCoupleStore';
 import { BalanceGame } from '@/components/couple/BalanceGame';
-import { CrayonRow } from '@/components/couple/CrayonRow';
-import { CardsArt } from '@/components/couple/play/PlayArt';
 import { PartnerTag } from '@/components/couple/PartnerTag';
 import { CoupleRetry } from '@/components/couple/CoupleRetry';
 import { QuestionDemo } from '@/components/couple/demo/QuestionDemo';
@@ -333,13 +331,6 @@ function QuestionScreen() {
 
         {/* 둘 중 하나 — 글을 쓰지 않아도 되는 한 번 누르기(상대가 있을 때만) */}
         {phase === 'ready' && spaceId && hasPartner && <BalanceGame spaceId={spaceId} partnerName={partnerName} onSpicyShown={setSpicyShown} />}
-
-        {/* 같이 놀기 — 만났을 때 휴대폰 하나로 */}
-        {phase === 'ready' && (
-          <CrayonBox seed={25} style={SETTINGS_CARD}>
-            <CrayonRow icon={<CardsArt />} label={t('couple.pl_title')} sub={t('couple.pl_entry_sub')} onPress={() => router.push('/couple/play')} last testID="couple-question-play" />
-          </CrayonBox>
-        )}
       </ScrollView>
       {/* 자판이 떠 있으면(Android) 자판 높이만큼 비운 자리와 겹치므로 숨긴다. 매운맛 문제 옆에도 광고를 두지 않는다(광고 정책) */}
       {keyboard === 0 && !spicyShown && <FreeBannerAd style={styles.ad} />}

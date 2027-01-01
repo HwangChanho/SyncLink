@@ -83,6 +83,7 @@ export function CoupleHomeDemo() {
       onOpenMilestone={prompt}
       onNudge={prompt}
       onOpenQuestion={prompt}
+      onOpenPlay={prompt}
       onOpenToday={prompt}
       onCompleteTodo={prompt}
       onOpenPhotos={prompt}

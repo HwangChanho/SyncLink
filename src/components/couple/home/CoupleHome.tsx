@@ -232,6 +232,7 @@ export function CoupleHome({ couple }: { couple: CoupleSummary }) {
       onOpenMilestone={() => router.push('/couple/anniversaries')}
       onNudge={() => { void home.nudge(); }}
       onOpenQuestion={() => router.push('/(tabs)/question')}
+      onOpenPlay={() => router.push('/couple/play')}
       onOpenToday={() => router.push('/(tabs)/calendar')}
       onCompleteTodo={(id) => { void toggleTodo(id); }}
       onOpenPhotos={() => router.push('/(tabs)/photos')}
