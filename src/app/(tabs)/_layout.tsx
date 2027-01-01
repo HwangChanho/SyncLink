@@ -47,6 +47,7 @@ import { markJustActivated } from '@/components/motion/activationRegistry';
 // 2.0 커플 연결(단계 C): 커플이 없으면 시작 화면 · 받은 초대가 있으면 수락 화면 · 연결 순간 축하 장면
 import { useCoupleGate } from '@/hooks/useCoupleGate';
 import { JoinRequestSheet } from '@/components/couple/JoinRequestSheet';
+import { StillTogetherSheet } from '@/components/couple/StillTogetherSheet';
 import { ConnectedCelebration } from '@/components/couple/ConnectedCelebration';
 import { CRAYON } from '@/constants/coupleTheme';
 
@@ -188,6 +189,8 @@ export default function TabLayout() {
     <ConnectedCelebration />
     {/* 내 초대를 누가 수락했을 때 «○○님이 맞나요?» */}
     <JoinRequestSheet />
+    {/* 30일 넘게 안 쓰다 돌아왔을 때 «아직 ○○님과 함께인가요?» */}
+    <StillTogetherSheet />
     </>
   );
 }

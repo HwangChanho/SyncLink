@@ -123,7 +123,7 @@ export function LoveLetter({ width = 128 }: { width?: number }) {
   );
 }
 
-/** 보관 상자 — 뚜껑·몸통 두 네모, 몸통에 글자 하나(«90일»). 96×80 격자 */
+/** 보관 상자 — 뚜껑·몸통 두 네모, 몸통에 글자 하나(«30일»). 96×80 격자 */
 export function KeepBox({ label, width = 132 }: { label: string; width?: number }) {
   const height = width * (80 / 96);
   return (

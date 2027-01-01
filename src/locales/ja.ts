@@ -604,9 +604,12 @@ const ja = {
     // 연결 끊기 · 지난 기록 · 내보내기(12-21)
     my_connection: '連携の管理',
     my_past: '過去の記録',
+    st_title: 'まだ{{name}}さんと\n一緒ですか？',
+    st_yes: 'はい、一緒です',
+    st_no: 'いいえ、連携を解除',
     end_title: '連携を解除',
     end_days: '{{n}}日',
-    end_perk_keep: '写真と答え\n90日保管',
+    end_perk_keep: '写真と答え\n30日保管',
     end_perk_mine: '自分の予定は\nそのまま',
     end_perk_back: 'つなぎ直すと\n元どおり',
     end_perk_notify: '相手に\n通知',

@@ -609,9 +609,12 @@ const en = {
     // 연결 끊기 · 지난 기록 · 내보내기(12-21)
     my_connection: 'Connection',
     my_past: 'Past records',
+    st_title: 'Still together\nwith {{name}}?',
+    st_yes: 'Yes, we are',
+    st_no: 'No, disconnect',
     end_title: 'Disconnect',
     end_days: '{{n}} days',
-    end_perk_keep: 'Photos, answers\nkept 90 days',
+    end_perk_keep: 'Photos, answers\nkept 30 days',
     end_perk_mine: 'Your plans\nstay',
     end_perk_back: 'Reconnect\nto restore',
     end_perk_notify: 'Partner\nis notified',

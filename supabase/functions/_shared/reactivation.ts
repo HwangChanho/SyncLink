@@ -10,10 +10,10 @@ export const INACTIVE_DAYS = 7;
 export const ALONE_DAYS = 1;
 /**
  * 상대가 없는 회원에게는 가입하고 이 안에만 알린다.
- * 🔴 purge-ended-couples 의 KEEP_DAYS(90)보다 크면 안 된다 — 끊은 지 90일이 지나면 헤어진 기록이 지워져
- *    «처음부터 혼자»와 구별되지 않는다. 기록이 지워진 회원은 가입한 지도 90일이 넘었으므로 이 값이 걸러 준다.
+ * 🔴 purge-ended-couples 의 KEEP_DAYS(30)보다 크면 안 된다 — 끊은 지 30일이 지나면 헤어진 기록이 지워져
+ *    «처음부터 혼자»와 구별되지 않는다. 기록이 지워진 회원은 가입한 지도 30일이 넘었으므로 이 값이 걸러 준다.
  */
-export const ALONE_UNTIL_DAYS = 90;
+export const ALONE_UNTIL_DAYS = 30;
 
 /** 회원이 속한 커플 공간 하나 */
 export interface CoupleSpace {

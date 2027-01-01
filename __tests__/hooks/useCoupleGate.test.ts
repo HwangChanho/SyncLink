@@ -63,7 +63,7 @@ describe('useCoupleGate', () => {
     expect(seen.lastIndexOf(true)).toBeLessThan(seen.indexOf(false));
   });
 
-  it('커플이 없으면 시작 화면, 끊긴 지 90일이 안 된 기록이 있으면 지난 기록 화면', async () => {
+  it('커플이 없으면 시작 화면, 끊긴 지 30일이 안 된 기록이 있으면 지난 기록 화면', async () => {
     getMyCouples.mockResolvedValue({ linked: [], waiting: null });
     const { result } = renderHook(() => useCoupleGate());
     await act(async () => { useAuthStore.getState().setUser({ id: 'u1' } as UserRow); });

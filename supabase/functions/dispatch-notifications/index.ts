@@ -147,13 +147,13 @@ function buildCoupleNudge(name: string | undefined, locale: PushLocale): { title
 function buildCoupleEnded(name: string | undefined, locale: PushLocale): { title: string; body: string } {
   switch (locale) {
     case 'en':
-      return { title: `${name || 'Your partner'} ended the connection`, body: 'Your photos and answers are kept for 90 days' };
+      return { title: `${name || 'Your partner'} ended the connection`, body: 'Your photos and answers are kept for 30 days' };
     case 'ja':
-      return { title: `${name ? name + 'さん' : '相手'}が連携を解除しました`, body: '写真と答えは90日間保管されます' };
+      return { title: `${name ? name + 'さん' : '相手'}が連携を解除しました`, body: '写真と答えは30日間保管されます' };
     case 'zh':
-      return { title: `${name || '对方'} 解除了连接`, body: '照片和回答会保留90天' };
+      return { title: `${name || '对方'} 解除了连接`, body: '照片和回答会保留30天' };
     default:
-      return { title: `${name ? `${name}님이` : '상대가'} 연결을 끊었어요`, body: '둘의 사진과 답은 90일 동안 보관돼요' };
+      return { title: `${name ? `${name}님이` : '상대가'} 연결을 끊었어요`, body: '둘의 사진과 답은 30일 동안 보관돼요' };
   }
 }
 

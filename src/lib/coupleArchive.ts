@@ -11,7 +11,7 @@ import { drawingSvg, type Stroke } from './drawing';
 import type { SupportedLocale } from './i18n';
 
 /** 끊긴 뒤 보관하는 날수 — 서버(090 my_ended_couples · purge-ended-couples)와 같은 값 */
-export const COUPLE_KEEP_DAYS = 90;
+export const COUPLE_KEEP_DAYS = 30;
 
 /** 서버 couple_archive(090)가 주는 묶음 */
 export interface CoupleArchive {

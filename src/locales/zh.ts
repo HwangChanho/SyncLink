@@ -604,9 +604,12 @@ const zh = {
     // 연결 끊기 · 지난 기록 · 내보내기(12-21)
     my_connection: '连接管理',
     my_past: '过去的记录',
+    st_title: '还和{{name}}\n在一起吗？',
+    st_yes: '是的，在一起',
+    st_no: '不，解除连接',
     end_title: '解除连接',
     end_days: '{{n}}天',
-    end_perk_keep: '照片和回答\n保留90天',
+    end_perk_keep: '照片和回答\n保留30天',
     end_perk_mine: '我的日程\n不变',
     end_perk_back: '重新连接\n即可恢复',
     end_perk_notify: '会通知\n对方',

@@ -110,7 +110,7 @@ serve(async (req: Request): Promise<Response> => {
     //  - linked_accounts / user_categories / user_settings / user_lock_settings
     //    / user_devices / ai_usage 는 schema 에 미존재 (PGRST205). 목록 제거.
     //
-    // 커플(089, LEAD 2026-12-21): 떠난 사람 것만 지우고 남은 사람 것은 90일 보관한다.
+    // 커플(089, LEAD 2026-12-21): 떠난 사람 것만 지우고 남은 사람 것은 30일 보관한다.
     // 이 호출이 커플 공간을 «끊김»으로 바꾸고 남은 사람에게 넘긴 뒤, 지울 사진·그림 경로를 돌려준다.
     // 🔴 실패하면 여기서 멈춘다 — 그대로 가면 아래 spaces 삭제가 남은 사람의 기록까지 지운다.
     const { data: couplePaths, error: coupleErr } = await adminClient

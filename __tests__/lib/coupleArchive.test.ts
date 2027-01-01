@@ -1,4 +1,4 @@
-/** 내보내기 글 파일 — 회원이 쓴 글이 태그로 살아나지 않고, 없는 것은 빠지고, 보관 기한이 90일인지 */
+/** 내보내기 글 파일 — 회원이 쓴 글이 태그로 살아나지 않고, 없는 것은 빠지고, 보관 기한이 30일인지 */
 import { buildArchiveHtml, keepUntil, type CoupleArchive } from '@/lib/coupleArchive';
 import type { TFunction } from 'i18next';
 
@@ -19,8 +19,8 @@ const ARCHIVE: CoupleArchive = {
 };
 
 describe('coupleArchive', () => {
-  it('끊긴 날에서 90일 뒤가 보관 기한이다', () => {
-    expect(keepUntil(new Date(2026, 11, 20, 15).toISOString(), 'ko')).toBe('2027. 3. 20.');
+  it('끊긴 날에서 30일 뒤가 보관 기한이다', () => {
+    expect(keepUntil(new Date(2026, 11, 20, 15).toISOString(), 'ko')).toBe('2027. 1. 19.');
   });
 
   it('쓴 글의 태그를 글자로 바꾸고 줄바꿈은 지킨다', () => {

@@ -609,9 +609,12 @@ const ko = {
     // 연결 끊기 · 지난 기록 · 내보내기(12-21)
     my_connection: '연결 관리',
     my_past: '지난 기록',
+    st_title: '아직 {{name}}님과\n함께인가요?',
+    st_yes: '네, 함께예요',
+    st_no: '아니요, 연결 끊기',
     end_title: '연결 끊기',
     end_days: '{{n}}일',
-    end_perk_keep: '사진·답\n90일 보관',
+    end_perk_keep: '사진·답\n30일 보관',
     end_perk_mine: '내 일정은\n그대로',
     end_perk_back: '다시 연결하면\n복구',
     end_perk_notify: '상대에게\n알림',

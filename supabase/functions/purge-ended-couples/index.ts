@@ -1,14 +1,14 @@
 /**
- * purge-ended-couples Edge Function — 연결이 끊긴 지 90일 지난 커플 기록을 지운다(2.0 단계 F · 2026-12-21).
+ * purge-ended-couples Edge Function — 연결이 끊긴 지 30일 지난 커플 기록을 지운다(2.0 단계 F · 2026-12-21).
  *
  * 하루 한 번 pg_cron `purge-ended-couples-daily`(091)가 부른다. SQL 만으로는 안 되는 이유:
  * Storage 파일은 DB 에서 지울 수 없고(storage.protect_delete 트리거) Storage API 로만 지워진다.
  *
  * 순서
- *   1. couple_ended_at 이 90일 지난 커플 공간 행을 지운다 → 사진·답·그림·기념일 행은 CASCADE 로 함께.
+ *   1. couple_ended_at 이 30일 지난 커플 공간 행을 지운다 → 사진·답·그림·기념일 행은 CASCADE 로 함께.
  *      일정·할 일은 각자의 것이라 남는다(LEAD 12-21).
  *   2. couple-media 에서 «공간 행이 없는 폴더»를 지운다 → 방금 지운 공간 + 예전에 파일 삭제가 실패한 것까지.
- * 행을 먼저 지우는 까닭: 조건(90일)을 지우는 문장 안에서 다시 확인하므로, 그 사이 다시 연결한 커플의
+ * 행을 먼저 지우는 까닭: 조건(30일)을 지우는 문장 안에서 다시 확인하므로, 그 사이 다시 연결한 커플의
  *   파일을 지우는 일이 없다. 파일 삭제가 실패해도 다음 날 2번이 이어서 지운다.
  *
  * 보안: 호출자 = pg_cron(Vault `dispatch_secret`). dispatch-notifications 와 같은 «DB 안에서만 부르는 함수»라
@@ -20,8 +20,8 @@ import { requireSharedSecret } from '../_shared/serviceAuth.ts';
 // @ts-ignore — 위와 같은 이유
 import { removeStoragePrefix } from '../_shared/storageCleanup.ts';
 
-/** 보관 기간(일) — 앱의 COUPLE_KEEP_DAYS(src/lib/coupleArchive.ts)·090 my_ended_couples 와 같은 값 */
-const KEEP_DAYS = 90;
+/** 보관 기간(일) — 앱의 COUPLE_KEEP_DAYS(src/lib/coupleArchive.ts)·114 my_ended_couples 와 같은 값 */
+const KEEP_DAYS = 30;
 /** 커플 사진·그림 버킷(첫 폴더 = 공간 id) */
 const BUCKET = 'couple-media';
 /** 폴더 목록을 읽는 단위이자 공간이 있는지 묻는 단위 */

@@ -2,7 +2,7 @@
  * coupleEndService — 연결 끊기와 보관 중인 지난 기록 목록의 서버 호출만 담당한다(2.0 · 서버 함수 090).
  *
  *   - 끊기 = end_couple(끊김 표시 · 위치 지우기 · 상대에게 알림)
- *   - 지난 기록 = my_ended_couples(90일이 안 지난 것, 최근 것부터)
+ *   - 지난 기록 = my_ended_couples(30일이 안 지난 것, 최근 것부터)
  * 다시 잇기는 따로 없다 — 같은 두 사람이 다시 초대·수락하면 서버가 옛 공간을 되살린다.
  */
 import { supa } from './space/_internals';

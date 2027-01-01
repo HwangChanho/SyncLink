@@ -33,7 +33,7 @@ interface CoupleState {
    * @param spaceId - 그 상대와의 공간(알림에 실려 온 값일 수 있다)
    */
   selectCouple: (spaceId: string) => Promise<void>;
-  /** 끊긴 지 90일이 안 된 지난 기록(최근 것부터) — couple 과 같은 때에 읽는다 */
+  /** 끊긴 지 30일이 안 된 지난 기록(최근 것부터) — couple 과 같은 때에 읽는다 */
   ended: EndedCouple[];
   state: LoadState;
   /** 로그인 전에 받은 초대 코드. undefined = 아직 기기에서 안 읽음 */
