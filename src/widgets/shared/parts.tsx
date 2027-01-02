@@ -126,11 +126,17 @@ export function StartBlock({ label }: { label: string }) {
   );
 }
 
-/** 일정 한 줄 — 색 점(코랄 = 나 · 하늘 = 상대) · 시간 · 제목 */
+/** 일정 한 줄 — 이름표(코랄 = 나 · 하늘 = 상대, 달력의 점과 같은 색) · 시간 · 제목. 이름을 모르는 옛 자료는 색 점만 */
 export function EventRow({ event, party }: { event: WidgetEvent; party: boolean }) {
   return (
     <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-      <FlexWidget style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: event.color, marginRight: 8, marginLeft: 4 }} />
+      {event.who ? (
+        <FlexWidget style={{ backgroundColor: event.color, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 1, marginRight: 6 }}>
+          <TextWidget text={event.who} maxLines={1} style={{ fontSize: 11, fontWeight: '700', color: CRAYON.ink }} />
+        </FlexWidget>
+      ) : (
+        <FlexWidget style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: event.color, marginRight: 8, marginLeft: 4 }} />
+      )}
       {!!event.startTime && (
         <TextWidget text={event.startTime} style={{ fontSize: 12, color: party ? PARTY_SUB : CRAYON.inkSub, marginRight: 6 }} />
       )}

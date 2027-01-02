@@ -115,6 +115,8 @@ private struct WidgetEvent: Decodable, Identifiable {
   /// 코랄 = 나 · 하늘 = 상대(앱이 정해 보낸다)
   let color:     String
   let dateKey:   String?
+  /// 이름표 글 — «나» 또는 상대 이름. 옛 자료에는 없다
+  var who:       String? = nil
 }
 
 private struct WidgetTodo: Decodable, Identifiable {
@@ -269,8 +271,8 @@ private extension WidgetSnapshot {
     let question = QuestionText(title: sampleText("오늘의 질문") + " #12", line: sampleText("내 차례예요"))
     return WidgetSnapshot(
       events: [
-        WidgetEvent(id: "s1", title: movie, startTime: "19:00", color: mine, dateKey: key(0)),
-        WidgetEvent(id: "s2", title: dinner, startTime: "18:30", color: partner, dateKey: key(0)),
+        WidgetEvent(id: "s1", title: movie, startTime: "19:00", color: mine, dateKey: key(0), who: sampleText("나")),
+        WidgetEvent(id: "s2", title: dinner, startTime: "18:30", color: partner, dateKey: key(0), who: sampleText("도윤")),
         WidgetEvent(id: "s3", title: dinner, startTime: "18:30", color: partner, dateKey: key(-9)),
         WidgetEvent(id: "s4", title: movie, startTime: "20:00", color: mine, dateKey: key(-4)),
         WidgetEvent(id: "s5", title: dinner, startTime: "19:00", color: partner, dateKey: key(3)),
@@ -631,7 +633,19 @@ private struct EventRow: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      Circle().fill(Color(hex: event.color)).frame(width: 8, height: 8).padding(.leading, 4)
+      // 이름표 — 달력의 점과 같은 색. 이름을 모르는 옛 자료는 색 점만
+      if let who = event.who, !who.isEmpty {
+        Text(who)
+          .font(.system(size: 11, weight: .bold))
+          .foregroundColor(.ink)
+          .lineLimit(1)
+          .fixedSize()
+          .padding(.horizontal, 6)
+          .padding(.vertical, 1)
+          .background(Color(hex: event.color), in: Capsule())
+      } else {
+        Circle().fill(Color(hex: event.color)).frame(width: 8, height: 8).padding(.leading, 4)
+      }
       if !event.startTime.isEmpty {
         Text(event.startTime)
           .font(.system(size: 12).monospacedDigit())

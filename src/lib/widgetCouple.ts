@@ -29,6 +29,8 @@ export interface WidgetCouple {
   spaceId: string;
   /** «지우 ♥ 도윤» */
   names: string;
+  /** 상대 이름(일정 이름표). 상대가 아직 없으면 null */
+  partner: string | null;
   /** 사귄 날 'YYYY-MM-DD' — 아직 안 정했으면 null */
   startedOn: string | null;
   /** 다가오는 기념일(가까운 순, 고정한 것은 맨 앞). until = «1주년까지» · today = «오늘은 1주년!» */
@@ -43,6 +45,8 @@ export interface WidgetText {
   locale: string;
   /** 날수 틀 — «{n}일» */
   days: string;
+  /** 내 일정의 이름표 — «나» */
+  me: string;
   todo: string;
   todoEmpty: string;
   /** 커플이 아직 없을 때 */
@@ -69,6 +73,7 @@ export function buildWidgetText(t: TFunction, locale: string): WidgetText {
   return {
     locale,
     days: t('couple.h_days', { n: '{n}' }),
+    me: t('couple.me'),
     todo: t('couple.c_todo'),
     todoEmpty: t('couple.w_todo_empty'),
     start: t('couple.demo_start'),
@@ -124,6 +129,7 @@ export function buildWidgetCouple(
   return {
     spaceId: couple.spaceId,
     names: `${myName || t('couple.me')} ♥ ${partnerName ?? '?'}`,
+    partner: partnerName,
     startedOn: couple.startedOn,
     milestones,
     question: question && {

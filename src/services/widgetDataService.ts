@@ -33,6 +33,9 @@ import type { TodoSummary } from '@/types/todo';
 import type { WidgetCouple, WidgetText } from '@/lib/widgetCouple';
 import { CRAYON } from '@/constants/coupleTheme';
 
+/** 일정 이름표의 최대 글자 수 */
+const MAX_WHO_CHARS = 7;
+
 /** Maximum events surfaced in the widget today section. Beyond this we
  *  collapse to "+N more". */
 const MAX_TODAY_EVENTS = 6;
@@ -101,9 +104,8 @@ export interface WidgetEvent {
   /** ISO date the event occurs (YYYY-MM-DD). Used by the large widget to
    *  group events by weekday in its grid view. */
   dateKey:   string;
-  /** When the event is shared from another member, the displayed prefix
-   *  (e.g. "쎄엠"). Empty string for own events. */
-  ownerNickname: string;
+  /** 누구 일정인지 이름표에 쓸 글 — «나» 또는 상대 이름(길면 줄인 것). 모르면 ''(위젯은 색 점만 그린다) */
+  who: string;
 }
 
 export interface WidgetTodo {
@@ -224,7 +226,8 @@ export function buildSnapshot(
       // 앱 캘린더와 같은 규칙 — 코랄 = 나 · 하늘 = 상대
       color:         e.isOwn ? CRAYON.coral : CRAYON.sky,
       dateKey,
-      ownerNickname: e.isOwn ? '' : (e.ownerNickname ?? ''),
+      // 실시간으로 들어온 일정에는 이름이 없다 → 상대 이름으로 채운다
+      who: shortName((e.isOwn ? text.me : e.ownerNickname || couple?.partner) ?? ''),
     })))
     .sort((a, b) => rank(a.dateKey).localeCompare(rank(b.dateKey)))
     .slice(0, MAX_GRID_EVENTS);
@@ -243,6 +246,12 @@ export function buildSnapshot(
     couple,
     text,
   };
+}
+
+/** 이름표에 넣을 만큼만 — 긴 별명이 일정 제목을 밀어내지 않게 줄인다(이모지가 반으로 잘리지 않게 글자 단위로) */
+function shortName(name: string): string {
+  const chars = Array.from(name.trim());
+  return chars.length > MAX_WHO_CHARS ? `${chars.slice(0, MAX_WHO_CHARS - 1).join('')}…` : chars.join('');
 }
 
 /**

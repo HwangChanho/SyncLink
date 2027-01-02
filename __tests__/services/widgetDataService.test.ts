@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { buildSnapshot, drainWidgetPendingToggles, WIDGET_PENDING_TOGGLES_KEY as key } from '@/services/widgetDataService';
 import { CRAYON } from '@/constants/coupleTheme';
-import type { WidgetText } from '@/lib/widgetCouple';
+import type { WidgetCouple, WidgetText } from '@/lib/widgetCouple';
 import type { EventSummary } from '@/types/event';
 import type { TodoSummary } from '@/types/todo';
 
@@ -11,7 +11,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 const NOW = new Date(2026, 11, 21, 10);
-const TEXT = { locale: 'ko', days: '{n}일' } as WidgetText;
+const TEXT = { locale: 'ko', days: '{n}일', me: '나' } as WidgetText;
 
 const event = (id: string, isOwn: boolean) => ({
   id, title: id, startAt: new Date(2026, 11, 21, 19), endAt: new Date(2026, 11, 21, 20),
@@ -25,6 +25,16 @@ describe('buildSnapshot', () => {
   it('일정 색은 옛 일정 색이 아니라 코랄(나)·하늘(상대)', () => {
     const { events } = buildSnapshot([event('mine', true), event('theirs', false)], [], null, TEXT, NOW);
     expect(Object.fromEntries(events.map((e) => [e.id, e.color]))).toEqual({ mine: CRAYON.coral, theirs: CRAYON.sky });
+  });
+
+  it('이름표 — 내 것은 «나», 상대 것은 이름. 이름 없이 들어온 상대 일정은 커플의 상대 이름, 긴 이름은 줄인다', () => {
+    const couple = { partner: '도윤' } as WidgetCouple;
+    const nameless = { ...event('live', false), ownerNickname: undefined } as unknown as EventSummary;
+    const long = { ...event('long', false), ownerNickname: '세상에서제일좋은사람' } as EventSummary;
+    const who = (c: WidgetCouple | null) => Object.fromEntries(
+      buildSnapshot([event('mine', true), event('theirs', false), nameless, long], [], c, TEXT, NOW).events.map((e) => [e.id, e.who]));
+    expect(who(couple)).toEqual({ mine: '나', theirs: '도윤', live: '도윤', long: '세상에서제일…' });
+    expect(who(null).live).toBe('');
   });
 
   it('할 일은 오늘까지인 것만, 지난 것은 overdue', () => {

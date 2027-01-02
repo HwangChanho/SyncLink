@@ -37,9 +37,9 @@ function texts(node: unknown): Text[] {
 }
 
 const text: WidgetText = {
-  locale: 'ko', days: '{n}일', todo: '할 일', todoEmpty: '다 했어요', start: '시작하기', pickDate: '사귄 날 정하기', draw: '그림 보내기', reply: '답장 그리기',
+  locale: 'ko', days: '{n}일', me: '나', todo: '할 일', todoEmpty: '다 했어요', start: '시작하기', pickDate: '사귄 날 정하기', draw: '그림 보내기', reply: '답장 그리기',
 };
-const couple: WidgetCouple = { names: '지우 ♥ 도윤', startedOn: '2026-02-11', milestones: [], question: null };
+const couple: WidgetCouple = { names: '지우 ♥ 도윤', partner: '도윤', startedOn: '2026-02-11', milestones: [], question: null };
 
 describe('Android 위젯', () => {
   const original = Platform.OS;
@@ -64,13 +64,13 @@ describe('Android 위젯', () => {
   it('달력 아래에 디데이 → 오늘 일정 → 할 일 — 낮은 위젯은 줄부터 줄인다', () => {
     const now = new Date();
     const later = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
-    const event = { id: 'e1', title: '저녁 약속', dateKey: toLocalDateKey(now), startAt: now.toISOString(), allDay: false, color: '#EE8577' };
+    const event = { id: 'e1', title: '저녁 약속', dateKey: toLocalDateKey(now), startAt: now.toISOString(), allDay: false, color: '#EE8577', who: '도윤' };
     const snapshot = {
       events: [event], todos: [{ id: 't1', title: '케이크 예약' }], text,
       couple: { ...couple, milestones: [{ date: toLocalDateKey(later), until: '첫 여행까지', today: '오늘은 첫 여행' }] },
     } as unknown as WidgetSnapshot;
     const at = (height: number) => texts(CalendarWidget({ snapshot, width: 320, height })).map((t) => t.text).join('|');
-    expect(at(400)).toMatch(/첫 여행.*저녁 약속.*케이크 예약/);
+    expect(at(400)).toMatch(/첫 여행.*도윤.*저녁 약속.*케이크 예약/);
     expect(at(180)).not.toMatch(/첫 여행|저녁 약속/);
   });
 
